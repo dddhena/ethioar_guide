@@ -471,7 +471,9 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                   label: const Text('AR View', style: TextStyle(fontSize: 11)),
                   onPressed: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CameraPreviewPage()),
+                      MaterialPageRoute(
+                        builder: (_) => CameraPreviewPage(initialLandmark: lm),
+                      ),
                     );
                   },
                 ),

@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
-import 'ar/cultural_ar_camera_page.dart';
+import '../models/landmark.dart';
+import 'ar/ar_tourist_lens_page.dart';
 
 class CameraPreviewPage extends StatelessWidget {
-  const CameraPreviewPage({super.key});
+  final Landmark? initialLandmark;
+  final ArLensMode initialMode;
+
+  const CameraPreviewPage({
+    super.key,
+    this.initialLandmark,
+    this.initialMode = ArLensMode.discover,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Navigates directly to the Cultural AR Camera with dress-up and animal companions
-    return const CulturalArCameraPage();
+    // Opens the Unified AR Tourist Camera (Nearby AR Pins, AI Identify, 3D Heritage, Cultural Studio)
+    return ArTouristLensPage(
+      initialLandmark: initialLandmark,
+      initialMode: initialMode,
+    );
   }
 }
 
