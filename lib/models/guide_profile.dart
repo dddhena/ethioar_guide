@@ -40,25 +40,41 @@ class GuideProfile {
   });
 
   factory GuideProfile.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = (doc.data() as Map<String, dynamic>?) ?? {};
+
+    List<String> toStringList(dynamic val) {
+      if (val is List) return val.map((e) => e.toString()).toList();
+      return [];
+    }
+
+    DateTime toDate(dynamic val) {
+      if (val is Timestamp) return val.toDate();
+      if (val is String) return DateTime.tryParse(val) ?? DateTime.now();
+      return DateTime.now();
+    }
+
     return GuideProfile(
-      userId: data['userId'] ?? '',
-      fullName: data['fullName'] ?? '',
-      displayName: data['displayName'] ?? '',
-      email: data['email'] ?? '',
-      phoneNumber: data['phoneNumber'],
-      profileImageUrl: data['profileImageUrl'],
-      city: data['city'] ?? '',
-      yearsOfExperience: data['yearsOfExperience'] ?? 0,
-      languages: List<String>.from(data['languages'] ?? []),
-      specialties: List<String>.from(data['specialties'] ?? []),
-      bio: data['bio'] ?? '',
-      services: List<String>.from(data['services'] ?? []),
-      pricing: data['pricing'] ?? {},
-      availability: data['availability'] ?? {},
-      profileCompleted: data['profileCompleted'] ?? false,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
-      updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+      userId: (data['userId'] ?? doc.id).toString(),
+      fullName: (data['fullName'] ?? '').toString(),
+      displayName: (data['displayName'] ?? '').toString(),
+      email: (data['email'] ?? '').toString(),
+      phoneNumber: data['phoneNumber']?.toString(),
+      profileImageUrl: data['profileImageUrl']?.toString(),
+      city: (data['city'] ?? '').toString(),
+      yearsOfExperience: (data['yearsOfExperience'] as num?)?.toInt() ?? 0,
+      languages: toStringList(data['languages']),
+      specialties: toStringList(data['specialties']),
+      bio: (data['bio'] ?? '').toString(),
+      services: toStringList(data['services']),
+      pricing: data['pricing'] is Map
+          ? Map<String, dynamic>.from(data['pricing'] as Map)
+          : {},
+      availability: data['availability'] is Map
+          ? Map<String, dynamic>.from(data['availability'] as Map)
+          : {},
+      profileCompleted: data['profileCompleted'] == true,
+      createdAt: toDate(data['createdAt']),
+      updatedAt: toDate(data['updatedAt']),
     );
   }
 
@@ -87,7 +103,7 @@ class GuideProfile {
   // Helper getters for display
   String get publicName => displayName.isNotEmpty ? displayName : fullName;
   String get languagesLabel => languages.join(' • ');
-  String get specialtiesLabel => specialties.join(' •');
+  String get specialtiesLabel => specialties.join(' • ');
   
   bool get hasPhoto => profileImageUrl != null && profileImageUrl!.isNotEmpty;
   
@@ -112,8 +128,15 @@ class GuideProfile {
   }
 
   String get availabilityLabel {
-    final days = availability['days'] as List<String>?;
-    if (days == null || days.isEmpty) return 'Contact for availability';
+    final rawDays = availability['days'];
+    if (rawDays is! List || rawDays.isEmpty) {
+      return 'Contact for availability';
+    }
+    final days = rawDays
+        .map((e) => e.toString())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (days.isEmpty) return 'Contact for availability';
     return days.join(', ');
   }
 

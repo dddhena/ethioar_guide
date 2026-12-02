@@ -98,7 +98,10 @@ class _GuideProfileCreationPageState extends State<GuideProfileCreationPage> {
         _selectedServices.addAll(profile.services);
         _priceController.text = (profile.pricing['amount'] ?? 0).toString();
         _pricingType = profile.pricing['type'] ?? 'Per Tour';
-        _selectedDays.addAll((profile.availability['days'] as List<String>?) ?? []);
+        final rawDays = profile.availability['days'];
+        if (rawDays is List) {
+          _selectedDays.addAll(rawDays.map((e) => e.toString()));
+        }
         _startTimeController.text = profile.availability['startTime'] ?? '09:00 AM';
         _endTimeController.text = profile.availability['endTime'] ?? '05:00 PM';
       });

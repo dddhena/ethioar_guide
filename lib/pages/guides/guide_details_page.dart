@@ -30,14 +30,16 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.guide != null) {
-      _loadTours();
-    }
+    _loadTours();
   }
 
   Future<void> _loadTours() async {
-    if (widget.guide == null) return;
-    final list = await _guides.fetchToursForGuide(widget.guide!.id);
+    final targetGuideId = widget.guide?.id ?? widget.profile?.userId ?? '';
+    if (targetGuideId.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final list = await _guides.fetchToursForGuide(targetGuideId);
     if (!mounted) return;
     setState(() {
       _tours = list.where((t) => t.isActive).toList();
@@ -254,7 +256,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
               ),
             ),
           ),
-          if (widget.guide != null) ...[
+          if (widget.guide != null || widget.profile != null) ...[
             const SizedBox(height: 12),
             const Text('Tour services', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 8),
