@@ -1,4 +1,6 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class QrTicketModal {
   static void show({
@@ -10,6 +12,9 @@ class QrTicketModal {
     required String dateLabel,
     required String guestsLabel,
     required bool isUsed,
+    String headerLabel = 'BOOKING ENTRY PASS',
+    String providerLabel = 'Provider',
+    String? amountLabel,
   }) {
     showModalBottomSheet(
       context: context,
@@ -22,138 +27,177 @@ class QrTicketModal {
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 45,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'BOOKING ENTRY PASS',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
-                  letterSpacing: 1.5,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 45,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade300),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black12,
-                          blurRadius: 10,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: CustomPaint(
-                      size: const Size(180, 180),
-                      painter: QrMockPainter(),
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  if (isUsed)
-                    Transform.rotate(
-                      angle: -0.2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.transparent,
-                          border: Border.all(color: Colors.red.shade800, width: 3),
-                          borderRadius: BorderRadius.circular(8),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  headerLabel,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    letterSpacing: 1.5,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isUsed ? Colors.red.shade200 : Colors.teal.shade200,
+                          width: 1.5,
                         ),
-                        child: Text(
-                          'USED / EXPIRED',
-                          style: TextStyle(
-                            color: Colors.red.shade800,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            letterSpacing: 1.0,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black12,
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Opacity(
+                        opacity: isUsed ? 0.35 : 1.0,
+                        child: CustomPaint(
+                          size: const Size(180, 180),
+                          painter: QrMockPainter(seedText: ticketId),
+                        ),
+                      ),
+                    ),
+                    if (isUsed)
+                      Transform.rotate(
+                        angle: -0.2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            border: Border.all(color: Colors.red.shade800, width: 3),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'USED / EXPIRED',
+                            style: TextStyle(
+                              color: Colors.red.shade800,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              letterSpacing: 1.0,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Ref: $ticketId',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  fontFamily: 'Courier',
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  children: [
-                    _buildModalDetailRow('Service', title),
-                    _buildModalDetailRow('Provider', providerName),
-                    _buildModalDetailRow('Tourist', touristName),
-                    _buildModalDetailRow('Guests Count', guestsLabel),
-                    _buildModalDetailRow('Check-in Date', dateLabel),
                   ],
                 ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, size: 16, color: Colors.teal.shade800),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      isUsed 
-                        ? 'This pass has already been scanned and verified. It is now deactivated.'
-                        : 'Present this QR Code to the provider upon arrival. The provider will scan it to verify and complete your check-in. It will expire immediately after scanning.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isUsed ? Colors.red.shade800 : Colors.grey.shade600,
-                        fontWeight: isUsed ? FontWeight.bold : FontWeight.normal,
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Pass Code: $ticketId',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          fontFamily: 'Courier',
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal.shade800,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Dismiss Ticket'),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: ticketId));
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('QR Pass code copied to clipboard'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(Icons.copy_rounded, size: 16, color: Colors.teal.shade700),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildModalDetailRow('Service', title),
+                      _buildModalDetailRow(providerLabel, providerName),
+                      _buildModalDetailRow('Tourist', touristName),
+                      _buildModalDetailRow('Participants', guestsLabel),
+                      _buildModalDetailRow('Tour Date', dateLabel),
+                      if (amountLabel != null && amountLabel.isNotEmpty)
+                        _buildModalDetailRow('Paid Total', amountLabel),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      isUsed ? Icons.block_rounded : Icons.verified_user_outlined,
+                      size: 16,
+                      color: isUsed ? Colors.red.shade800 : Colors.teal.shade800,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isUsed
+                            ? 'This QR Pass has already been scanned and redeemed. It is permanently expired and cannot be reused.'
+                            : 'Show this QR Code to your guide when starting your tour. Once scanned, service begins and the QR code expires immediately.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isUsed ? Colors.red.shade800 : Colors.grey.shade700,
+                          fontWeight: isUsed ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isUsed ? Colors.grey.shade700 : Colors.teal.shade800,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Dismiss Ticket'),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -167,7 +211,14 @@ class QrTicketModal {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );
@@ -175,58 +226,54 @@ class QrTicketModal {
 }
 
 class QrMockPainter extends CustomPainter {
+  final String seedText;
+
+  QrMockPainter({this.seedText = ''});
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = Colors.black;
     final w = size.width;
     final h = size.height;
-    
-    // Draw Finder Patterns (Corners)
+
     void drawFinder(double x, double y) {
-      final sizeFinder = w * 0.22;
+      final sizeFinder = w * 0.24;
       canvas.drawRect(Rect.fromLTWH(x, y, sizeFinder, sizeFinder), paint);
-      canvas.drawRect(Rect.fromLTWH(x + sizeFinder/7, y + sizeFinder/7, sizeFinder * 5/7, sizeFinder * 5/7), Paint()..color = Colors.white);
-      canvas.drawRect(Rect.fromLTWH(x + sizeFinder*2/7, y + sizeFinder*2/7, sizeFinder * 3/7, sizeFinder * 3/7), paint);
+      canvas.drawRect(
+        Rect.fromLTWH(x + sizeFinder / 7, y + sizeFinder / 7, sizeFinder * 5 / 7, sizeFinder * 5 / 7),
+        Paint()..color = Colors.white,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(x + sizeFinder * 2 / 7, y + sizeFinder * 2 / 7, sizeFinder * 3 / 7, sizeFinder * 3 / 7),
+        paint,
+      );
     }
-    
-    drawFinder(0, 0); // Top Left
-    drawFinder(w * 0.78, 0); // Top Right
-    drawFinder(0, h * 0.78); // Bottom Left
-    
-    final randomPaint = Paint()..color = Colors.black;
-    final pixelSize = w / 25; // 25x25 grid
-    
-    final pattern = [
-      [0, 1, 0, 1, 1, 0, 0, 1, 0, 1],
-      [1, 0, 1, 0, 0, 1, 1, 0, 1, 0],
-      [0, 0, 1, 1, 0, 0, 1, 1, 0, 0],
-      [1, 1, 0, 0, 1, 1, 0, 0, 1, 1],
-      [0, 1, 0, 1, 1, 0, 0, 1, 0, 1],
-      [1, 0, 1, 0, 0, 1, 1, 0, 1, 0],
-      [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],
-      [1, 0, 0, 1, 0, 1, 1, 0, 0, 1],
-      [0, 0, 1, 1, 0, 0, 1, 1, 0, 0],
-      [1, 1, 0, 0, 1, 1, 0, 0, 1, 1],
-    ];
-    
-    for (var r = 0; r < pattern.length; r++) {
-      for (var c = 0; c < pattern[r].length; c++) {
-        if (pattern[r][c] == 1) {
-          final px = w * 0.25 + c * pixelSize;
-          final py = h * 0.25 + r * pixelSize;
-          if (px < w * 0.75 && py < h * 0.75) {
-            canvas.drawRect(Rect.fromLTWH(px, py, pixelSize * 0.9, pixelSize * 0.9), randomPaint);
-          }
+
+    drawFinder(0, 0);
+    drawFinder(w * 0.76, 0);
+    drawFinder(0, h * 0.76);
+
+    const grid = 21;
+    final cell = w / grid;
+    final rng = Random(seedText.isEmpty ? 42 : seedText.hashCode);
+
+    for (int r = 0; r < grid; r++) {
+      for (int c = 0; c < grid; c++) {
+        final inTopLeft = r < 6 && c < 6;
+        final inTopRight = r < 6 && c >= grid - 6;
+        final inBottomLeft = r >= grid - 6 && c < 6;
+        if (inTopLeft || inTopRight || inBottomLeft) continue;
+
+        if (rng.nextBool()) {
+          canvas.drawRect(
+            Rect.fromLTWH(c * cell, r * cell, cell * 0.92, cell * 0.92),
+            paint,
+          );
         }
       }
     }
-    
-    canvas.drawRect(Rect.fromLTWH(w * 0.88, h * 0.35, pixelSize * 2, pixelSize), randomPaint);
-    canvas.drawRect(Rect.fromLTWH(w * 0.85, h * 0.5, pixelSize, pixelSize * 3), randomPaint);
-    canvas.drawRect(Rect.fromLTWH(w * 0.35, h * 0.88, pixelSize * 3, pixelSize), randomPaint);
-    canvas.drawRect(Rect.fromLTWH(w * 0.5, h * 0.85, pixelSize, pixelSize * 2), randomPaint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant QrMockPainter oldDelegate) => oldDelegate.seedText != seedText;
 }

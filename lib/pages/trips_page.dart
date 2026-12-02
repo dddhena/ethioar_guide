@@ -186,12 +186,17 @@ class _TripsPageState extends State<TripsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Upcoming Activities', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
-                      if (_guideBookings.isNotEmpty)
-                        TextButton(
-                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGuideBookingsPage())),
-                          child: const Text('See all'),
-                        ),
+                      const Expanded(
+                        child: Text('Upcoming Activities', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGuideBookingsPage())),
+                        child: const Text('Guides'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyReservationsPage())),
+                        child: const Text('Reservations'),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),

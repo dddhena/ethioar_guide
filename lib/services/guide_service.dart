@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../config/api_config.dart';
 import '../models/guide.dart';
 import '../models/guide_profile.dart';
 import '../models/tour_package.dart';
@@ -186,9 +187,12 @@ class GuideService {
     await docRef.set(booking.toMap());
 
     final guide = await getGuideById(booking.guideId);
-    if (guide != null && guide.userId.isNotEmpty) {
+    final recipientUid = (guide != null && guide.userId.isNotEmpty)
+        ? guide.userId
+        : booking.guideId;
+    if (recipientUid.isNotEmpty) {
       await NotificationService().sendNotification(
-        userId: guide.userId,
+        userId: recipientUid,
         title: 'New booking request',
         message:
             '${booking.touristName} requested ${booking.tourName} on ${booking.formattedTourDate} (${booking.numberOfParticipants} participants, ${booking.formattedTotal}).',
@@ -231,13 +235,234 @@ class GuideService {
     );
   }
 
-  Stream<List<Booking>> getGuideBookingsStream(String guideId) {
-    if (guideId.isEmpty) return Stream.value([]);
-    return _db
-        .collection('bookings')
-        .where('guideId', isEqualTo: guideId)
-        .snapshots()
-        .map((snapshot) {
+  /// Step 2 of workflow: Guide accepts the tour request and requests payment from tourist.
+  Future<void> acceptAndRequestPayment(
+    Booking booking, {
+    double? agreedAmount,
+  }) async {
+    final finalAmount = agreedAmount ?? booking.totalAmount;
+    await _db.collection('bookings').doc(booking.id).update({
+      'status': 'awaiting_payment',
+      'paymentStatus': 'awaiting_payment',
+      'totalAmount': finalAmount,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    if (booking.touristId.isNotEmpty) {
+      await NotificationService().sendNotification(
+        userId: booking.touristId,
+        title: 'Tour Accepted — Payment Requested',
+        message:
+            '${booking.guideName} accepted "${booking.tourName}" on ${booking.formattedTourDate}. Please pay ${finalAmount.toStringAsFixed(0)} ETB in My Guide Bookings to receive your QR Tour Pass.',
+        type: 'booking_payment_requested',
+        relatedId: booking.id,
+      );
+    }
+  }
+
+  /// Step 3 of workflow: Tourist pays for the accepted tour and receives a single-use QR Pass.
+  Future<String> completeBookingPayment({
+    required Booking booking,
+    required String paymentMethod,
+    required String transactionId,
+  }) async {
+    final qrToken = 'ETHIOAR-TOUR-${booking.id}';
+
+    await _db.collection('bookings').doc(booking.id).update({
+      'status': 'confirmed',
+      'paymentStatus': 'paid',
+      'paymentMethod': paymentMethod,
+      'paymentTransactionId': transactionId,
+      'qrCodeToken': qrToken,
+      'qrUsed': false,
+      'paidAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    // Record payment document for audit & receipts
+    final isSandbox = (paymentMethod == 'daraja_mpesa' && ApiConfig.isDarajaSandbox) ||
+        (paymentMethod == 'telebirr' && ApiConfig.isTelebirrSandbox);
+    try {
+      await _db.collection('payments').add({
+        'userId': booking.touristId,
+        'bookingId': booking.id,
+        'guideId': booking.guideId,
+        'title': 'Tour Guide: ${booking.tourName} (${booking.guideName})',
+        'payerName': booking.touristName,
+        'payerPhone': booking.touristPhone,
+        'amount': booking.totalAmount,
+        'paymentMethod': paymentMethod,
+        'transactionId': transactionId,
+        'status': 'completed',
+        'paymentType': 'tour_guide_booking',
+        'isSandbox': isSandbox,
+        'qrCodeToken': qrToken,
+        'receiptUrl': 'https://receipts.ethioar.guide/tx/$transactionId',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+
+    // Notify guide that payment is completed and QR Pass is active
+    final guide = await getGuideById(booking.guideId);
+    final recipientUid = (guide != null && guide.userId.isNotEmpty)
+        ? guide.userId
+        : booking.guideId;
+    if (recipientUid.isNotEmpty) {
+      await NotificationService().sendNotification(
+        userId: recipientUid,
+        title: 'Tour Payment Received — QR Pass Active',
+        message:
+            '${booking.touristName} paid ${booking.formattedTotal} for "${booking.tourName}" on ${booking.formattedTourDate}. Scan their QR Tour Pass when delivering the tour.',
+        type: 'booking_paid',
+        relatedId: booking.id,
+      );
+    }
+
+    return qrToken;
+  }
+
+  /// Step 4 of workflow: Guide scans the tourist's QR pass, validates single-use,
+  /// marks the tour completed/service delivered, and permanently expires the QR code.
+  /// Returns a map: {'status': 'success'|'expired'|'invalid', 'booking': Booking?, 'message': String}
+  Future<Map<String, dynamic>> verifyAndExpireTourQr({
+    required String scannedCode,
+    required String guideId,
+    String guideUserId = '',
+  }) async {
+    final trimmed = scannedCode.trim();
+    if (trimmed.isEmpty) {
+      return {
+        'status': 'invalid',
+        'booking': null,
+        'message': 'Please enter or scan a valid QR Tour Pass code.',
+      };
+    }
+
+    // Resolve booking doc ID from either raw booking.id or "ETHIOAR-TOUR-<bookingId>"
+    String bookingDocId = trimmed.startsWith('ETHIOAR-TOUR-')
+        ? trimmed.substring('ETHIOAR-TOUR-'.length)
+        : trimmed;
+
+    var docRef = _db.collection('bookings').doc(bookingDocId);
+    var directSnap = await docRef.get();
+
+    if (!directSnap.exists) {
+      // Fallback: look up by qrCodeToken field
+      final byToken = await _db
+          .collection('bookings')
+          .where('qrCodeToken', isEqualTo: trimmed)
+          .limit(1)
+          .get();
+      if (byToken.docs.isEmpty) {
+        return {
+          'status': 'invalid',
+          'booking': null,
+          'message': 'QR Pass "$trimmed" was not found in tour bookings.',
+        };
+      }
+      bookingDocId = byToken.docs.first.id;
+      docRef = _db.collection('bookings').doc(bookingDocId);
+    }
+
+    final result = await _db.runTransaction<Map<String, dynamic>>((tx) async {
+      final snap = await tx.get(docRef);
+      if (!snap.exists || snap.data() == null) {
+        return {
+          'status': 'invalid',
+          'booking': null,
+          'message': 'Tour booking record no longer exists.',
+        };
+      }
+
+      final booking = Booking.fromMap(snap.id, snap.data()!);
+
+      // Ensure QR pass belongs to this guide
+      final belongsToGuide = booking.guideId == guideId ||
+          (guideUserId.isNotEmpty && booking.guideId == guideUserId);
+      if (!belongsToGuide) {
+        return {
+          'status': 'invalid',
+          'booking': booking,
+          'message': 'This QR Pass belongs to another guide (${booking.guideName}).',
+        };
+      }
+
+      // Enforce single-use expiration
+      if (booking.qrUsed || booking.isCompleted) {
+        return {
+          'status': 'expired',
+          'booking': booking,
+          'message': 'This QR Tour Pass has already been scanned and is permanently expired.',
+        };
+      }
+
+      if (booking.isCancelled) {
+        return {
+          'status': 'invalid',
+          'booking': booking,
+          'message': 'This booking was cancelled and cannot be redeemed.',
+        };
+      }
+
+      if (!booking.isPaid || !booking.isConfirmed) {
+        return {
+          'status': 'invalid',
+          'booking': booking,
+          'message': 'Payment has not been completed yet (Status: ${booking.status.toUpperCase()}).',
+        };
+      }
+
+      // Atomically mark tour completed & expire QR code
+      tx.update(docRef, {
+        'status': 'completed',
+        'qrUsed': true,
+        'qrScannedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      final updatedBooking = booking.copyWith(
+        status: 'completed',
+        qrUsed: true,
+        qrScannedAt: DateTime.now(),
+      );
+
+      return {
+        'status': 'success',
+        'booking': updatedBooking,
+        'message': 'QR Pass verified! Service started/completed for ${booking.touristName}. This QR Pass is now expired.',
+      };
+    });
+
+    if (result['status'] == 'success' && result['booking'] is Booking) {
+      final b = result['booking'] as Booking;
+      if (b.touristId.isNotEmpty) {
+        try {
+          await NotificationService().sendNotification(
+            userId: b.touristId,
+            title: 'QR Tour Pass Verified & Expired',
+            message:
+                '${b.guideName} scanned your QR Pass for "${b.tourName}". Your tour service is verified and the QR Pass is now expired.',
+            type: 'booking_qr_verified',
+            relatedId: b.id,
+          );
+        } catch (_) {}
+      }
+    }
+
+    return result;
+  }
+
+  Stream<List<Booking>> getGuideBookingsStream(String guideId, {String? guideUserId}) {
+    final ids = <String>{};
+    if (guideId.isNotEmpty) ids.add(guideId);
+    if (guideUserId != null && guideUserId.isNotEmpty) ids.add(guideUserId);
+    if (ids.isEmpty) return Stream.value([]);
+
+    final query = ids.length == 1
+        ? _db.collection('bookings').where('guideId', isEqualTo: ids.first)
+        : _db.collection('bookings').where('guideId', whereIn: ids.toList());
+
+    return query.snapshots().map((snapshot) {
       final list = snapshot.docs
           .map((d) => Booking.fromMap(d.id, d.data()))
           .toList();
@@ -261,8 +486,8 @@ class GuideService {
     });
   }
 
-  Stream<int> getPendingBookingCountStream(String guideId) {
-    return getGuideBookingsStream(guideId).map(
+  Stream<int> getPendingBookingCountStream(String guideId, {String? guideUserId}) {
+    return getGuideBookingsStream(guideId, guideUserId: guideUserId).map(
       (list) => list.where((b) => b.isPending).length,
     );
   }
@@ -272,14 +497,17 @@ class GuideService {
   // ==========================================
 
   /// Get dashboard statistics for a tour guide
-  Stream<Map<String, dynamic>> getGuideDashboardStatsStream(String guideId) {
-    if (guideId.isEmpty) return Stream.value({});
+  Stream<Map<String, dynamic>> getGuideDashboardStatsStream(String guideId, {String? guideUserId}) {
+    if (guideId.isEmpty && (guideUserId == null || guideUserId.isEmpty)) return Stream.value({});
+    final matchingIds = <String>{
+      if (guideId.isNotEmpty) guideId,
+      if (guideUserId != null && guideUserId.isNotEmpty) guideUserId,
+    };
 
     return _db.collection('bookings').snapshots().asyncMap((snapshot) async {
       // Get today's date
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final tomorrow = today.add(const Duration(days: 1));
 
       // Get guide profile for rating
       double rating = 0.0;
@@ -296,36 +524,48 @@ class GuideService {
       // Get all bookings for this guide
       final bookings = snapshot.docs
           .map((d) => Booking.fromMap(d.id, d.data()))
-          .where((b) => b.guideId == guideId)
+          .where((b) => matchingIds.contains(b.guideId))
           .toList();
 
-      // Today's statistics
+      final pendingCount = bookings.where((b) => b.isPending).length;
+      final awaitingPaymentCount = bookings.where((b) => b.isAwaitingPayment).length;
+      final readyQrCount = bookings.where((b) => b.isConfirmed && b.isPaid && !b.qrUsed).length;
+
+      // Get tour packages first so duration lookup works for packaged tours
+      final tourPackages = await fetchToursForGuide(guideId);
+      final tourMap = {for (var t in tourPackages) t.id: t};
+
+      bool isSameDay(DateTime? d) =>
+          d != null && d.year == today.year && d.month == today.month && d.day == today.day;
+
+      // Today's statistics: include tours scheduled today, booked today, or QR-completed today
       final todayBookings = bookings.where((b) {
-        final bookingDate = DateTime(b.tourDate.year, b.tourDate.month, b.tourDate.day);
-        return bookingDate.isAtSameMomentAs(today);
+        if (b.isCancelled) return false;
+        return isSameDay(b.tourDate) || isSameDay(b.qrScannedAt) || isSameDay(b.bookingDate);
       }).toList();
 
       final todayTours = todayBookings.length;
-      final todayTourists = todayBookings.fold(0, (sum, b) => sum + b.numberOfParticipants);
-      final todayDuration = todayBookings.fold(0.0, (sum, b) => sum + (b.tourDurationHours ?? 0));
+      final todayTourists = todayBookings.fold<int>(0, (acc, b) => acc + b.numberOfParticipants);
+      final todayDuration = todayBookings.fold<double>(
+        0.0,
+        (acc, b) => acc + (b.tourDurationHours ?? tourMap[b.tourId]?.durationHours ?? 4.0),
+      );
       final todayEarnings = todayBookings
-          .where((b) => b.isConfirmed || b.isCompleted)
-          .fold(0.0, (sum, b) => sum + b.totalAmount);
+          .where((b) => b.isPaid || b.isConfirmed || b.isCompleted)
+          .fold<double>(0.0, (acc, b) => acc + b.totalAmount);
 
       // Calculate total duration in hours and minutes
       final totalHours = todayDuration.floor();
       final totalMinutes = ((todayDuration - totalHours) * 60).round();
       final durationString = '${totalHours}h ${totalMinutes}m';
 
-      // Upcoming tours (confirmed, starting from today onwards)
+      // Upcoming tours (awaiting payment, confirmed, or upcoming, from today onwards)
       final upcomingTours = bookings
-          .where((b) => (b.isConfirmed || b.isUpcoming) && b.tourDate.isAfter(today.subtract(const Duration(days: 1))))
+          .where((b) =>
+              (b.isConfirmed || b.isAwaitingPayment || b.isUpcoming) &&
+              b.tourDate.isAfter(today.subtract(const Duration(days: 1))))
           .toList();
       upcomingTours.sort((a, b) => a.tourDate.compareTo(b.tourDate));
-
-      // Get tour packages for tour details
-      final tourPackages = await fetchToursForGuide(guideId);
-      final tourMap = {for (var t in tourPackages) t.id: t};
 
       // Performance summary (this month)
       final thisMonth = DateTime(now.year, now.month, 1);
@@ -339,10 +579,10 @@ class GuideService {
       }).toList();
 
       final totalTours = monthBookings.length;
-      final totalTourists = monthBookings.fold(0, (sum, b) => sum + b.numberOfParticipants);
+      final totalTourists = monthBookings.fold<int>(0, (acc, b) => acc + b.numberOfParticipants);
       final totalEarnings = monthBookings
-          .where((b) => b.isConfirmed || b.isCompleted)
-          .fold(0.0, (sum, b) => sum + b.totalAmount);
+          .where((b) => b.isPaid || b.isConfirmed || b.isCompleted)
+          .fold<double>(0.0, (acc, b) => acc + b.totalAmount);
 
       // Generate monthly data for graph (last 6 months)
       final monthlyData = <int>[];
@@ -377,6 +617,9 @@ class GuideService {
         'todayTourists': todayTourists,
         'todayDuration': durationString,
         'todayEarnings': todayEarnings,
+        'pendingCount': pendingCount,
+        'awaitingPaymentCount': awaitingPaymentCount,
+        'readyQrCount': readyQrCount,
         'upcomingTours': upcomingTours.take(5).toList(),
         'tourMap': tourMap,
         'totalTours': totalTours,

@@ -20,6 +20,7 @@ import 'journey/guided_tours_browse_page.dart';
 import 'landmark_detail_page.dart';
 import 'landmarks_page.dart';
 import 'nearby_landmarks_page.dart';
+import 'providers/my_reservations_page.dart';
 import 'providers/service_providers_list_page.dart';
 import 'recommendations_page.dart';
 import 'trips_page.dart';
@@ -146,8 +147,20 @@ class _ExplorePageState extends State<ExplorePage> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NearbyLandmarksPage()));
       return;
     }
-    if (cat.id == 'hotels' || cat.id == 'food') {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServiceProvidersListPage()));
+    if (cat.id == 'hotels') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const ServiceProvidersListPage(initialCategory: 'hotel'),
+        ),
+      );
+      return;
+    }
+    if (cat.id == 'food') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const ServiceProvidersListPage(initialCategory: 'restaurant'),
+        ),
+      );
       return;
     }
     setState(() => _selectedCategory = _selectedCategory == cat.id ? null : cat.id);
@@ -172,7 +185,16 @@ class _ExplorePageState extends State<ExplorePage> {
       backgroundColor: EthioColors.cream,
       appBar: AppBar(
         title: const Text('Explore'),
-        actions: const [NotificationBellButton(color: EthioColors.charcoal)],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bookmark_border, color: EthioColors.charcoal),
+            tooltip: 'My Service Bookings',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MyReservationsPage()),
+            ),
+          ),
+          const NotificationBellButton(color: EthioColors.charcoal),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -223,21 +245,46 @@ class _ExplorePageState extends State<ExplorePage> {
                           icon: Icons.hotel_outlined,
                           label: 'Hotels',
                           color: EthioColors.earth,
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServiceProvidersListPage())),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ServiceProvidersListPage(initialCategory: 'hotel'),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         _QuickShortcutChip(
                           icon: Icons.restaurant_outlined,
                           label: 'Dining',
                           color: EthioColors.terracotta,
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServiceProvidersListPage())),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ServiceProvidersListPage(initialCategory: 'restaurant'),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         _QuickShortcutChip(
                           icon: Icons.directions_car_outlined,
                           label: 'Transport',
                           color: EthioColors.stone,
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServiceProvidersListPage())),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ServiceProvidersListPage(initialCategory: 'transport'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _QuickShortcutChip(
+                          icon: Icons.bookmark_added_outlined,
+                          label: 'My Bookings',
+                          color: Colors.teal.shade800,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const MyReservationsPage()),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         _QuickShortcutChip(

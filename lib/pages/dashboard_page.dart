@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/ethio_theme.dart';
 import '../models/user_profile.dart';
+import '../widgets/root_back_guard.dart';
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
 import '../services/firestore_service.dart';
@@ -382,7 +383,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
+    return RootBackGuard(
+      child: AppScaffold(
       title: 'Dashboard',
       actions: [
         ListenableBuilder(
@@ -509,6 +511,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ..._touristSection,
               ],
             ),
+      ),
     );
   }
 }

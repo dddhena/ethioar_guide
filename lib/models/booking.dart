@@ -9,7 +9,7 @@ class Booking {
   final DateTime tourDate;
   final int numberOfParticipants;
   final double totalAmount;
-  final String status; // pending / confirmed / completed / cancelled
+  final String status; // pending / awaiting_payment / confirmed / completed / cancelled
   final DateTime? createdAt;
   final String touristName;
   final String touristEmail;
@@ -18,6 +18,14 @@ class Booking {
   final String tourName;
   final String notes;
   final double? tourDurationHours;
+
+  // Payment & Single-Use QR Pass lifecycle
+  final String paymentStatus; // unpaid / awaiting_payment / paid
+  final String paymentMethod;
+  final String paymentTransactionId;
+  final String qrCodeToken;
+  final bool qrUsed;
+  final DateTime? qrScannedAt;
 
   Booking({
     required this.id,
@@ -37,13 +45,24 @@ class Booking {
     this.tourName = '',
     this.notes = '',
     this.tourDurationHours,
+    this.paymentStatus = 'unpaid',
+    this.paymentMethod = '',
+    this.paymentTransactionId = '',
+    this.qrCodeToken = '',
+    this.qrUsed = false,
+    this.qrScannedAt,
   });
 
   bool get isPending => status == 'pending';
+  bool get isAwaitingPayment =>
+      status == 'awaiting_payment' || (status == 'confirmed' && paymentStatus == 'awaiting_payment');
   bool get isConfirmed => status == 'confirmed';
   bool get isCompleted => status == 'completed';
   bool get isCancelled => status == 'cancelled';
   bool get isUpcoming => status == 'upcoming';
+  bool get isPaid => paymentStatus == 'paid';
+  bool get hasActiveQrPass => isPaid && !qrUsed && !isCompleted && !isCancelled && qrCodeToken.isNotEmpty;
+  String get effectiveQrToken => qrCodeToken.isNotEmpty ? qrCodeToken : 'ETHIOAR-TOUR-$id';
 
   String get formattedTotal => '${totalAmount.toStringAsFixed(0)} ETB';
 
@@ -88,6 +107,12 @@ class Booking {
       tourName: map['tourName'] as String? ?? '',
       notes: map['notes'] as String? ?? '',
       tourDurationHours: (map['tourDurationHours'] as num?)?.toDouble(),
+      paymentStatus: map['paymentStatus'] as String? ?? 'unpaid',
+      paymentMethod: map['paymentMethod'] as String? ?? '',
+      paymentTransactionId: map['paymentTransactionId'] as String? ?? '',
+      qrCodeToken: map['qrCodeToken'] as String? ?? '',
+      qrUsed: map['qrUsed'] == true,
+      qrScannedAt: parseNullable(map['qrScannedAt']),
     );
   }
 
@@ -108,6 +133,12 @@ class Booking {
       'tourName': tourName,
       'notes': notes,
       'tourDurationHours': tourDurationHours,
+      'paymentStatus': paymentStatus,
+      'paymentMethod': paymentMethod,
+      'paymentTransactionId': paymentTransactionId,
+      'qrCodeToken': qrCodeToken,
+      'qrUsed': qrUsed,
+      'qrScannedAt': qrScannedAt != null ? Timestamp.fromDate(qrScannedAt!) : null,
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -130,6 +161,12 @@ class Booking {
     String? tourName,
     String? notes,
     double? tourDurationHours,
+    String? paymentStatus,
+    String? paymentMethod,
+    String? paymentTransactionId,
+    String? qrCodeToken,
+    bool? qrUsed,
+    DateTime? qrScannedAt,
   }) {
     return Booking(
       id: id ?? this.id,
@@ -149,6 +186,12 @@ class Booking {
       tourName: tourName ?? this.tourName,
       notes: notes ?? this.notes,
       tourDurationHours: tourDurationHours ?? this.tourDurationHours,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      paymentTransactionId: paymentTransactionId ?? this.paymentTransactionId,
+      qrCodeToken: qrCodeToken ?? this.qrCodeToken,
+      qrUsed: qrUsed ?? this.qrUsed,
+      qrScannedAt: qrScannedAt ?? this.qrScannedAt,
     );
   }
 }

@@ -83,13 +83,16 @@ class _RegisterProviderPageState extends State<RegisterProviderPage> {
         facilities: _selectedFacilities.toList(),
         priceRange: _priceRange,
         openingHours: _openingHoursCtrl.text.trim(),
-        approvalStatus: 'approved', // Auto-approved for frictionless demo & testing
+        approvalStatus: 'pending', // Requires admin verification via AdminProvidersPage
       );
 
       await _service.registerServiceProvider(provider);
 
       if (mounted) {
-        SnackbarHelper.show(context, '🎉 Business registered successfully!');
+        SnackbarHelper.show(
+          context,
+          'Business submitted! You can add services right away while an admin verifies your listing.',
+        );
         Navigator.of(context).pop(true);
       }
     } catch (e) {

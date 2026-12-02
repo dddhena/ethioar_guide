@@ -40,4 +40,19 @@ class StorageService {
     );
     return ref.getDownloadURL();
   }
+
+  /// Uploads a service provider photo (business gallery or service option) to
+  /// `provider_profiles/{providerId}/{timestamp}.{ext}`.
+  Future<String> uploadProviderPhoto(String providerId, XFile file) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.split('.').last.toLowerCase();
+    final safeExt = (ext == 'png' || ext == 'webp' || ext == 'jpeg') ? ext : 'jpg';
+    final path = 'provider_profiles/$providerId/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    final ref = _storage.ref().child(path);
+    await ref.putData(
+      Uint8List.fromList(bytes),
+      SettableMetadata(contentType: 'image/$safeExt'),
+    );
+    return ref.getDownloadURL();
+  }
 }

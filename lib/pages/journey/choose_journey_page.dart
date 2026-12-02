@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../services/journey_preference_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/journey/journey_experience_card.dart';
+import '../../widgets/root_back_guard.dart';
 import 'guided_journey_dashboard_page.dart';
 import 'ar_discovery_dashboard_page.dart';
 
@@ -15,28 +16,32 @@ class ChooseJourneyPage extends StatelessWidget {
 
   void _selectGuided(BuildContext context) {
     JourneyPreferenceService.instance.setMode(JourneyMode.guided);
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const GuidedJourneyDashboardPage()),
+      (route) => false,
     );
   }
 
   void _selectAr(BuildContext context) {
     JourneyPreferenceService.instance.setMode(JourneyMode.ar);
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const ArDiscoveryDashboardPage()),
+      (route) => false,
     );
   }
 
   void _skipForNow(BuildContext context) {
     JourneyPreferenceService.instance.setMode(JourneyMode.guided);
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const GuidedJourneyDashboardPage()),
+      (route) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RootBackGuard(
+      child: Scaffold(
       backgroundColor: EthioColors.cream,
       body: SafeArea(
         child: Center(
@@ -197,6 +202,7 @@ class ChooseJourneyPage extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

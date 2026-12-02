@@ -55,8 +55,9 @@ class TouristHomeRouter {
   static Future<void> navigateAfterLogin(BuildContext context) async {
     final home = await resolveHome();
     if (!context.mounted) return;
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => home),
+      (route) => false,
     );
   }
 }

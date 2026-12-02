@@ -1,12 +1,11 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import '../../utils/web_helpers.dart';
 import '../../models/service_provider.dart';
 import '../../models/provider_service.dart';
 import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../map_picker.dart';
+import '../navigation/route_preview_page.dart';
 import '../../services/auth_service.dart';
 import '../../services/chat_service.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -47,12 +46,16 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
   }
 
   void _openDirections() {
-    final lat = widget.provider.latitude;
-    final lon = widget.provider.longitude;
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon';
-    if (kIsWeb) {
-      openWebUrl(url);
-    }
+    final p = widget.provider;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RoutePreviewPage(
+          customDestination: LatLng(p.latitude, p.longitude),
+          destinationTitle: p.businessName,
+          contextMode: JourneyContext.arDiscovery,
+        ),
+      ),
+    );
   }
 
   Future<void> _messageProvider() async {
@@ -120,6 +123,34 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
       ],
       body: ListView(
         children: [
+          if (p.images.isNotEmpty) ...[
+            SizedBox(
+              height: 180,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: p.images.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, idx) {
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      p.images[idx],
+                      width: 280,
+                      height: 180,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 280,
+                        height: 180,
+                        color: Colors.teal.shade50,
+                        child: Icon(Icons.broken_image, color: Colors.teal.shade300, size: 40),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           // Header Card
           Card(
             elevation: 3,

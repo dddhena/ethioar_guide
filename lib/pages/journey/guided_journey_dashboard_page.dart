@@ -10,6 +10,7 @@ import '../../widgets/emergency_sos_button.dart';
 import '../../widgets/journey/dashboard_widgets.dart';
 import '../../widgets/journey/recommended_places_section.dart';
 import '../../widgets/notification_bell_button.dart';
+import '../../widgets/root_back_guard.dart';
 import '../ai_guide_page.dart';
 import '../chat/conversations_list_page.dart';
 import '../dashboard_page.dart';
@@ -19,6 +20,7 @@ import '../guides/guides_list_page.dart';
 import '../guides/my_guide_bookings_page.dart';
 import '../profile_page.dart';
 import '../providers/my_reservations_page.dart';
+import '../providers/service_providers_list_page.dart';
 import '../trips_page.dart';
 import 'ar_discovery_dashboard_page.dart';
 import 'choose_journey_page.dart';
@@ -175,10 +177,30 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.calendar_month,
-                    title: 'My Bookings',
+                    title: 'Guide Bookings',
                     subtitle: 'Your tour plans',
                     accent: EthioColors.stone,
                     onTap: () => _push(const MyGuideBookingsPage()),
+                  ),
+                ),
+                SizedBox(
+                  width: cardWidth,
+                  child: DashboardFeatureCard(
+                    icon: Icons.hotel_outlined,
+                    title: 'Hotels & Stays',
+                    subtitle: 'Dining & transport',
+                    accent: EthioColors.providerBlue,
+                    onTap: () => _push(const ServiceProvidersListPage()),
+                  ),
+                ),
+                SizedBox(
+                  width: cardWidth,
+                  child: DashboardFeatureCard(
+                    icon: Icons.bookmark_added_outlined,
+                    title: 'Service Bookings',
+                    subtitle: 'Hotels & passes',
+                    accent: Colors.teal.shade700,
+                    onTap: () => _push(const MyReservationsPage()),
                   ),
                 ),
                 SizedBox(
@@ -214,11 +236,19 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _themeService,
-      builder: (context, _) {
-        final isDark = _themeService.isDarkMode;
-        return Scaffold(
+    return RootBackGuard(
+      onBackToHomeTab: () {
+        if (_navIndex != 0) {
+          setState(() => _navIndex = 0);
+          return true;
+        }
+        return false;
+      },
+      child: ListenableBuilder(
+        listenable: _themeService,
+        builder: (context, _) {
+          final isDark = _themeService.isDarkMode;
+          return Scaffold(
           backgroundColor: isDark ? const Color(0xFF121212) : EthioColors.cream,
           drawer: _buildDrawer(),
           appBar: AppBar(
@@ -267,6 +297,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
           ),
         );
       },
+      ),
     );
   }
 

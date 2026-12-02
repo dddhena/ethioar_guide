@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/guide.dart';
 import '../../models/guide_profile.dart';
@@ -8,8 +9,12 @@ import '../../services/session_service.dart';
 import '../../services/guide_service.dart';
 import '../../services/theme_service.dart';
 import '../../widgets/notification_bell_button.dart';
+import '../../widgets/root_back_guard.dart';
 import '../chat/conversations_list_page.dart';
+import 'guide_bookings_page.dart';
 import 'guide_profile_creation_page.dart';
+import 'guide_qr_scanner_page.dart';
+import 'guide_tours_page.dart';
 
 class GuideDashboardPage extends StatefulWidget {
   const GuideDashboardPage({super.key});
@@ -28,6 +33,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
   bool _loading = true;
   String _selectedPeriod = 'This Month';
   int _selectedTabIndex = 0;
+  StreamSubscription<Map<String, dynamic>>? _statsSub;
   
   Map<String, dynamic> _dashboardStats = {
     'todayTours': 0,
@@ -49,6 +55,12 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
   void initState() {
     super.initState();
     _checkProfileCompletion();
+  }
+
+  @override
+  void dispose() {
+    _statsSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _checkProfileCompletion() async {
@@ -93,7 +105,10 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
       });
       // Load dashboard stats
       if (g != null) {
-        _guideService.getGuideDashboardStatsStream(g.id).listen((stats) {
+        _statsSub?.cancel();
+        _statsSub = _guideService
+            .getGuideDashboardStatsStream(g.id, guideUserId: g.userId)
+            .listen((stats) {
           if (mounted) {
             setState(() {
               _dashboardStats = stats;
@@ -104,8 +119,49 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
     }
   }
 
+  Future<void> _openMyTours() async {
+    if (_guide == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => GuideToursPage(guide: _guide!)),
+    );
+    if (mounted) _loadGuideProfile();
+  }
+
+  Future<void> _openBookings({int initialTab = 0}) async {
+    if (_guide == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GuideBookingsPage(guide: _guide!, initialTab: initialTab),
+      ),
+    );
+    if (mounted) _loadGuideProfile();
+  }
+
+  Future<void> _openQrScanner() async {
+    if (_guide == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GuideQrScannerPage(guide: _guide!),
+      ),
+    );
+    if (mounted) _loadGuideProfile();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return RootBackGuard(
+      onBackToHomeTab: () {
+        if (_selectedTabIndex != 0) {
+          setState(() => _selectedTabIndex = 0);
+          return true;
+        }
+        return false;
+      },
+      child: _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Guide Dashboard')),
@@ -175,6 +231,11 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
       appBar: AppBar(
         title: const Text('Tour Guide Portal'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            tooltip: 'Scan Tourist QR Pass',
+            onPressed: _openQrScanner,
+          ),
           ListenableBuilder(
             listenable: _themeService,
             builder: (context, child) {
@@ -202,7 +263,11 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
           children: [
             // Profile Header
             _buildProfileHeader(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+
+            // Live Tour Workflow Action Banner (Pending Requests / Ready QR Passes)
+            _buildWorkflowActionBanner(),
+            const SizedBox(height: 16),
 
             // Today's Overview
             _buildTodayOverview(),
@@ -223,6 +288,61 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
         ),
       ),
       bottomNavigationBar: _buildBottomNavigationBar(),
+    );
+  }
+
+  Widget _buildWorkflowActionBanner() {
+    final pending = (_dashboardStats['pendingCount'] as int?) ?? 0;
+    final awaiting = (_dashboardStats['awaitingPaymentCount'] as int?) ?? 0;
+    final readyQr = (_dashboardStats['readyQrCount'] as int?) ?? 0;
+    if (pending == 0 && awaiting == 0 && readyQr == 0) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      children: [
+        if (pending > 0)
+          Card(
+            color: Colors.amber.shade50,
+            child: ListTile(
+              leading: Icon(Icons.notifications_active, color: Colors.amber.shade900),
+              title: Text(
+                '$pending New Tour Request${pending == 1 ? '' : 's'}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+              ),
+              subtitle: const Text('Tap to Accept & Request Payment from tourist'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () => _openBookings(initialTab: 0),
+            ),
+          ),
+        if (awaiting > 0)
+          Card(
+            color: Colors.deepOrange.shade50,
+            child: ListTile(
+              leading: Icon(Icons.hourglass_top, color: Colors.deepOrange.shade800),
+              title: Text(
+                '$awaiting Awaiting Tourist Payment',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange.shade900),
+              ),
+              subtitle: const Text('Accepted tours waiting for tourist payment'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () => _openBookings(initialTab: 0),
+            ),
+          ),
+        if (readyQr > 0)
+          Card(
+            color: Colors.green.shade50,
+            child: ListTile(
+              leading: Icon(Icons.qr_code_scanner_rounded, color: Colors.green.shade800),
+              title: Text(
+                '$readyQr Paid Tour${readyQr == 1 ? '' : 's'} Ready for QR Scan',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade900),
+              ),
+              subtitle: const Text('Tap to scan tourist QR Pass & start service'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: _openQrScanner,
+            ),
+          ),
+      ],
     );
   }
 
@@ -309,7 +429,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: () => _openBookings(initialTab: 0),
               child: const Text('View All', style: TextStyle(color: Colors.blue)),
             ),
           ],
@@ -407,9 +527,13 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                 style: TextStyle(fontSize: 13, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 4),
-              Text(
-                value,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color),
+                ),
               ),
               const SizedBox(height: 2),
               Text(
@@ -438,7 +562,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: () => _openBookings(initialTab: 0),
               child: const Text('View All', style: TextStyle(color: Colors.blue)),
             ),
           ],
@@ -548,43 +672,56 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.3,
-          children: [
-            _buildQuickAccessCard(
-              icon: Icons.map,
-              title: 'My Tours',
-              subtitle: 'Manage your scheduled tours',
-              onTap: () {},
-            ),
-            _buildQuickAccessCard(
-              icon: Icons.people,
-              title: 'Tourists',
-              subtitle: 'View booked tourists',
-              onTap: () {},
-            ),
-            _buildQuickAccessCard(
-              icon: Icons.chat,
-              title: 'Messages',
-              subtitle: 'Chat with tourists',
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ConversationsListPage()),
-                );
-              },
-            ),
-            _buildQuickAccessCard(
-              icon: Icons.payments,
-              title: 'Earnings',
-              subtitle: 'Track your earnings',
-              onTap: () {},
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cardWidth = (constraints.maxWidth - 12) / 2;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildQuickAccessCard(
+                    icon: Icons.map,
+                    title: 'My Tours',
+                    subtitle: 'Add & manage tour services',
+                    onTap: _openMyTours,
+                  ),
+                ),
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildQuickAccessCard(
+                    icon: Icons.people,
+                    title: 'Bookings & Tourists',
+                    subtitle: 'Accept or manage requests',
+                    onTap: () => _openBookings(initialTab: 0),
+                  ),
+                ),
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildQuickAccessCard(
+                    icon: Icons.chat,
+                    title: 'Messages',
+                    subtitle: 'Chat with tourists',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ConversationsListPage()),
+                      );
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildQuickAccessCard(
+                    icon: Icons.qr_code_scanner_rounded,
+                    title: 'Scan QR Pass',
+                    subtitle: 'Verify tourist & start tour',
+                    onTap: _openQrScanner,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -603,26 +740,32 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 14.0),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: Colors.blue.shade50,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: Colors.blue.shade700, size: 24),
+                child: Icon(icon, color: Colors.blue.shade700, size: 22),
               ),
               const SizedBox(height: 8),
               Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
               ),
               const SizedBox(height: 4),
               Text(
                 subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                 textAlign: TextAlign.center,
               ),
@@ -681,7 +824,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
             child: Column(
               children: [
                 SizedBox(
-                  height: 200,
+                  height: 170,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -689,34 +832,38 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                       graphData.length,
                       (index) {
                         final value = graphData[index];
-                        final barHeight = maxValue > 0 
-                            ? (value / maxValue) * 160 
+                        final barHeight = maxValue > 0
+                            ? (value / maxValue) * 110
                             : 0.0;
-                        
-                        return Column(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: barHeight.clamp(0.0, 160.0),
-                              decoration: BoxDecoration(
-                                color: Colors.blue,
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(8),
-                                  topRight: Radius.circular(8),
+
+                        return Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 26,
+                                height: barHeight.clamp(4.0, 110.0),
+                                decoration: const BoxDecoration(
+                                  color: Colors.blue,
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: Radius.circular(6),
+                                    topRight: Radius.circular(6),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              months[index],
-                              style: const TextStyle(fontSize: 10, color: Colors.grey),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              value.toString(),
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              Text(
+                                months[index],
+                                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                value.toString(),
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
                         );
                       },
                     ),
@@ -816,6 +963,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                   setState(() {
                     _selectedTabIndex = 1;
                   });
+                  _openMyTours();
                 },
               ),
               _buildNavItem(
@@ -879,50 +1027,6 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               color: isSelected ? Colors.blue : Colors.grey,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPerformanceRow({
-    required String label,
-    required String value,
-    required String percentage,
-    required bool isPositive,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-          ),
-          Row(
-            children: [
-              Text(
-                value,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isPositive ? Colors.green.shade50 : Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  percentage,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isPositive ? Colors.green : Colors.red,
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),

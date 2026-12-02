@@ -173,18 +173,23 @@ class _ProviderPaymentsPageState extends State<ProviderPaymentsPage> {
                   itemCount: list.length,
                   itemBuilder: (context, i) {
                     final p = list[i];
-                    final isCompleted = p.status == 'completed' || p.status == 'paid';
+                    final isCompleted = p.status == 'completed' || p.status == 'paid' || p.status == 'completed_scanned' || p.status == 'verified_scanned';
                     final isFailed = p.status == 'failed';
+                    final isRefunded = p.status == 'refunded';
                     final statusColor = isCompleted
                         ? Colors.green.shade700
                         : isFailed
                             ? Colors.red.shade700
-                            : Colors.orange.shade800;
+                            : isRefunded
+                                ? Colors.purple.shade700
+                                : Colors.orange.shade800;
                     final statusBg = isCompleted
                         ? Colors.green.shade50
                         : isFailed
                             ? Colors.red.shade50
-                            : Colors.orange.shade50;
+                            : isRefunded
+                                ? Colors.purple.shade50
+                                : Colors.orange.shade50;
 
                     return Card(
                       margin: const EdgeInsets.symmetric(vertical: 6),

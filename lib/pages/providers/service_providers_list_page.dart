@@ -4,7 +4,6 @@ import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
 import 'provider_details_page.dart';
 import 'my_reservations_page.dart';
-import 'register_provider_page.dart';
 
 class ServiceProvidersListPage extends StatefulWidget {
   final String? initialCategory;
@@ -72,13 +71,6 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
           tooltip: 'My Reservations',
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const MyReservationsPage()),
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.add_business),
-          tooltip: 'Register Your Business',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const RegisterProviderPage()),
           ),
         ),
       ],

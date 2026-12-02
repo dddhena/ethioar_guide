@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import '../models/app_notification.dart';
 import '../services/auth_service.dart';
+import '../services/guide_service.dart';
 import '../services/notification_service.dart';
 import '../widgets/app_scaffold.dart';
+import 'guides/guide_bookings_page.dart';
+import 'guides/my_guide_bookings_page.dart';
 import 'providers/my_reservations_page.dart';
+import 'providers/provider_reservations_page.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
@@ -105,16 +109,25 @@ class NotificationsPage extends StatelessWidget {
                   bgColor = Colors.green.shade50;
                   break;
                 case 'booking_created':
+                case 'provider_reservation_created':
+                case 'provider_reservation_paid':
                   icon = Icons.event_available;
                   iconColor = Colors.blue.shade700;
                   bgColor = Colors.blue.shade50;
                   break;
+                case 'reservation_payment_requested':
+                  icon = Icons.payments_outlined;
+                  iconColor = Colors.deepOrange.shade700;
+                  bgColor = Colors.deepOrange.shade50;
+                  break;
                 case 'reservation_confirmed':
+                case 'reservation_qr_verified':
                   icon = Icons.check_circle;
                   iconColor = Colors.teal.shade700;
                   bgColor = Colors.teal.shade50;
                   break;
                 case 'reservation_declined':
+                case 'reservation_cancelled':
                   icon = Icons.cancel;
                   iconColor = Colors.red.shade700;
                   bgColor = Colors.red.shade50;
@@ -126,11 +139,32 @@ class NotificationsPage extends StatelessWidget {
               }
 
               return InkWell(
-                onTap: () {
+                onTap: () async {
                   if (!n.isRead) {
                     service.markAsRead(n.id);
                   }
-                  if (n.type.contains('reservation') || n.type.contains('booking')) {
+                  if (n.type == 'booking_created' || n.type == 'booking_paid') {
+                    final guide = await GuideService().getGuideByUserId(user.uid);
+                    if (!context.mounted) return;
+                    if (guide != null) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => GuideBookingsPage(
+                            guide: guide,
+                            initialTab: n.type == 'booking_paid' ? 1 : 0,
+                          ),
+                        ),
+                      );
+                    }
+                  } else if (n.type == 'provider_reservation_created' || n.type == 'provider_reservation_paid') {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ProviderReservationsPage(showAppBar: true)),
+                    );
+                  } else if (n.type.contains('booking')) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MyGuideBookingsPage()),
+                    );
+                  } else if (n.type.contains('reservation')) {
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MyReservationsPage()),
                     );

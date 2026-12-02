@@ -18,6 +18,7 @@ import '../chat/conversations_list_page.dart';
 import '../landmarks_page.dart';
 import '../login_page.dart';
 import '../../services/theme_service.dart';
+import '../../widgets/root_back_guard.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -110,10 +111,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
   
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _themeService,
-      builder: (context, _) {
-        return Scaffold(
+    return RootBackGuard(
+      onBackToHomeTab: () {
+        if (_selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+          return true;
+        }
+        return false;
+      },
+      child: ListenableBuilder(
+        listenable: _themeService,
+        builder: (context, _) {
+          return Scaffold(
           backgroundColor: _contentBg,
           drawer: _buildMobileDrawer(),
           body: LayoutBuilder(
@@ -138,6 +147,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
         );
       },
+      ),
     );
   }
 

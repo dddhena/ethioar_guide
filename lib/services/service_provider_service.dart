@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../config/api_config.dart';
 import '../models/service_provider.dart';
 import '../models/provider_service.dart';
 import '../models/reservation.dart';
@@ -179,34 +181,105 @@ class ServiceProviderService {
   // RESERVATIONS & BOOKINGS
   // ==========================================
 
-  /// Tourist creates a service reservation and optionally links a payment.
+  Future<Set<String>> _resolveProviderTargetIds(String providerIdOrUserId) async {
+    final Set<String> targetIds = {};
+    if (providerIdOrUserId.isEmpty) return targetIds;
+    targetIds.add(providerIdOrUserId);
+    try {
+      final provDoc = await _db.collection('service_providers').doc(providerIdOrUserId).get();
+      if (provDoc.exists && provDoc.data() != null) {
+        final uid = provDoc.data()!['userId'] as String? ?? '';
+        if (uid.isNotEmpty) targetIds.add(uid);
+      }
+      final byUser = await _db
+          .collection('service_providers')
+          .where('userId', isEqualTo: providerIdOrUserId)
+          .get();
+      for (final doc in byUser.docs) {
+        targetIds.add(doc.id);
+      }
+    } catch (_) {}
+    return targetIds;
+  }
+
+  Future<String> _resolveProviderUserId(String providerId) async {
+    if (providerId.isEmpty) return '';
+    try {
+      final provDoc = await _db.collection('service_providers').doc(providerId).get();
+      if (provDoc.exists && provDoc.data() != null) {
+        final uid = provDoc.data()!['userId'] as String? ?? '';
+        if (uid.isNotEmpty) return uid;
+      }
+    } catch (_) {}
+    return providerId;
+  }
+
+  /// Validates availability, guest capacity, and duplicate overlapping bookings
+  /// before placing a reservation request. Returns an error message or null if valid.
+  Future<String?> checkServiceAvailability({
+    required ProviderService serviceItem,
+    required String touristId,
+    required DateTime checkInDate,
+    DateTime? checkOutDate,
+    required int numberOfGuests,
+  }) async {
+    if (!serviceItem.isAvailable) {
+      return '"${serviceItem.name}" is currently marked unavailable by the provider.';
+    }
+    if (serviceItem.capacity > 0 && numberOfGuests > serviceItem.capacity) {
+      return 'Maximum capacity for "${serviceItem.name}" is ${serviceItem.capacity} guests.';
+    }
+    if (serviceItem.id.isEmpty || serviceItem.id == 'general-booking') {
+      return null;
+    }
+
+    try {
+      final snap = await _db
+          .collection('reservations')
+          .where('serviceId', isEqualTo: serviceItem.id)
+          .get();
+
+      final end = checkOutDate ?? checkInDate;
+      for (final doc in snap.docs) {
+        final r = Reservation.fromMap(doc.id, doc.data());
+        if (r.isCancelled || r.isDeclined || r.isCompleted) continue;
+
+        final rEnd = r.checkOutDate ?? r.checkInDate;
+        final overlaps = !(end.isBefore(r.checkInDate) || checkInDate.isAfter(rEnd));
+        if (overlaps && r.touristId == touristId) {
+          return 'You already have an active reservation for "${serviceItem.name}" on these dates.';
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Tourist creates a service reservation request and notifies both parties.
   Future<String> createReservation(Reservation reservation) async {
     final docRef = await _db.collection('reservations').add(reservation.toMap());
     final resId = docRef.id;
 
-    // Send in-app notification to the Tourist
     try {
+      final svcLabel = reservation.serviceName.isNotEmpty ? reservation.serviceName : 'Service';
+      final provLabel = reservation.providerName.isNotEmpty ? reservation.providerName : 'Provider';
+
       if (reservation.touristId.isNotEmpty) {
         await NotificationService().sendNotification(
           userId: reservation.touristId,
-          title: 'Reservation Placed 🛎️',
-          message: 'Your booking request for ${reservation.serviceName.isNotEmpty ? reservation.serviceName : 'Service'} at ${reservation.providerName.isNotEmpty ? reservation.providerName : 'Provider'} has been submitted.',
-          type: 'booking_created',
+          title: 'Reservation Request Sent',
+          message: 'Your request for $svcLabel at $provLabel was submitted. Once accepted, you can complete payment to receive your QR ticket.',
+          type: 'reservation_created',
           relatedId: resId,
         );
       }
 
-      // Send in-app notification to the Service Provider
       if (reservation.providerId.isNotEmpty) {
-        // Find provider's user account ID if different from providerId
-        final provDoc = await _db.collection('service_providers').doc(reservation.providerId).get();
-        final provUserId = provDoc.data()?['userId'] as String? ?? reservation.providerId;
-        
+        final provUserId = await _resolveProviderUserId(reservation.providerId);
         await NotificationService().sendNotification(
           userId: provUserId,
-          title: 'New Reservation Request! 📅',
-          message: '${reservation.touristName.isNotEmpty ? reservation.touristName : 'A tourist'} requested a booking for ${reservation.serviceName.isNotEmpty ? reservation.serviceName : 'Service'}.',
-          type: 'booking_created',
+          title: 'New Reservation Request',
+          message: '${reservation.touristName.isNotEmpty ? reservation.touristName : 'A tourist'} requested $svcLabel (${reservation.formattedDates}). Review and accept to request payment.',
+          type: 'provider_reservation_created',
           relatedId: resId,
         );
       }
@@ -215,17 +288,121 @@ class ServiceProviderService {
     return resId;
   }
 
-  /// Record a payment in Firestore and trigger notifications.
+  /// Step 2 of workflow: Provider accepts the reservation request and asks the tourist to pay.
+  Future<void> acceptAndRequestPayment(Reservation reservation) async {
+    if (reservation.isPaid) {
+      await _db.collection('reservations').doc(reservation.id).update({
+        'status': 'confirmed',
+        'qrCodeToken': reservation.effectiveQrToken,
+        'qrUsed': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      await _db.collection('reservations').doc(reservation.id).update({
+        'status': 'awaiting_payment',
+        'paymentStatus': 'unpaid',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    try {
+      if (reservation.touristId.isNotEmpty) {
+        await NotificationService().sendNotification(
+          userId: reservation.touristId,
+          title: reservation.isPaid
+              ? 'Reservation Confirmed'
+              : 'Reservation Accepted — Payment Requested',
+          message: reservation.isPaid
+              ? '${reservation.providerName} confirmed your reservation for ${reservation.serviceName}. Open My Reservations to view your QR Entry Pass.'
+              : '${reservation.providerName} accepted your reservation for ${reservation.serviceName} (${reservation.formattedDates}). Pay ${reservation.formattedTotal} in My Reservations to unlock your QR Entry Pass.',
+          type: reservation.isPaid ? 'reservation_confirmed' : 'reservation_payment_requested',
+          relatedId: reservation.id,
+        );
+      }
+    } catch (_) {}
+  }
+
+  /// Step 3 of workflow: Tourist pays for an accepted reservation and unlocks single-use QR Pass.
+  Future<String> completeReservationPayment({
+    required Reservation reservation,
+    required String paymentMethod,
+    required String transactionId,
+  }) async {
+    final qrToken = 'ETHIOAR-RES-${reservation.id}';
+    final isSandbox = (paymentMethod == 'daraja_mpesa' && ApiConfig.isDarajaSandbox) ||
+        (paymentMethod == 'telebirr' && ApiConfig.isTelebirrSandbox);
+
+    String paymentId = '';
+    try {
+      final paymentDoc = await _db.collection('payments').add({
+        'userId': reservation.touristId,
+        'bookingId': reservation.id,
+        'reservationId': reservation.id,
+        'providerId': reservation.providerId,
+        'amount': reservation.totalAmount,
+        'paymentMethod': paymentMethod,
+        'transactionId': transactionId,
+        'status': 'completed',
+        'paymentType': 'provider_service',
+        'title': '${reservation.serviceName} (${reservation.providerName})',
+        'payerName': reservation.touristName,
+        'payerPhone': reservation.touristPhone,
+        'isSandbox': isSandbox,
+        'qrCodeToken': qrToken,
+        'receiptUrl': 'https://receipts.ethioar.guide/tx/$transactionId',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      paymentId = paymentDoc.id;
+    } catch (_) {}
+
+    await _db.collection('reservations').doc(reservation.id).update({
+      'status': 'confirmed',
+      'paymentStatus': 'paid',
+      'paymentMethod': paymentMethod,
+      'paymentTransactionId': transactionId,
+      if (paymentId.isNotEmpty) 'paymentId': paymentId,
+      'qrCodeToken': qrToken,
+      'qrUsed': false,
+      'paidAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    try {
+      if (reservation.touristId.isNotEmpty) {
+        await NotificationService().sendNotification(
+          userId: reservation.touristId,
+          title: 'Payment Successful — QR Pass Ready',
+          message: 'Paid ${reservation.formattedTotal} (${reservation.serviceName}). Your single-use QR Pass is ready in My Reservations.',
+          type: 'payment_success',
+          relatedId: reservation.id,
+        );
+      }
+
+      if (reservation.providerId.isNotEmpty) {
+        final provUserId = await _resolveProviderUserId(reservation.providerId);
+        await NotificationService().sendNotification(
+          userId: provUserId,
+          title: 'Reservation Paid — QR Pass Active',
+          message: '${reservation.touristName.isNotEmpty ? reservation.touristName : 'Tourist'} paid ${reservation.formattedTotal} for ${reservation.serviceName}. Scan their QR Pass at check-in.',
+          type: 'provider_reservation_paid',
+          relatedId: reservation.id,
+        );
+      }
+    } catch (_) {}
+
+    return qrToken;
+  }
+
+  /// Record a standalone payment in Firestore and trigger notifications.
   Future<String> createPayment(Payment payment) async {
     final docRef = await _db.collection('payments').add(payment.toMap());
     final paymentId = docRef.id;
 
-    // Notify user of successful payment
     try {
       if (payment.userId.isNotEmpty) {
         await NotificationService().sendNotification(
           userId: payment.userId,
-          title: 'Payment Successful 💳',
+          title: 'Payment Successful',
           message: 'Payment of ${payment.formattedAmount} via ${payment.formattedMethod} (Tx: ${payment.transactionId}) was successful.',
           type: 'payment_success',
           relatedId: payment.bookingId,
@@ -236,42 +413,328 @@ class ServiceProviderService {
     return paymentId;
   }
 
-  /// Provider confirms, declines, or completes a reservation.
+  /// Provider confirms, declines, cancels, or completes a reservation.
+  /// Automatically marks any linked completed payment as refunded when declining or cancelling.
   Future<void> updateReservationStatus(String reservationId, String status) async {
-    await _db.collection('reservations').doc(reservationId).update({
+    final resRef = _db.collection('reservations').doc(reservationId);
+    final existingDoc = await resRef.get();
+    final existing = (existingDoc.exists && existingDoc.data() != null)
+        ? Reservation.fromMap(existingDoc.id, existingDoc.data()!)
+        : null;
+
+    final isTermination = status == 'declined' || status == 'cancelled';
+    final shouldRefund = isTermination &&
+        existing != null &&
+        (existing.isPaid || existing.paymentId.isNotEmpty);
+
+    await resRef.update({
       'status': status,
+      if (shouldRefund) 'paymentStatus': 'refunded',
+      if (status == 'completed') 'qrUsed': true,
+      if (status == 'completed') 'qrScannedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
+    if (shouldRefund) {
+      try {
+        if (existing.paymentId.isNotEmpty) {
+          await _db.collection('payments').doc(existing.paymentId).update({
+            'status': 'refunded',
+            'adminNotes': 'Auto-refunded on reservation $status',
+          });
+        }
+        final linkedPayments = await _db
+            .collection('payments')
+            .where('bookingId', isEqualTo: reservationId)
+            .get();
+        for (final pDoc in linkedPayments.docs) {
+          await pDoc.reference.update({
+            'status': 'refunded',
+            'adminNotes': 'Auto-refunded on reservation $status',
+          });
+        }
+      } catch (_) {}
+    }
+
     // Notify the tourist about status change
     try {
-      final doc = await _db.collection('reservations').doc(reservationId).get();
-      if (doc.exists && doc.data() != null) {
-        final r = Reservation.fromMap(doc.id, doc.data()!);
-        if (r.touristId.isNotEmpty) {
-          final isConf = status == 'confirmed';
-          final isDecl = status == 'declined';
-          final title = isConf
-              ? '🎉 Reservation Confirmed!'
+      if (existing != null && existing.touristId.isNotEmpty) {
+        final isConf = status == 'confirmed';
+        final isDecl = status == 'declined';
+        final isCanc = status == 'cancelled';
+        final title = isConf
+            ? 'Reservation Confirmed'
+            : isDecl
+                ? 'Reservation Declined'
+                : isCanc
+                    ? 'Reservation Cancelled'
+                    : 'Reservation Status: ${status.toUpperCase()}';
+        final refundNote = shouldRefund ? ' Your payment of ${existing.formattedTotal} has been marked for refund.' : '';
+        final msg = isConf
+            ? '${existing.providerName.isNotEmpty ? existing.providerName : 'The provider'} confirmed your reservation for ${existing.serviceName}.'
+            : isDecl
+                ? 'Your reservation request for ${existing.serviceName} was declined by the provider.$refundNote'
+                : isCanc
+                    ? 'Your reservation for ${existing.serviceName} was cancelled.$refundNote'
+                    : 'Your reservation is now $status.';
+
+        await NotificationService().sendNotification(
+          userId: existing.touristId,
+          title: title,
+          message: msg,
+          type: isConf
+              ? 'reservation_confirmed'
               : isDecl
-                  ? '⚠️ Reservation Update'
-                  : 'Reservation Status: ${status.toUpperCase()}';
-          final msg = isConf
-              ? 'Great news! ${r.providerName.isNotEmpty ? r.providerName : 'The provider'} has confirmed your reservation for ${r.serviceName}.'
-              : isDecl
-                  ? 'Your reservation request for ${r.serviceName} was declined by the provider.'
-                  : 'Your reservation is now $status.';
-          
-          await NotificationService().sendNotification(
-            userId: r.touristId,
-            title: title,
-            message: msg,
-            type: isConf ? 'reservation_confirmed' : isDecl ? 'reservation_declined' : 'reservation_update',
-            relatedId: reservationId,
-          );
-        }
+                  ? 'reservation_declined'
+                  : isCanc
+                      ? 'reservation_cancelled'
+                      : 'reservation_update',
+          relatedId: reservationId,
+        );
       }
     } catch (_) {}
+  }
+
+  /// Step 4 of workflow: Provider atomically verifies & redeems a single-use QR ticket
+  /// inside a Firestore transaction, marking the reservation completed and permanently expired.
+  /// Also supports fallback verification of standalone payment docs (e.g. entrance fees).
+  Future<Map<String, dynamic>> verifyAndExpireReservationQr({
+    required String scannedCode,
+    required String providerId,
+    String providerUserId = '',
+  }) async {
+    final trimmed = scannedCode.trim();
+    if (trimmed.isEmpty) {
+      return {
+        'status': 'invalid',
+        'reservation': null,
+        'message': 'Please select a paid reservation or enter a QR Ticket code.',
+      };
+    }
+
+    final targetIds = await _resolveProviderTargetIds(providerId);
+    if (providerUserId.isNotEmpty) targetIds.add(providerUserId);
+
+    String resDocId = trimmed.startsWith('ETHIOAR-RES-')
+        ? trimmed.substring('ETHIOAR-RES-'.length)
+        : trimmed;
+
+    var resRef = _db.collection('reservations').doc(resDocId);
+    var resSnap = await resRef.get();
+
+    if (!resSnap.exists) {
+      final byToken = await _db
+          .collection('reservations')
+          .where('qrCodeToken', isEqualTo: trimmed)
+          .limit(1)
+          .get();
+      if (byToken.docs.isNotEmpty) {
+        resDocId = byToken.docs.first.id;
+        resRef = _db.collection('reservations').doc(resDocId);
+        resSnap = byToken.docs.first;
+      }
+    }
+
+    if (resSnap.exists) {
+      final txResult = await _db.runTransaction<Map<String, dynamic>>((tx) async {
+        final snap = await tx.get(resRef);
+        if (!snap.exists || snap.data() == null) {
+          return {
+            'status': 'invalid',
+            'reservation': null,
+            'message': 'Reservation record no longer exists.',
+          };
+        }
+
+        final r = Reservation.fromMap(snap.id, snap.data()!);
+
+        if (targetIds.isNotEmpty && !targetIds.contains(r.providerId)) {
+          return {
+            'status': 'invalid',
+            'reservation': r,
+            'message': 'This ticket belongs to another provider (${r.providerName.isNotEmpty ? r.providerName : r.providerId}).',
+          };
+        }
+
+        if (r.qrUsed || r.isCompleted) {
+          return {
+            'status': 'expired',
+            'reservation': r,
+            'message': 'This QR Ticket has already been scanned and is permanently expired.',
+          };
+        }
+
+        if (r.isCancelled || r.isDeclined) {
+          return {
+            'status': 'invalid',
+            'reservation': r,
+            'message': 'This reservation was ${r.status.toUpperCase()} and cannot be redeemed.',
+          };
+        }
+
+        if (!r.isConfirmed || !r.isPaid) {
+          return {
+            'status': 'invalid',
+            'reservation': r,
+            'message': 'Reservation status is "${r.status.toUpperCase()}" (${r.paymentStatus.toUpperCase()}). Tickets can only be redeemed once PAID and CONFIRMED.',
+          };
+        }
+
+        tx.update(resRef, {
+          'status': 'completed',
+          'qrUsed': true,
+          'qrScannedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+
+        final updated = r.copyWith(
+          status: 'completed',
+          qrUsed: true,
+          qrScannedAt: DateTime.now(),
+        );
+
+        return {
+          'status': 'success',
+          'reservation': updated,
+          'message': 'Ticket verified! Check-in completed for ${r.touristName}. QR code is now permanently expired.',
+        };
+      });
+
+      if (txResult['status'] == 'success' && txResult['reservation'] is Reservation) {
+        final r = txResult['reservation'] as Reservation;
+        if (r.touristId.isNotEmpty) {
+          try {
+            await NotificationService().sendNotification(
+              userId: r.touristId,
+              title: 'QR Entry Pass Checked In & Expired',
+              message: '${r.providerName.isNotEmpty ? r.providerName : 'Provider'} verified your QR Pass for ${r.serviceName}. You can now leave a review in My Reservations.',
+              type: 'reservation_qr_verified',
+              relatedId: r.id,
+            );
+          } catch (_) {}
+        }
+      }
+
+      return txResult;
+    }
+
+    // Fallback: Atomic verification for standalone payment receipts (e.g. entrance fees)
+    final payRef = _db.collection('payments').doc(trimmed);
+    return _db.runTransaction<Map<String, dynamic>>((tx) async {
+      final payDoc = await tx.get(payRef);
+      if (!payDoc.exists || payDoc.data() == null) {
+        return {
+          'status': 'invalid',
+          'reservation': null,
+          'message': 'Ticket not found. Reference "$trimmed" does not match any reservation or payment receipt.',
+        };
+      }
+
+      final payData = payDoc.data()!;
+      final payStatus = payData['status'] as String? ?? '';
+      final payTitle = payData['title'] as String? ?? 'Payment Receipt';
+      final payAmount = ((payData['amount'] ?? 0) as num).toDouble();
+      final payerName = payData['payerName'] as String? ?? 'Tourist';
+
+      final previewRes = Reservation(
+        id: trimmed,
+        touristId: '',
+        providerId: payData['providerId'] as String? ?? '',
+        serviceId: '',
+        serviceType: '',
+        checkInDate: DateTime.now(),
+        status: 'completed',
+        paymentStatus: 'paid',
+        qrUsed: true,
+        serviceName: payTitle,
+        touristName: payerName,
+        totalAmount: payAmount,
+      );
+
+      if (payStatus == 'completed_scanned' || payStatus == 'verified_scanned') {
+        return {
+          'status': 'expired',
+          'reservation': previewRes,
+          'message': 'This QR receipt has already been scanned and expired.',
+        };
+      }
+
+      if (payStatus == 'completed' || payStatus == 'verified' || payStatus == 'paid') {
+        tx.update(payRef, {
+          'status': 'completed_scanned',
+          'verifiedAt': FieldValue.serverTimestamp(),
+        });
+        return {
+          'status': 'success',
+          'reservation': previewRes,
+          'message': 'Payment receipt verified and marked used.',
+        };
+      }
+
+      return {
+        'status': 'invalid',
+        'reservation': null,
+        'message': 'Payment status is "${payStatus.toUpperCase()}". Verification declined.',
+      };
+    });
+  }
+
+  /// Verified post-check-in review submission: updates reservation and recalculates
+  /// the ServiceProvider's rating & reviewCount transactionally.
+  Future<void> submitProviderReview({
+    required Reservation reservation,
+    required double rating,
+    required String comment,
+  }) async {
+    final resRef = _db.collection('reservations').doc(reservation.id);
+    final provRef = _db.collection('service_providers').doc(reservation.providerId);
+    final reviewRef = provRef.collection('reviews').doc(reservation.id);
+
+    await _db.runTransaction((tx) async {
+      final resSnap = await tx.get(resRef);
+      if (!resSnap.exists || resSnap.data() == null) {
+        throw Exception('Reservation not found.');
+      }
+      final currentRes = Reservation.fromMap(resSnap.id, resSnap.data()!);
+      if (!currentRes.isCompleted) {
+        throw Exception('Reviews can only be submitted after check-in is completed.');
+      }
+      if (currentRes.hasReview) {
+        throw Exception('You have already reviewed this reservation.');
+      }
+
+      final provSnap = await tx.get(provRef);
+      if (provSnap.exists && provSnap.data() != null) {
+        final pData = provSnap.data()!;
+        final oldCount = (pData['reviewCount'] ?? 0) as int;
+        final oldRating = (pData['rating'] ?? 4.5).toDouble();
+        final newCount = oldCount + 1;
+        // Weight initial seed smoothly once real reviews accumulate
+        final newAvg = oldCount == 0 ? rating : ((oldRating * oldCount) + rating) / newCount;
+
+        tx.update(provRef, {
+          'rating': double.parse(newAvg.toStringAsFixed(2)),
+          'reviewCount': newCount,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      tx.update(resRef, {
+        'ratingGiven': rating,
+        'reviewText': comment.trim(),
+        'reviewedAt': FieldValue.serverTimestamp(),
+      });
+
+      tx.set(reviewRef, {
+        'reservationId': reservation.id,
+        'touristId': reservation.touristId,
+        'touristName': reservation.touristName,
+        'serviceName': reservation.serviceName,
+        'rating': rating,
+        'comment': comment.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   /// Fetch a single reservation by ID
@@ -285,55 +748,43 @@ class ServiceProviderService {
     return null;
   }
 
-  /// Stream of reservations for a specific provider business or provider user account.
+  /// Filtered stream of reservations for a specific provider business or user account.
   Stream<List<Reservation>> getProviderReservationsStream(String providerIdOrUserId) {
     if (providerIdOrUserId.isEmpty) return Stream.value([]);
 
-    return _db.collection('reservations').snapshots().asyncMap((snapshot) async {
-      final Set<String> targetIds = {providerIdOrUserId};
-      try {
-        final provDocs = await _db
-            .collection('service_providers')
-            .where('userId', isEqualTo: providerIdOrUserId)
-            .get();
-        for (final doc in provDocs.docs) {
-          targetIds.add(doc.id);
-        }
-      } catch (_) {}
-
-      final list = snapshot.docs
-          .map((d) => Reservation.fromMap(d.id, d.data()))
-          .where((r) => targetIds.contains(r.providerId))
-          .toList();
-
-      list.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
-      return list;
+    return Stream.fromFuture(_resolveProviderTargetIds(providerIdOrUserId)).asyncExpand((targetIds) {
+      if (targetIds.isEmpty) return Stream.value([]);
+      return _db
+          .collection('reservations')
+          .where('providerId', whereIn: targetIds.take(10).toList())
+          .snapshots()
+          .map((snapshot) {
+        final list = snapshot.docs
+            .map((d) => Reservation.fromMap(d.id, d.data()))
+            .toList();
+        list.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
+        return list;
+      });
     });
   }
 
-  /// Stream of payments for a specific provider business or provider user account.
+  /// Filtered stream of payments for a specific provider business or user account.
   Stream<List<Payment>> getProviderPaymentsStream(String providerIdOrUserId) {
     if (providerIdOrUserId.isEmpty) return Stream.value([]);
 
-    return _db.collection('payments').snapshots().asyncMap((snapshot) async {
-      final Set<String> targetIds = {providerIdOrUserId};
-      try {
-        final provDocs = await _db
-            .collection('service_providers')
-            .where('userId', isEqualTo: providerIdOrUserId)
-            .get();
-        for (final doc in provDocs.docs) {
-          targetIds.add(doc.id);
-        }
-      } catch (_) {}
-
-      final list = snapshot.docs
-          .map((d) => Payment.fromMap(d.id, d.data()))
-          .where((p) => targetIds.contains(p.providerId))
-          .toList();
-
-      list.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
-      return list;
+    return Stream.fromFuture(_resolveProviderTargetIds(providerIdOrUserId)).asyncExpand((targetIds) {
+      if (targetIds.isEmpty) return Stream.value([]);
+      return _db
+          .collection('payments')
+          .where('providerId', whereIn: targetIds.take(10).toList())
+          .snapshots()
+          .map((snapshot) {
+        final list = snapshot.docs
+            .map((d) => Payment.fromMap(d.id, d.data()))
+            .toList();
+        list.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
+        return list;
+      });
     });
   }
 
@@ -371,72 +822,228 @@ class ServiceProviderService {
   // DASHBOARD STATISTICS
   // ==========================================
 
-  /// Get dashboard statistics for a provider (reservations count, earnings, messages count, rating)
+  /// Pure helper to compute provider dashboard metrics & period-filtered earnings.
+  static Map<String, dynamic> computeProviderDashboardStats({
+    required List<Reservation> reservations,
+    required List<Payment> payments,
+    required ServiceProvider? providerProfile,
+    int unreadMessagesCount = 0,
+    DateTime? nowOverride,
+  }) {
+    final now = nowOverride ?? DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final todayEnd = todayStart.add(const Duration(days: 1));
+    final weekStart = todayStart.subtract(const Duration(days: 6));
+
+    bool isSameDay(DateTime d) => !d.isBefore(todayStart) && d.isBefore(todayEnd);
+    bool isThisWeek(DateTime d) => !d.isBefore(weekStart) && d.isBefore(todayEnd);
+
+    final pendingCount = reservations.where((r) => r.isPending).length;
+    final awaitingPaymentCount = reservations.where((r) => r.isAwaitingPayment).length;
+    final readyQrCount = reservations.where((r) => r.isConfirmed && r.isPaid && !r.qrUsed).length;
+    final completedCount = reservations.where((r) => r.isCompleted || r.qrUsed).length;
+
+    final todayReservationsCount = reservations.where((r) {
+      final ts = r.createdAt ?? now;
+      return isSameDay(ts) || isSameDay(r.checkInDate);
+    }).length;
+
+    final weekReservationsCount = reservations.where((r) {
+      final ts = r.createdAt ?? now;
+      return isThisWeek(ts) || isThisWeek(r.checkInDate);
+    }).length;
+
+    // Collect refunded / failed reservation references so cancelled/refunded items never count.
+    final Set<String> revokedBookingIds = {};
+    final Set<String> revokedPaymentIds = {};
+    for (final p in payments) {
+      final st = p.status.toLowerCase();
+      if (st == 'refunded' || st == 'failed' || st == 'rejected' || st == 'cancelled') {
+        if (p.bookingId.isNotEmpty) revokedBookingIds.add(p.bookingId);
+        if (p.id.isNotEmpty) revokedPaymentIds.add(p.id);
+      }
+    }
+
+    double totalEarnings = 0.0;
+    double todayEarnings = 0.0;
+    double weekEarnings = 0.0;
+
+    final Set<String> countedBookingIds = {};
+    final Set<String> countedPaymentIds = {};
+
+    for (final p in payments) {
+      final isEarned = p.isVerified ||
+          p.status == 'paid' ||
+          p.status == 'completed_scanned' ||
+          p.status == 'verified_scanned';
+      if (!isEarned) continue;
+
+      totalEarnings += p.amount;
+      final dt = p.createdAt ?? now;
+      if (isSameDay(dt)) todayEarnings += p.amount;
+      if (isThisWeek(dt)) weekEarnings += p.amount;
+
+      if (p.bookingId.isNotEmpty) countedBookingIds.add(p.bookingId);
+      if (p.id.isNotEmpty) countedPaymentIds.add(p.id);
+    }
+
+    // Fallback for paid reservations whose payment doc uses another target ID or isn't synced yet.
+    for (final r in reservations) {
+      if (!r.isPaid || r.isRefunded || r.isDeclined || r.isCancelled) continue;
+      if (!(r.isConfirmed || r.isCompleted || r.qrUsed)) continue;
+      if (countedBookingIds.contains(r.id) || revokedBookingIds.contains(r.id)) continue;
+      if (r.paymentId.isNotEmpty &&
+          (countedPaymentIds.contains(r.paymentId) || revokedPaymentIds.contains(r.paymentId))) {
+        continue;
+      }
+
+      totalEarnings += r.totalAmount;
+      final dt = r.qrScannedAt ?? r.createdAt ?? now;
+      if (isSameDay(dt)) todayEarnings += r.totalAmount;
+      if (isThisWeek(dt)) weekEarnings += r.totalAmount;
+    }
+
+    return {
+      'reservationsCount': reservations.length,
+      'confirmedReservations': readyQrCount + completedCount,
+      'pendingCount': pendingCount,
+      'awaitingPaymentCount': awaitingPaymentCount,
+      'readyQrCount': readyQrCount,
+      'completedCount': completedCount,
+      'todayReservationsCount': todayReservationsCount,
+      'weekReservationsCount': weekReservationsCount,
+      'totalEarnings': totalEarnings,
+      'todayEarnings': todayEarnings,
+      'weekEarnings': weekEarnings,
+      'unreadMessagesCount': unreadMessagesCount,
+      'rating': providerProfile?.rating ?? 0.0,
+      'reviewCount': providerProfile?.reviewCount ?? 0,
+      'approvalStatus': providerProfile?.approvalStatus ?? 'approved',
+    };
+  }
+
+  /// Real-time dashboard statistics stream for a provider.
+  /// Subscribes simultaneously to filtered `reservations`, `payments`, `service_providers`,
+  /// and unread messages streams so Earnings and counts update immediately on any change.
   Stream<Map<String, dynamic>> getProviderDashboardStatsStream(String providerIdOrUserId) {
     if (providerIdOrUserId.isEmpty) return Stream.value({});
 
-    return _db.collection('reservations').snapshots().asyncMap((snapshot) async {
-      final Set<String> targetIds = {providerIdOrUserId};
-      try {
-        final provDocs = await _db
-            .collection('service_providers')
-            .where('userId', isEqualTo: providerIdOrUserId)
-            .get();
-        for (final doc in provDocs.docs) {
-          targetIds.add(doc.id);
+    late StreamController<Map<String, dynamic>> controller;
+    final List<StreamSubscription<dynamic>> subs = [];
+
+    controller = StreamController<Map<String, dynamic>>.broadcast(
+      onListen: () async {
+        final targetIds = await _resolveProviderTargetIds(providerIdOrUserId);
+        if (controller.isClosed) return;
+        if (targetIds.isEmpty) {
+          controller.add({});
+          return;
         }
-      } catch (_) {}
 
-      // Get provider profile for rating
-      double rating = 0.0;
-      int reviewCount = 0;
-      try {
-        final provDoc = await _db.collection('service_providers').doc(targetIds.first).get();
-        if (provDoc.exists && provDoc.data() != null) {
-          final provider = ServiceProvider.fromMap(provDoc.id, provDoc.data()!);
-          rating = provider.rating;
-          reviewCount = provider.reviewCount;
+        final targetList = targetIds.take(10).toList();
+        List<Reservation> latestReservations = [];
+        List<Payment> latestPayments = [];
+        ServiceProvider? latestProvider;
+        int latestUnread = 0;
+
+        String resolvedProviderUserUid = providerIdOrUserId;
+        for (final id in targetList) {
+          try {
+            final provDoc = await _db.collection('service_providers').doc(id).get();
+            if (provDoc.exists && provDoc.data() != null) {
+              latestProvider = ServiceProvider.fromMap(provDoc.id, provDoc.data()!);
+              if (latestProvider.userId.isNotEmpty) {
+                resolvedProviderUserUid = latestProvider.userId;
+              }
+              break;
+            }
+          } catch (_) {}
         }
-      } catch (_) {}
 
-      // Count reservations
-      final reservations = snapshot.docs
-          .map((d) => Reservation.fromMap(d.id, d.data()))
-          .where((r) => targetIds.contains(r.providerId))
-          .toList();
+        void emitStats() {
+          if (controller.isClosed) return;
+          controller.add(
+            computeProviderDashboardStats(
+              reservations: latestReservations,
+              payments: latestPayments,
+              providerProfile: latestProvider,
+              unreadMessagesCount: latestUnread,
+            ),
+          );
+        }
 
-      final reservationsCount = reservations.length;
-      final confirmedReservations = reservations.where((r) => r.isConfirmed).length;
+        emitStats();
 
-      // Calculate earnings from payments
-      double totalEarnings = 0.0;
-      try {
-        final paymentsSnapshot = await _db.collection('payments').get();
-        final payments = paymentsSnapshot.docs
-            .map((d) => Payment.fromMap(d.id, d.data()))
-            .where((p) => targetIds.contains(p.providerId) && p.isVerified)
-            .toList();
-        totalEarnings = payments.fold(0.0, (sum, p) => sum + p.amount);
-      } catch (_) {}
+        subs.add(
+          _db
+              .collection('reservations')
+              .where('providerId', whereIn: targetList)
+              .snapshots()
+              .listen(
+            (snap) {
+              latestReservations = snap.docs
+                  .map((d) => Reservation.fromMap(d.id, d.data()))
+                  .toList();
+              emitStats();
+            },
+            onError: (_) {},
+          ),
+        );
 
-      // Get unread messages count
-      int unreadMessagesCount = 0;
-      try {
-        final chatService = ChatService();
-        final unreadStream = chatService.getTotalUnreadMessagesCountStream(providerIdOrUserId);
-        final unread = await unreadStream.first;
-        unreadMessagesCount = unread;
-      } catch (_) {}
+        subs.add(
+          _db
+              .collection('payments')
+              .where('providerId', whereIn: targetList)
+              .snapshots()
+              .listen(
+            (snap) {
+              latestPayments = snap.docs
+                  .map((d) => Payment.fromMap(d.id, d.data()))
+                  .toList();
+              emitStats();
+            },
+            onError: (_) {},
+          ),
+        );
 
-      return {
-        'reservationsCount': reservationsCount,
-        'confirmedReservations': confirmedReservations,
-        'totalEarnings': totalEarnings,
-        'unreadMessagesCount': unreadMessagesCount,
-        'rating': rating,
-        'reviewCount': reviewCount,
-      };
-    });
+        subs.add(
+          _db
+              .collection('service_providers')
+              .where(FieldPath.documentId, whereIn: targetList)
+              .snapshots()
+              .listen(
+            (snap) {
+              if (snap.docs.isNotEmpty) {
+                final doc = snap.docs.first;
+                latestProvider = ServiceProvider.fromMap(doc.id, doc.data());
+                emitStats();
+              }
+            },
+            onError: (_) {},
+          ),
+        );
+
+        subs.add(
+          ChatService()
+              .getTotalUnreadMessagesCountStream(resolvedProviderUserUid)
+              .listen(
+            (unread) {
+              latestUnread = unread;
+              emitStats();
+            },
+            onError: (_) {},
+          ),
+        );
+      },
+      onCancel: () async {
+        for (final sub in subs) {
+          await sub.cancel();
+        }
+        subs.clear();
+      },
+    );
+
+    return controller.stream;
   }
 
   // ==========================================

@@ -1,15 +1,21 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/reservation.dart';
+import '../../services/auth_service.dart';
 import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/navigation/ar_camera_background_view.dart';
 import '../../widgets/snackbar_helper.dart';
 
 class ProviderQRScannerPage extends StatefulWidget {
   final String providerId;
+  final String? initialTicketCode;
 
-  const ProviderQRScannerPage({super.key, required this.providerId});
+  const ProviderQRScannerPage({
+    super.key,
+    required this.providerId,
+    this.initialTicketCode,
+  });
 
   @override
   State<ProviderQRScannerPage> createState() => _ProviderQRScannerPageState();
@@ -17,8 +23,9 @@ class ProviderQRScannerPage extends StatefulWidget {
 
 class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with SingleTickerProviderStateMixin {
   final ServiceProviderService _service = ServiceProviderService();
-  final TextEditingController _manualCodeCtrl = TextEditingController();
-  
+  final AuthService _auth = AuthService();
+  late final TextEditingController _manualCodeCtrl;
+
   late AnimationController _laserController;
   late Animation<double> _laserAnimation;
 
@@ -34,6 +41,10 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
   @override
   void initState() {
     super.initState();
+    _manualCodeCtrl = TextEditingController(text: widget.initialTicketCode ?? '');
+    if (widget.initialTicketCode != null && widget.initialTicketCode!.isNotEmpty) {
+      _selectedSimId = widget.initialTicketCode;
+    }
     _laserController = AnimationController(
       duration: const Duration(seconds: 2),
       vsync: this,
@@ -52,8 +63,9 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
   }
 
   Future<void> _processScan(String reservationId) async {
-    if (reservationId.trim().isEmpty) {
-      SnackbarHelper.show(context, 'Please select or enter a booking reference code.');
+    final trimmed = reservationId.trim();
+    if (trimmed.isEmpty) {
+      SnackbarHelper.show(context, 'Please select a booking or enter a QR ticket code.');
       return;
     }
 
@@ -64,123 +76,23 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
       _resultErrorMsg = null;
     });
 
-    // Simulate scan delay (viewfinder parsing)
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await Future.delayed(const Duration(milliseconds: 900));
 
     try {
-      var res = await _service.getReservationById(reservationId.trim());
+      final result = await _service.verifyAndExpireReservationQr(
+        scannedCode: trimmed,
+        providerId: widget.providerId,
+        providerUserId: _auth.currentUser?.uid ?? '',
+      );
 
       if (!mounted) return;
-
-      if (res == null) {
-        // Fallback: Query payments collection directly to support entrance fees & standalone booking payments
-        final payDoc = await FirebaseFirestore.instance.collection('payments').doc(reservationId.trim()).get();
-        if (!mounted) return;
-
-        if (payDoc.exists && payDoc.data() != null) {
-          final payData = payDoc.data()!;
-          final payStatus = payData['status'] as String? ?? '';
-          final payTitle = payData['title'] as String? ?? 'Payment Receipt';
-          final payAmount = ((payData['amount'] ?? 0) as num).toDouble();
-          final payerName = payData['payerName'] as String? ?? 'Tourist';
-
-          if (payStatus == 'completed_scanned' || payStatus == 'verified_scanned') {
-            // Already Used/Expired
-            setState(() {
-              _isProcessing = false;
-              _showResult = true;
-              _resultStatus = 'expired';
-              _scannedReservation = Reservation(
-                id: reservationId.trim(),
-                touristId: '',
-                providerId: '',
-                serviceId: '',
-                serviceType: '',
-                checkInDate: DateTime.now(),
-                status: 'completed',
-                serviceName: payTitle,
-                touristName: payerName,
-                totalAmount: payAmount,
-              );
-            });
-            return;
-          } else if (payStatus == 'completed' || payStatus == 'verified' || payStatus == 'paid') {
-            // Mark as scanned
-            await FirebaseFirestore.instance.collection('payments').doc(reservationId.trim()).update({
-              'status': 'completed_scanned',
-              'verifiedAt': FieldValue.serverTimestamp(),
-            });
-
-            setState(() {
-              _isProcessing = false;
-              _showResult = true;
-              _resultStatus = 'success';
-              _scannedReservation = Reservation(
-                id: reservationId.trim(),
-                touristId: '',
-                providerId: '',
-                serviceId: '',
-                serviceType: '',
-                checkInDate: DateTime.now(),
-                status: 'completed',
-                serviceName: payTitle,
-                touristName: payerName,
-                totalAmount: payAmount,
-              );
-            });
-            return;
-          } else {
-            setState(() {
-              _isProcessing = false;
-              _showResult = true;
-              _resultStatus = 'invalid';
-              _resultErrorMsg = 'Payment status is "${payStatus.toUpperCase()}". Verification declined.';
-            });
-            return;
-          }
-        } else {
-          setState(() {
-            _isProcessing = false;
-            _showResult = true;
-            _resultStatus = 'invalid';
-            _resultErrorMsg = 'Ticket not found. The reference ID "$reservationId" does not exist in our booking or payment logs.';
-          });
-          return;
-        }
-      }
-
-      if (res.status == 'confirmed') {
-        // SUCCESS: Mark reservation as completed (used/expired)
-        await _service.updateReservationStatus(res.id, 'completed');
-        
-        // Fetch updated reservation details
-        final updatedRes = await _service.getReservationById(res.id);
-
-        if (!mounted) return;
-        setState(() {
-          _isProcessing = false;
-          _showResult = true;
-          _resultStatus = 'success';
-          _scannedReservation = updatedRes ?? res;
-        });
-      } else if (res.status == 'completed') {
-        // EXPIRED
-        setState(() {
-          _isProcessing = false;
-          _showResult = true;
-          _resultStatus = 'expired';
-          _scannedReservation = res;
-        });
-      } else {
-        // INVALID (e.g. pending, cancelled)
-        setState(() {
-          _isProcessing = false;
-          _showResult = true;
-          _resultStatus = 'invalid';
-          _scannedReservation = res;
-          _resultErrorMsg = 'Reservation status is "${res.status.toUpperCase()}". Tickets can only be scanned and processed once they have been PAID and CONFIRMED.';
-        });
-      }
+      setState(() {
+        _isProcessing = false;
+        _showResult = true;
+        _resultStatus = (result['status'] as String?) ?? 'invalid';
+        _scannedReservation = result['reservation'] as Reservation?;
+        _resultErrorMsg = result['message'] as String?;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -203,28 +115,23 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
             children: [
               Expanded(
                 flex: 4,
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.85),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      // Grid Overlay for Camera feel
-                      Positioned.fill(
-                        child: Opacity(
-                          opacity: 0.15,
-                          child: GridPaper(
-                            color: Colors.teal.shade300,
-                            interval: 50,
-                            subdivisions: 1,
-                          ),
+                      const Positioned.fill(
+                        child: ArCameraBackgroundView(
+                          autoInitCamera: true,
+                          showScanEffect: false,
                         ),
                       ),
                       // Viewfinder Frame
                       Container(
-                        width: 250,
-                        height: 250,
+                        width: 230,
+                        height: 230,
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Stack(
@@ -239,7 +146,7 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                             AnimatedBuilder(
                               animation: _laserAnimation,
                               builder: (context, child) {
-                                final topOffset = _laserAnimation.value * 250.0;
+                                final topOffset = _laserAnimation.value * 224.0;
                                 return Positioned(
                                   top: topOffset,
                                   left: 10,
@@ -247,10 +154,10 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                                   child: Container(
                                     height: 3,
                                     decoration: BoxDecoration(
-                                      color: Colors.redAccent,
+                                      color: Colors.greenAccent,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Colors.redAccent.withValues(alpha: 0.8),
+                                          color: Colors.greenAccent.withValues(alpha: 0.8),
                                           blurRadius: 8,
                                           spreadRadius: 2,
                                         ),
@@ -264,22 +171,36 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                         ),
                       ),
                       // Helper text above box
-                      const Positioned(
-                        top: 24,
-                        child: Text(
-                          'Simulating Active Camera Viewfinder',
-                          style: TextStyle(color: Colors.white54, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                      Positioned(
+                        top: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Text(
+                            'Live Check-In Scanner',
+                            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                          ),
                         ),
                       ),
                       // Helper text below box
                       Positioned(
-                        bottom: 24,
-                        child: Text(
-                          _isProcessing ? '⚡ DECODING TICKET REFERENCE...' : 'Align tourist ticket QR Code inside frame',
-                          style: TextStyle(
-                            color: _isProcessing ? Colors.amber : Colors.white70,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                        bottom: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            _isProcessing ? 'Verifying & expiring ticket...' : 'Align tourist QR ticket or select below',
+                            style: TextStyle(
+                              color: _isProcessing ? Colors.amberAccent : Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -290,10 +211,10 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                CircularProgressIndicator(color: Colors.teal),
-                                SizedBox(height: 16),
+                                CircularProgressIndicator(color: Colors.greenAccent),
+                                SizedBox(height: 14),
                                 Text(
-                                  'Verifying security credentials...',
+                                  'Validating single-use ticket...',
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                 ),
                               ],
@@ -304,7 +225,7 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                   ),
                 ),
               ),
-              // Simulation Trigger Control Panel (Representing physical scan trigger)
+              // Ticket Selection & Verification Panel
               Expanded(
                 flex: 3,
                 child: SingleChildScrollView(
@@ -313,12 +234,12 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Developer Scan Simulator',
+                        'Verify & Check-In Tourist Ticket',
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.teal),
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Choose a tourist booking to simulate scanning their QR code:',
+                        'Select a paid booking or paste the tourist QR ticket code. Scanning marks the booking completed and permanently expires the QR code:',
                         style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                       const SizedBox(height: 14),
@@ -326,16 +247,20 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                         stream: _service.getProviderReservationsStream(widget.providerId),
                         builder: (context, snapshot) {
                           final list = snapshot.data ?? [];
-                          
+
                           if (list.isEmpty) {
                             return const Padding(
                               padding: EdgeInsets.symmetric(vertical: 8.0),
                               child: Text(
-                                'No bookings registered for your business in this simulator.',
-                                style: TextStyle(color: Colors.red, fontSize: 13),
+                                'No reservations registered for your business yet.',
+                                style: TextStyle(color: Colors.grey, fontSize: 13),
                               ),
                             );
                           }
+
+                          final validSelected = list.any((r) => r.effectiveQrToken == _selectedSimId)
+                              ? _selectedSimId
+                              : null;
 
                           return Row(
                             children: [
@@ -349,14 +274,21 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                                   ),
                                   child: DropdownButtonHideUnderline(
                                     child: DropdownButton<String>(
-                                      hint: const Text('Select a tourist booking'),
-                                      value: _selectedSimId,
+                                      hint: const Text('Select a tourist reservation'),
+                                      value: validSelected,
                                       isExpanded: true,
                                       items: list.map((r) {
+                                        final tag = (r.qrUsed || r.isCompleted)
+                                            ? 'USED / EXPIRED'
+                                            : (r.isConfirmed && r.isPaid)
+                                                ? 'PAID • QR READY'
+                                                : r.isAwaitingPayment
+                                                    ? 'AWAITING PAY'
+                                                    : r.status.toUpperCase();
                                         return DropdownMenuItem<String>(
-                                          value: r.id,
+                                          value: r.effectiveQrToken,
                                           child: Text(
-                                            '${r.touristName} (${r.serviceName}) [Status: ${r.status}]',
+                                            '${r.touristName} (${r.serviceName}) [$tag]',
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(fontSize: 13),
                                           ),
@@ -385,7 +317,7 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                             child: TextField(
                               controller: _manualCodeCtrl,
                               decoration: InputDecoration(
-                                labelText: 'Or manually paste Ticket ID / Booking Code',
+                                labelText: 'QR Pass Code / Booking ID',
                                 labelStyle: const TextStyle(fontSize: 13),
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -400,9 +332,7 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () {
-                              _processScan(_manualCodeCtrl.text);
-                            },
+                            onPressed: _isProcessing ? null : () => _processScan(_manualCodeCtrl.text),
                             child: const Text('Verify Scan'),
                           ),
                         ],

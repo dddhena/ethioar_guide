@@ -9,17 +9,20 @@ import '../../services/daraja_service.dart';
 import '../../services/payment_service.dart';
 import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/qr_ticket_modal.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../providers/my_reservations_page.dart';
 
 class BookingPaymentFlowPage extends StatefulWidget {
   final ServiceProvider provider;
   final ProviderService serviceItem;
+  final Reservation? existingReservation;
 
   const BookingPaymentFlowPage({
     super.key,
     required this.provider,
     required this.serviceItem,
+    this.existingReservation,
   });
 
   @override
@@ -47,24 +50,40 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
   // Step 4 & 5 Processing / Result
   String _processingStatusText = 'Initiating transaction...';
+  bool _submittingRequest = false;
+  bool _isRequestSubmitted = false;
   bool _paymentSuccess = false;
   String _transactionId = '';
   String _createdReservationId = '';
   String _createdPaymentId = '';
+  String _createdQrToken = '';
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _checkInDate = DateTime.now().add(const Duration(days: 1));
-    if (widget.provider.businessType == 'hotel') {
-      _checkOutDate = _checkInDate.add(const Duration(days: 1));
-    }
+    final existing = widget.existingReservation;
+    if (existing != null) {
+      _currentStep = 2; // Jump directly to Payment Method for accepted bookings
+      _checkInDate = existing.checkInDate;
+      _checkOutDate = existing.checkOutDate;
+      _guests = existing.numberOfGuests;
+      _touristNameCtrl.text = existing.touristName;
+      _touristEmailCtrl.text = existing.touristEmail;
+      _touristPhoneCtrl.text = existing.touristPhone;
+      _specialRequestsCtrl.text = existing.specialRequests;
+      _createdReservationId = existing.id;
+    } else {
+      _checkInDate = DateTime.now().add(const Duration(days: 1));
+      if (widget.provider.businessType == 'hotel') {
+        _checkOutDate = _checkInDate.add(const Duration(days: 1));
+      }
 
-    final user = _auth.currentUser;
-    if (user != null) {
-      _touristNameCtrl.text = user.displayName ?? '';
-      _touristEmailCtrl.text = user.email ?? '';
+      final user = _auth.currentUser;
+      if (user != null) {
+        _touristNameCtrl.text = user.displayName ?? '';
+        _touristEmailCtrl.text = user.email ?? '';
+      }
     }
     _paymentPhoneCtrl.text = '0770000000'; // Safaricom Ethiopia test prefix
   }
@@ -86,6 +105,9 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   }
 
   double get _calculatedTotal {
+    if (widget.existingReservation != null) {
+      return widget.existingReservation!.totalAmount;
+    }
     final basePrice = widget.serviceItem.price;
     if (widget.provider.businessType == 'hotel') {
       return basePrice * _nights;
@@ -94,6 +116,64 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   }
 
   String _formatDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+  Future<void> _submitReservationRequest() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      SnackbarHelper.show(context, 'Please log in to submit a reservation request.');
+      return;
+    }
+
+    setState(() => _submittingRequest = true);
+    try {
+      final availErr = await _service.checkServiceAvailability(
+        serviceItem: widget.serviceItem,
+        touristId: user.uid,
+        checkInDate: _checkInDate,
+        checkOutDate: _checkOutDate,
+        numberOfGuests: _guests,
+      );
+      if (!mounted) return;
+      if (availErr != null) {
+        setState(() => _submittingRequest = false);
+        SnackbarHelper.show(context, availErr);
+        return;
+      }
+
+      final reservation = Reservation(
+        id: '',
+        touristId: user.uid,
+        touristName: _touristNameCtrl.text.trim(),
+        touristEmail: _touristEmailCtrl.text.trim(),
+        touristPhone: _touristPhoneCtrl.text.trim(),
+        providerId: widget.provider.id,
+        providerName: widget.provider.businessName,
+        serviceId: widget.serviceItem.id,
+        serviceName: widget.serviceItem.name,
+        serviceType: widget.provider.businessType,
+        checkInDate: _checkInDate,
+        checkOutDate: _checkOutDate,
+        numberOfGuests: _guests,
+        totalAmount: _calculatedTotal,
+        specialRequests: _specialRequestsCtrl.text.trim(),
+        status: 'pending',
+        paymentStatus: 'unpaid',
+      );
+
+      final resId = await _service.createReservation(reservation);
+      if (!mounted) return;
+      setState(() {
+        _submittingRequest = false;
+        _isRequestSubmitted = true;
+        _createdReservationId = resId;
+        _currentStep = 4;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submittingRequest = false);
+      SnackbarHelper.show(context, 'Could not submit reservation request: $e');
+    }
+  }
 
   // ==========================================
   // PAYMENT PROCESSING & GATEWAY SIMULATION
@@ -218,46 +298,58 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
       await Future.delayed(const Duration(milliseconds: 900));
 
-      final user = _auth.currentUser;
-      final touristUid = user?.uid ?? 'tourist-${DateTime.now().millisecondsSinceEpoch}';
+      final existing = widget.existingReservation;
+      if (existing != null) {
+        _createdQrToken = await _service.completeReservationPayment(
+          reservation: existing,
+          paymentMethod: _selectedMethod,
+          transactionId: _transactionId,
+        );
+        _createdReservationId = existing.id;
+      } else {
+        final user = _auth.currentUser;
+        final touristUid = user?.uid ?? 'tourist-${DateTime.now().millisecondsSinceEpoch}';
 
-      // 1. Create Reservation Doc
-      final reservation = Reservation(
-        id: '',
-        touristId: touristUid,
-        touristName: _touristNameCtrl.text.trim(),
-        touristEmail: _touristEmailCtrl.text.trim(),
-        touristPhone: _touristPhoneCtrl.text.trim(),
-        providerId: widget.provider.id,
-        providerName: widget.provider.businessName,
-        serviceId: widget.serviceItem.id,
-        serviceName: widget.serviceItem.name,
-        serviceType: widget.provider.businessType,
-        checkInDate: _checkInDate,
-        checkOutDate: _checkOutDate,
-        numberOfGuests: _guests,
-        totalAmount: _calculatedTotal,
-        specialRequests: _specialRequestsCtrl.text.trim(),
-        status: 'pending', // Waiting for provider to accept
-      );
+        final reservation = Reservation(
+          id: '',
+          touristId: touristUid,
+          touristName: _touristNameCtrl.text.trim(),
+          touristEmail: _touristEmailCtrl.text.trim(),
+          touristPhone: _touristPhoneCtrl.text.trim(),
+          providerId: widget.provider.id,
+          providerName: widget.provider.businessName,
+          serviceId: widget.serviceItem.id,
+          serviceName: widget.serviceItem.name,
+          serviceType: widget.provider.businessType,
+          checkInDate: _checkInDate,
+          checkOutDate: _checkOutDate,
+          numberOfGuests: _guests,
+          totalAmount: _calculatedTotal,
+          specialRequests: _specialRequestsCtrl.text.trim(),
+          status: 'pending',
+          paymentStatus: 'paid',
+          paymentMethod: _selectedMethod,
+          paymentTransactionId: _transactionId,
+        );
 
-      _createdReservationId = await _service.createReservation(reservation);
+        _createdReservationId = await _service.createReservation(reservation);
+        _createdQrToken = 'ETHIOAR-RES-$_createdReservationId';
 
-      // 2. Create Payment Doc
-      final payment = Payment(
-        id: '',
-        userId: touristUid,
-        bookingId: _createdReservationId,
-        providerId: widget.provider.id,
-        amount: _calculatedTotal,
-        paymentMethod: _selectedMethod,
-        transactionId: _transactionId,
-        status: 'completed',
-        receiptUrl: 'https://receipts.ethioar.guide/tx/$_transactionId',
-        createdAt: DateTime.now(),
-      );
+        final payment = Payment(
+          id: '',
+          userId: touristUid,
+          bookingId: _createdReservationId,
+          providerId: widget.provider.id,
+          amount: _calculatedTotal,
+          paymentMethod: _selectedMethod,
+          transactionId: _transactionId,
+          status: 'completed',
+          receiptUrl: 'https://receipts.ethioar.guide/tx/$_transactionId',
+          createdAt: DateTime.now(),
+        );
 
-      _createdPaymentId = await _service.createPayment(payment);
+        _createdPaymentId = await _service.createPayment(payment);
+      }
 
       if (!mounted) return;
       setState(() {
@@ -764,15 +856,25 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               const SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.teal.shade700,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () => setState(() => _currentStep = 2),
-                  child: const Text('Proceed to Payment →', style: TextStyle(fontWeight: FontWeight.bold)),
+                  icon: _submittingRequest
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_rounded, size: 18),
+                  onPressed: _submittingRequest ? null : _submitReservationRequest,
+                  label: Text(
+                    _submittingRequest ? 'Submitting Request...' : 'Send Reservation Request',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],
@@ -937,13 +1039,15 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => setState(() => _currentStep = 1),
-                  child: const Text('← Review'),
+              if (widget.existingReservation == null) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => setState(() => _currentStep = 1),
+                    child: const Text('← Review'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 flex: 2,
                 child: ElevatedButton.icon(
@@ -1133,6 +1237,84 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   }
 
   Widget _buildStep5Result() {
+    if (_isRequestSubmitted) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.teal.shade50,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.teal.shade200),
+              ),
+              child: Column(
+                children: [
+                  Icon(Icons.mark_email_read_outlined, size: 64, color: Colors.teal.shade700),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Reservation Request Sent!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.teal),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your request for ${widget.serviceItem.name} at ${widget.provider.businessName} is waiting for provider acceptance. Once accepted, you can pay in My Reservations to unlock your single-use QR Pass.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Colors.teal.shade900),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Request Summary', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    const Divider(height: 20),
+                    _summaryRow('Request ID', _createdReservationId),
+                    _summaryRow('Service', widget.serviceItem.name),
+                    _summaryRow('Dates', widget.provider.businessType == 'hotel' && _checkOutDate != null
+                        ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)}'
+                        : _formatDate(_checkInDate)),
+                    _summaryRow('Estimated Total', '${_calculatedTotal.toStringAsFixed(0)} ETB'),
+                    _summaryRow('Status', 'Pending Provider Acceptance'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.teal.shade700,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.bookmark_border),
+              label: const Text('View in My Reservations', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              onPressed: () {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const MyReservationsPage()),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done & Return to Provider'),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (!_paymentSuccess) {
       // FAILED STATE
       return Center(
@@ -1229,15 +1411,47 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   if (_createdPaymentId.isNotEmpty) _summaryRow('Payment ID', _createdPaymentId),
                   _summaryRow('Method', _selectedMethod == 'daraja_mpesa' ? 'Safaricom M-Pesa Ethiopia' : _selectedMethod.toUpperCase()),
                   _summaryRow('Amount Paid', '${_calculatedTotal.toStringAsFixed(2)} ETB'),
-                  _summaryRow('Status', 'PAID / COMPLETED'),
-                  _summaryRow('Reservation Status', 'Pending Provider Acceptance'),
+                  _summaryRow('Status', 'PAID / CONFIRMED'),
+                  _summaryRow('QR Entry Pass', 'Active (Single-Use)'),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 14),
           _buildLiveDebugLogsViewer(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green.shade700,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.qr_code_rounded),
+            label: const Text('View QR Entry Pass', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            onPressed: () {
+              final token = _createdQrToken.isNotEmpty
+                  ? _createdQrToken
+                  : 'ETHIOAR-RES-$_createdReservationId';
+              QrTicketModal.show(
+                context: context,
+                ticketId: token,
+                title: widget.serviceItem.name,
+                providerName: widget.provider.businessName,
+                touristName: _touristNameCtrl.text.trim(),
+                dateLabel: widget.provider.businessType == 'hotel' && _checkOutDate != null
+                    ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)}'
+                    : _formatDate(_checkInDate),
+                guestsLabel: '$_guests People',
+                isUsed: false,
+                headerLabel: 'RESERVATION ENTRY PASS',
+                providerLabel: 'Provider',
+                amountLabel: '${_calculatedTotal.toStringAsFixed(0)} ETB',
+              );
+            },
+          ),
+          const SizedBox(height: 10),
 
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
@@ -1257,7 +1471,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done & Return to Provider'),
+            child: const Text('Done'),
           ),
         ],
       ),
@@ -1281,7 +1495,11 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         stepTitle = 'Processing Payment';
         break;
       case 4:
-        stepTitle = _paymentSuccess ? 'Booking Confirmed' : 'Payment Failed';
+        stepTitle = _isRequestSubmitted
+            ? 'Request Submitted'
+            : _paymentSuccess
+                ? 'Booking Confirmed'
+                : 'Payment Failed';
         break;
       default:
         stepTitle = 'Book Service';
