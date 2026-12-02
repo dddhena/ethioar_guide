@@ -1,17 +1,93 @@
+import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// Centralized API and Payment Gateway Configuration.
 /// All sensitive keys are configured at runtime via the In-App Settings UI
-/// or passed via compile-time environment flags (--dart-define),
-/// keeping the repository 100% free of hardcoded secrets for safe GitHub commits.
+/// (persisted locally via SharedPreferences) or passed via compile-time
+/// environment flags (--dart-define), keeping the repository free of secrets.
 class ApiConfig {
+  static const String _prefGeminiKey = 'api_cfg_gemini_key';
+  static const String _prefGeminiModel = 'api_cfg_gemini_model';
+  static const String _prefDarajaKey = 'api_cfg_daraja_key';
+  static const String _prefDarajaSecret = 'api_cfg_daraja_secret';
+  static const String _prefDarajaPasskey = 'api_cfg_daraja_passkey';
+  static const String _prefDarajaShortCode = 'api_cfg_daraja_shortcode';
+  static const String _prefDarajaSandbox = 'api_cfg_daraja_sandbox';
+  static const String _prefDarajaCallback = 'api_cfg_daraja_callback';
+  static const String _prefTelebirrAppId = 'api_cfg_telebirr_app_id';
+  static const String _prefTelebirrAppKey = 'api_cfg_telebirr_app_key';
+  static const String _prefTelebirrPublicKey = 'api_cfg_telebirr_public_key';
+  static const String _prefTelebirrShortCode = 'api_cfg_telebirr_shortcode';
+  static const String _prefTelebirrSandbox = 'api_cfg_telebirr_sandbox';
+  static const String _prefOsmTileUrl = 'api_cfg_osm_tile_url';
+  static const String _prefOsmApiKey = 'api_cfg_osm_api_key';
+  static const String _prefOsrmRoutingUrl = 'api_cfg_osrm_routing_url';
+  static const String _prefOsmUserAgent = 'api_cfg_osm_user_agent';
+
+  /// Loads persisted runtime gateway/API settings from SharedPreferences.
+  static Future<void> initialize() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _customGeminiKey = prefs.getString(_prefGeminiKey);
+      _selectedGeminiModel = prefs.getString(_prefGeminiModel);
+
+      _darajaConsumerKey = prefs.getString(_prefDarajaKey);
+      _darajaConsumerSecret = prefs.getString(_prefDarajaSecret);
+      _darajaPasskey = prefs.getString(_prefDarajaPasskey);
+      _darajaShortCode = prefs.getString(_prefDarajaShortCode);
+      if (prefs.containsKey(_prefDarajaSandbox)) {
+        _darajaSandbox = prefs.getBool(_prefDarajaSandbox) ?? true;
+      }
+      _darajaCallbackUrl = prefs.getString(_prefDarajaCallback);
+
+      _telebirrAppId = prefs.getString(_prefTelebirrAppId);
+      _telebirrAppKey = prefs.getString(_prefTelebirrAppKey);
+      _telebirrPublicKey = prefs.getString(_prefTelebirrPublicKey);
+      _telebirrShortCode = prefs.getString(_prefTelebirrShortCode);
+      if (prefs.containsKey(_prefTelebirrSandbox)) {
+        _telebirrSandbox = prefs.getBool(_prefTelebirrSandbox) ?? true;
+      }
+
+      _osmTileUrl = prefs.getString(_prefOsmTileUrl);
+      _osmApiKey = prefs.getString(_prefOsmApiKey);
+      _osrmRoutingUrl = prefs.getString(_prefOsrmRoutingUrl);
+      _osmUserAgent = prefs.getString(_prefOsmUserAgent);
+    } catch (_) {}
+  }
+
+  static Future<void> _saveString(String key, String? value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (value == null || value.trim().isEmpty) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, value.trim());
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _saveBool(String key, bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, value);
+    } catch (_) {}
+  }
+
   // ===========================================================================
   // 1. GEMINI AI CONFIGURATION
   // ===========================================================================
   static String? _customGeminiKey;
-  static set customApiKey(String? key) => _customGeminiKey = key;
+  static set customApiKey(String? key) {
+    _customGeminiKey = key;
+    unawaited(_saveString(_prefGeminiKey, key));
+  }
 
   static String? _selectedGeminiModel;
   static String get selectedGeminiModel => _selectedGeminiModel ?? 'gemini-3.6-flash';
-  static set selectedGeminiModel(String? model) => _selectedGeminiModel = model;
+  static set selectedGeminiModel(String? model) {
+    _selectedGeminiModel = model;
+    unawaited(_saveString(_prefGeminiModel, model));
+  }
 
   static String get geminiApiKey {
     if (_customGeminiKey != null && _customGeminiKey!.trim().isNotEmpty) {
@@ -100,12 +176,28 @@ class ApiConfig {
     bool isSandbox = true,
     String? callbackUrl,
   }) {
-    if (consumerKey != null) _darajaConsumerKey = consumerKey;
-    if (consumerSecret != null) _darajaConsumerSecret = consumerSecret;
-    if (passkey != null) _darajaPasskey = passkey;
-    if (shortCode != null) _darajaShortCode = shortCode;
+    if (consumerKey != null) {
+      _darajaConsumerKey = consumerKey;
+      unawaited(_saveString(_prefDarajaKey, consumerKey));
+    }
+    if (consumerSecret != null) {
+      _darajaConsumerSecret = consumerSecret;
+      unawaited(_saveString(_prefDarajaSecret, consumerSecret));
+    }
+    if (passkey != null) {
+      _darajaPasskey = passkey;
+      unawaited(_saveString(_prefDarajaPasskey, passkey));
+    }
+    if (shortCode != null) {
+      _darajaShortCode = shortCode;
+      unawaited(_saveString(_prefDarajaShortCode, shortCode));
+    }
     _darajaSandbox = isSandbox;
-    if (callbackUrl != null) _darajaCallbackUrl = callbackUrl;
+    unawaited(_saveBool(_prefDarajaSandbox, isSandbox));
+    if (callbackUrl != null) {
+      _darajaCallbackUrl = callbackUrl;
+      unawaited(_saveString(_prefDarajaCallback, callbackUrl));
+    }
   }
 
   static void clearDarajaConfig() {
@@ -115,6 +207,12 @@ class ApiConfig {
     _darajaShortCode = null;
     _darajaSandbox = true;
     _darajaCallbackUrl = null;
+    unawaited(_saveString(_prefDarajaKey, null));
+    unawaited(_saveString(_prefDarajaSecret, null));
+    unawaited(_saveString(_prefDarajaPasskey, null));
+    unawaited(_saveString(_prefDarajaShortCode, null));
+    unawaited(_saveBool(_prefDarajaSandbox, true));
+    unawaited(_saveString(_prefDarajaCallback, null));
   }
 
   // ===========================================================================
@@ -155,11 +253,24 @@ class ApiConfig {
     String? shortCode,
     bool isSandbox = true,
   }) {
-    if (appId != null) _telebirrAppId = appId;
-    if (appKey != null) _telebirrAppKey = appKey;
-    if (publicKey != null) _telebirrPublicKey = publicKey;
-    if (shortCode != null) _telebirrShortCode = shortCode;
+    if (appId != null) {
+      _telebirrAppId = appId;
+      unawaited(_saveString(_prefTelebirrAppId, appId));
+    }
+    if (appKey != null) {
+      _telebirrAppKey = appKey;
+      unawaited(_saveString(_prefTelebirrAppKey, appKey));
+    }
+    if (publicKey != null) {
+      _telebirrPublicKey = publicKey;
+      unawaited(_saveString(_prefTelebirrPublicKey, publicKey));
+    }
+    if (shortCode != null) {
+      _telebirrShortCode = shortCode;
+      unawaited(_saveString(_prefTelebirrShortCode, shortCode));
+    }
     _telebirrSandbox = isSandbox;
+    unawaited(_saveBool(_prefTelebirrSandbox, isSandbox));
   }
 
   static void clearTelebirrConfig() {
@@ -168,6 +279,11 @@ class ApiConfig {
     _telebirrPublicKey = null;
     _telebirrShortCode = null;
     _telebirrSandbox = true;
+    unawaited(_saveString(_prefTelebirrAppId, null));
+    unawaited(_saveString(_prefTelebirrAppKey, null));
+    unawaited(_saveString(_prefTelebirrPublicKey, null));
+    unawaited(_saveString(_prefTelebirrShortCode, null));
+    unawaited(_saveBool(_prefTelebirrSandbox, true));
   }
 
   // ===========================================================================
@@ -241,10 +357,22 @@ class ApiConfig {
     String? routingUrl,
     String? userAgent,
   }) {
-    if (tileUrl != null) _osmTileUrl = tileUrl;
-    if (apiKey != null) _osmApiKey = apiKey;
-    if (routingUrl != null) _osrmRoutingUrl = routingUrl;
-    if (userAgent != null) _osmUserAgent = userAgent;
+    if (tileUrl != null) {
+      _osmTileUrl = tileUrl;
+      unawaited(_saveString(_prefOsmTileUrl, tileUrl));
+    }
+    if (apiKey != null) {
+      _osmApiKey = apiKey;
+      unawaited(_saveString(_prefOsmApiKey, apiKey));
+    }
+    if (routingUrl != null) {
+      _osrmRoutingUrl = routingUrl;
+      unawaited(_saveString(_prefOsrmRoutingUrl, routingUrl));
+    }
+    if (userAgent != null) {
+      _osmUserAgent = userAgent;
+      unawaited(_saveString(_prefOsmUserAgent, userAgent));
+    }
   }
 
   static void clearOsmConfig() {
@@ -252,6 +380,10 @@ class ApiConfig {
     _osmApiKey = null;
     _osrmRoutingUrl = null;
     _osmUserAgent = null;
+    unawaited(_saveString(_prefOsmTileUrl, null));
+    unawaited(_saveString(_prefOsmApiKey, null));
+    unawaited(_saveString(_prefOsrmRoutingUrl, null));
+    unawaited(_saveString(_prefOsmUserAgent, null));
   }
 
   // ===========================================================================
@@ -259,18 +391,19 @@ class ApiConfig {
   // ===========================================================================
   /// Pre-loads standard sandbox development presets so developers & tourists can test right away
   static void loadSandboxPresets() {
-    // Daraja M-Pesa standard developer sandbox shortcode & test passkey
-    _darajaShortCode = '174379';
-    _darajaPasskey = 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
-    _darajaSandbox = true;
-
-    // Telebirr test developer sandbox preset
-    _telebirrShortCode = '10011';
-    _telebirrSandbox = true;
-
-    // OpenStreetMap default preset
-    _osmTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-    _osrmRoutingUrl = 'https://router.project-osrm.org';
-    _osmUserAgent = 'com.example.ethioar_guide';
+    setDarajaConfig(
+      shortCode: '174379',
+      passkey: 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919',
+      isSandbox: true,
+    );
+    setTelebirrConfig(
+      shortCode: '10011',
+      isSandbox: true,
+    );
+    setOsmConfig(
+      tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      routingUrl: 'https://router.project-osrm.org',
+      userAgent: 'com.example.ethioar_guide',
+    );
   }
 }

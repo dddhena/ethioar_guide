@@ -283,9 +283,13 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
     setState(() {
       _testingStk = false;
       _testSuccess = res.success;
-      _testStatusMessage = res.isSandboxSimulation
-          ? '✅ [Ethiopia Sandbox Simulation] STK Push sent successfully for $phone! Checkout ID: ${res.checkoutRequestId}'
-          : '✅ Safaricom Ethiopia STK Push dispatched! Customer message: ${res.customerMessage}';
+      if (!res.success) {
+        _testStatusMessage = '❌ ${res.errorMessage ?? res.responseDescription}';
+      } else {
+        _testStatusMessage = res.isSandboxSimulation
+            ? '✅ [Ethiopia Sandbox Simulator] STK Push simulated for $phone! Checkout ID: ${res.checkoutRequestId}'
+            : '✅ [Real Safaricom Ethiopia Sandbox] STK Push dispatched! Checkout ID: ${res.checkoutRequestId}';
+      }
     });
   }
 

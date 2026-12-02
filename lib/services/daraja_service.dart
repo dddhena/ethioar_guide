@@ -22,6 +22,20 @@ class DarajaDebugLog {
       '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}';
 }
 
+class DarajaQueryResult {
+  final bool isCompleted;
+  final bool isPending;
+  final String resultCode;
+  final String resultDesc;
+
+  const DarajaQueryResult({
+    required this.isCompleted,
+    required this.isPending,
+    required this.resultCode,
+    required this.resultDesc,
+  });
+}
+
 class DarajaStkResponse {
   final bool success;
   final String merchantRequestId;
@@ -246,18 +260,31 @@ class DarajaService {
     try {
       final token = await getAccessToken();
       if (token == null) {
-        log('SIMULATION', 'Developer Simulation Active', 'Gateway direct call simulated for Web/Sandbox. STK prompt generated successfully.');
-        final sim = DarajaStkResponse.simulated(
-          phone: formattedPhone,
-          amount: amount,
-          reference: accountReference,
+        if (kIsWeb) {
+          log('SIMULATION', 'Web Sandbox Simulation Active', 'Browser CORS blocked direct gateway call. Using Safaricom Ethiopia Sandbox simulator.');
+          final sim = DarajaStkResponse.simulated(
+            phone: formattedPhone,
+            amount: amount,
+            reference: accountReference,
+          );
+          log('SIMULATION', 'STK Simulated Success', 'CheckoutRequestID: ${sim.checkoutRequestId}');
+          return sim;
+        }
+        return DarajaStkResponse(
+          success: false,
+          responseCode: 'OAUTH_ERR',
+          responseDescription: 'OAuth Token Generation Failed',
+          errorMessage: 'Failed to authenticate with $_baseUrl. Please check your Safaricom Ethiopia Sandbox Consumer Key and Consumer Secret.',
         );
-        log('SIMULATION', 'STK Simulated Success', 'CheckoutRequestID: ${sim.checkoutRequestId}');
-        return sim;
       }
 
       final timestamp = getTimestamp();
       final password = base64Encode(utf8.encode('$shortCode$passkey$timestamp'));
+      final sanitizedRef = accountReference.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+      final safeAccountRef = sanitizedRef.isEmpty
+          ? 'EthioAR'
+          : sanitizedRef.substring(0, min(12, sanitizedRef.length));
+      final safeAmount = max(1, amount.round()).toString();
 
       final url = Uri.parse('$_baseUrl/mpesa/stkpush/v1/processrequest');
       final payload = {
@@ -265,12 +292,12 @@ class DarajaService {
         'Password': password,
         'Timestamp': timestamp,
         'TransactionType': 'CustomerPayBillOnline',
-        'Amount': amount.round().toString(),
+        'Amount': safeAmount,
         'PartyA': formattedPhone,
         'PartyB': shortCode,
         'PhoneNumber': formattedPhone,
         'CallBackURL': callbackUrl,
-        'AccountReference': accountReference.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').substring(0, min(12, accountReference.length)),
+        'AccountReference': safeAccountRef,
         'TransactionDesc': transactionDesc.isNotEmpty ? transactionDesc : 'EthioAR Guide Payment',
       };
 
@@ -288,27 +315,125 @@ class DarajaService {
       log('RESPONSE', 'STK Push HTTP Response', 'Status ${response.statusCode}\nBody: ${response.body}');
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
         final res = DarajaStkResponse.fromJson(data);
         log('INFO', 'STK Push Success', 'ResponseCode: ${res.responseCode} | Desc: ${res.responseDescription} | CheckoutID: ${res.checkoutRequestId}');
         return res;
       } else {
-        log('ERROR', 'STK Push Non-200', 'HTTP ${response.statusCode}: ${response.body}. Using sandbox response fallback for smooth test execution.');
-        final sim = DarajaStkResponse.simulated(
+        String apiError = 'HTTP ${response.statusCode}';
+        try {
+          final errJson = jsonDecode(response.body) as Map<String, dynamic>;
+          apiError = (errJson['errorMessage'] ?? errJson['ResponseDescription'] ?? apiError).toString();
+        } catch (_) {}
+
+        log('ERROR', 'STK Push Error', 'HTTP ${response.statusCode}: ${response.body}');
+        return DarajaStkResponse(
+          success: false,
+          responseCode: '${response.statusCode}',
+          responseDescription: apiError,
+          errorMessage: 'Safaricom Ethiopia Sandbox rejected STK Push: $apiError',
+        );
+      }
+    } catch (e) {
+      final errStr = e.toString();
+      if (kIsWeb && errStr.contains('Failed to fetch')) {
+        log('SIMULATION', 'Web CORS Simulation Fallback', 'Direct browser request blocked by CORS. Using Sandbox simulator.');
+        return DarajaStkResponse.simulated(
           phone: formattedPhone,
           amount: amount,
           reference: accountReference,
         );
-        return sim;
       }
-    } catch (e) {
-      log('ERROR', 'STK Push Exception', 'Exception during STK push: $e. Returning sandbox simulation.');
-      final sim = DarajaStkResponse.simulated(
-        phone: formattedPhone,
-        amount: amount,
-        reference: accountReference,
+      log('ERROR', 'STK Push Exception', 'Exception during STK push: $e');
+      return DarajaStkResponse(
+        success: false,
+        responseCode: 'NET_ERR',
+        responseDescription: 'Network Error',
+        errorMessage: 'Network error calling Safaricom Ethiopia Sandbox: $e',
       );
-      return sim;
+    }
+  }
+
+  /// Queries Safaricom Ethiopia Sandbox/Live for STK Push payment status.
+  Future<DarajaQueryResult> queryStkPushStatus({
+    required String checkoutRequestId,
+  }) async {
+    if (!ApiConfig.hasDarajaKeys || ApiConfig.darajaPasskey.isEmpty) {
+      return const DarajaQueryResult(
+        isCompleted: true,
+        isPending: false,
+        resultCode: '0',
+        resultDesc: 'Simulated Sandbox payment confirmed.',
+      );
+    }
+
+    try {
+      final token = await getAccessToken();
+      if (token == null) {
+        return const DarajaQueryResult(
+          isCompleted: false,
+          isPending: true,
+          resultCode: 'AUTH_ERR',
+          resultDesc: 'Unable to authenticate status query. Please try again.',
+        );
+      }
+
+      final shortCode = ApiConfig.darajaShortCode;
+      final passkey = ApiConfig.darajaPasskey;
+      final timestamp = getTimestamp();
+      final password = base64Encode(utf8.encode('$shortCode$passkey$timestamp'));
+      final url = Uri.parse('$_baseUrl/mpesa/stkpushquery/v1/query');
+
+      final payload = {
+        'BusinessShortCode': shortCode,
+        'Password': password,
+        'Timestamp': timestamp,
+        'CheckoutRequestID': checkoutRequestId,
+      };
+
+      log('REQUEST', 'STK Query Request', 'POST $url\nCheckoutRequestID: $checkoutRequestId');
+      final response = await http.post(
+        url,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 12));
+
+      log('RESPONSE', 'STK Query Response', 'Status ${response.statusCode} | Body: ${response.body}');
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final resultCode = (data['ResultCode'] ?? data['errorCode'] ?? '').toString();
+      final resultDesc = (data['ResultDesc'] ?? data['errorMessage'] ?? 'Transaction status checked.').toString();
+
+      if (response.statusCode == 200 && resultCode == '0') {
+        return DarajaQueryResult(
+          isCompleted: true,
+          isPending: false,
+          resultCode: resultCode,
+          resultDesc: resultDesc,
+        );
+      }
+
+      // 500.001.1001 or ResultCode empty often means user hasn't entered PIN yet
+      final stillPending = resultDesc.toLowerCase().contains('process') ||
+          resultCode == '500.001.1001' ||
+          resultCode.isEmpty;
+      return DarajaQueryResult(
+        isCompleted: false,
+        isPending: stillPending,
+        resultCode: resultCode,
+        resultDesc: resultDesc,
+      );
+    } catch (e) {
+      log('ERROR', 'STK Query Exception', '$e');
+      return DarajaQueryResult(
+        isCompleted: false,
+        isPending: true,
+        resultCode: 'ERR',
+        resultDesc: 'Status check error: $e',
+      );
     }
   }
 

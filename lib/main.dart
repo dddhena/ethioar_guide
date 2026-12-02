@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'config/api_config.dart';
 import 'theme/ethio_theme.dart';
 import 'services/location_service.dart';
 import 'services/theme_service.dart';
@@ -46,6 +47,7 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     // Initialize Firebase with the generated platform-specific options.
     _initialization = Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    ApiConfig.initialize();
     _themeService.initialize();
     LocationService.getCurrentPositionWeb(); // Pre-warm location cache for instant availability across all pages
   }

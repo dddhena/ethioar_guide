@@ -38,6 +38,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
   late TextEditingController _darajaConsumerSecretCtrl;
   late TextEditingController _darajaPasskeyCtrl;
   late TextEditingController _darajaShortCodeCtrl;
+  late TextEditingController _darajaCallbackCtrl;
   late bool _darajaIsSandbox;
 
   // Telebirr Controllers
@@ -68,6 +69,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
     _darajaConsumerSecretCtrl = TextEditingController(text: ApiConfig.darajaConsumerSecret);
     _darajaPasskeyCtrl = TextEditingController(text: ApiConfig.darajaPasskey);
     _darajaShortCodeCtrl = TextEditingController(text: ApiConfig.darajaShortCode);
+    _darajaCallbackCtrl = TextEditingController(text: ApiConfig.darajaCallbackUrl);
     _darajaIsSandbox = ApiConfig.isDarajaSandbox;
 
     // Init Telebirr
@@ -91,6 +93,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
     _darajaConsumerSecretCtrl.dispose();
     _darajaPasskeyCtrl.dispose();
     _darajaShortCodeCtrl.dispose();
+    _darajaCallbackCtrl.dispose();
     _telebirrAppIdCtrl.dispose();
     _telebirrAppKeyCtrl.dispose();
     _telebirrPublicKeyCtrl.dispose();
@@ -111,6 +114,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
       passkey: _darajaPasskeyCtrl.text.trim(),
       shortCode: _darajaShortCodeCtrl.text.trim(),
       isSandbox: _darajaIsSandbox,
+      callbackUrl: _darajaCallbackCtrl.text.trim(),
     );
 
     // 3. Telebirr
@@ -147,6 +151,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
       passkey: _darajaPasskeyCtrl.text.trim(),
       shortCode: _darajaShortCodeCtrl.text.trim(),
       isSandbox: _darajaIsSandbox,
+      callbackUrl: _darajaCallbackCtrl.text.trim(),
     );
 
     final res = await DarajaService().testConnection();
@@ -193,6 +198,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
       passkey: _darajaPasskeyCtrl.text.trim(),
       shortCode: _darajaShortCodeCtrl.text.trim(),
       isSandbox: _darajaIsSandbox,
+      callbackUrl: _darajaCallbackCtrl.text.trim(),
     );
 
     final res = await DarajaService().initiateStkPush(
@@ -207,9 +213,13 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
     setState(() {
       _testingStk = false;
       _testSuccess = res.success;
-      _testStatusMessage = res.isSandboxSimulation
-          ? '✅ [Ethiopia Sandbox Simulation] STK Push sent successfully for $phone! Checkout ID: ${res.checkoutRequestId}'
-          : '✅ Safaricom Ethiopia STK Push dispatched! Customer message: ${res.customerMessage}';
+      if (!res.success) {
+        _testStatusMessage = '❌ ${res.errorMessage ?? res.responseDescription}';
+      } else {
+        _testStatusMessage = res.isSandboxSimulation
+            ? '✅ [Ethiopia Sandbox Simulator] STK Push simulated for $phone! Checkout ID: ${res.checkoutRequestId}'
+            : '✅ [Real Safaricom Ethiopia Sandbox] STK Push dispatched! Checkout ID: ${res.checkoutRequestId}';
+      }
     });
   }
 
@@ -758,6 +768,20 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+
+          // Callback URL
+          const Text('Callback URL (Webhook)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 4),
+          TextField(
+            controller: _darajaCallbackCtrl,
+            decoration: InputDecoration(
+              hintText: 'https://your-domain.com/api/daraja/callback',
+              prefixIcon: const Icon(Icons.link, size: 18),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              isDense: true,
+            ),
           ),
           const SizedBox(height: 14),
 

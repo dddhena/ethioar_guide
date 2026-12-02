@@ -132,32 +132,48 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         );
 
         if (!mounted) return;
+
+        if (!darajaRes.success) {
+          setState(() {
+            _paymentSuccess = false;
+            _currentStep = 4;
+            _errorMessage = darajaRes.errorMessage ??
+                (darajaRes.responseDescription.isNotEmpty
+                    ? darajaRes.responseDescription
+                    : 'Safaricom Ethiopia Sandbox rejected the payment request.');
+          });
+          return;
+        }
+
         setState(() {
           _processingStatusText = darajaRes.isSandboxSimulation
-              ? 'Safaricom Ethiopia Sandbox: STK Push sent to $phone! Enter PIN on phone...'
-              : 'Safaricom Ethiopia STK Push sent to $phone! Enter PIN on phone...';
+              ? 'Safaricom Ethiopia Simulator: STK Push sent to $phone! Enter PIN...'
+              : 'Safaricom Ethiopia Sandbox STK Push sent to $phone! Check phone & verify...';
         });
 
-        // Show simulated STK PIN popup for Safaricom Ethiopia M-Pesa
-        final authorized = await _showStkPinSimulationDialog(
-          title: 'Safaricom Ethiopia M-Pesa PIN',
-          subtitle: 'STK Push (Ref: ${darajaRes.checkoutRequestId})',
-          isDaraja: true,
-        );
+        final authorized = darajaRes.isSandboxSimulation
+            ? await _showStkPinSimulationDialog(
+                title: 'Safaricom Ethiopia M-Pesa PIN',
+                subtitle: 'Developer Simulator (Ref: ${darajaRes.checkoutRequestId})',
+                isDaraja: true,
+              )
+            : await _showRealSandboxStkConfirmationDialog(darajaRes);
 
         if (!authorized) {
           if (!mounted) return;
           setState(() {
             _paymentSuccess = false;
             _currentStep = 4;
-            _errorMessage = 'Payment was cancelled or PIN was entered incorrectly.';
+            _errorMessage = 'Payment was cancelled or not authorized on Safaricom M-Pesa.';
           });
           return;
         }
 
         _transactionId = darajaRes.isSandboxSimulation
             ? PaymentService.generateTransactionReference('daraja_mpesa')
-            : (darajaRes.checkoutRequestId.isNotEmpty ? darajaRes.checkoutRequestId : PaymentService.generateTransactionReference('daraja_mpesa'));
+            : (darajaRes.checkoutRequestId.isNotEmpty
+                ? darajaRes.checkoutRequestId
+                : PaymentService.generateTransactionReference('daraja_mpesa'));
       } else if (_selectedMethod == 'telebirr') {
         final telebirrRes = await PaymentService().initiateTelebirrPayment(
           phone: phone,
@@ -352,6 +368,120 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             child: const Text('Authorize Payment'),
           ),
         ],
+      ),
+    );
+    return confirmed;
+  }
+
+  /// Shown when a real Safaricom Ethiopia Sandbox/Live STK Push is dispatched.
+  /// Allows querying actual M-Pesa status or confirming Sandbox test completion.
+  Future<bool> _showRealSandboxStkConfirmationDialog(DarajaStkResponse res) async {
+    bool confirmed = false;
+    bool checking = false;
+    String statusNote =
+        res.customerMessage.isNotEmpty ? res.customerMessage : 'STK Push dispatched to ${_paymentPhoneCtrl.text.trim()}.';
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.green.shade50,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.check_circle_outline, color: Colors.green.shade700),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Safaricom Ethiopia STK Sent', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text('Real Sandbox API Response', style: TextStyle(fontSize: 11, color: Colors.green)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Amount: ${_calculatedTotal.toStringAsFixed(2)} ETB',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Checkout ID: ${res.checkoutRequestId}',
+                style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.grey.shade700),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.green.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.green.shade200),
+                ),
+                child: Text(statusNote, style: const TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                confirmed = false;
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Cancel', style: TextStyle(color: Colors.red)),
+            ),
+            OutlinedButton.icon(
+              onPressed: checking
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        checking = true;
+                        statusNote = 'Querying Safaricom Ethiopia Sandbox status...';
+                      });
+                      final q = await DarajaService().queryStkPushStatus(
+                        checkoutRequestId: res.checkoutRequestId,
+                      );
+                      if (!ctx.mounted) return;
+                      if (q.isCompleted) {
+                        confirmed = true;
+                        Navigator.of(ctx).pop();
+                      } else {
+                        setDialogState(() {
+                          checking = false;
+                          statusNote = q.resultDesc;
+                        });
+                      }
+                    },
+              icon: checking
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.sync, size: 16),
+              label: const Text('Check M-Pesa Status'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                confirmed = true;
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Complete Sandbox Test'),
+            ),
+          ],
+        ),
       ),
     );
     return confirmed;
