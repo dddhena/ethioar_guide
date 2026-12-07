@@ -26,6 +26,7 @@ class Booking {
   final String qrCodeToken;
   final bool qrUsed;
   final DateTime? qrScannedAt;
+  final double? ratingGiven;
 
   Booking({
     required this.id,
@@ -51,6 +52,7 @@ class Booking {
     this.qrCodeToken = '',
     this.qrUsed = false,
     this.qrScannedAt,
+    this.ratingGiven,
   });
 
   bool get isPending => status == 'pending';
@@ -61,6 +63,7 @@ class Booking {
   bool get isCancelled => status == 'cancelled';
   bool get isUpcoming => status == 'upcoming';
   bool get isPaid => paymentStatus == 'paid';
+  bool get hasReview => ratingGiven != null;
   bool get hasActiveQrPass => isPaid && !qrUsed && !isCompleted && !isCancelled && qrCodeToken.isNotEmpty;
   String get effectiveQrToken => qrCodeToken.isNotEmpty ? qrCodeToken : 'ETHIOAR-TOUR-$id';
 
@@ -113,6 +116,7 @@ class Booking {
       qrCodeToken: map['qrCodeToken'] as String? ?? '',
       qrUsed: map['qrUsed'] == true,
       qrScannedAt: parseNullable(map['qrScannedAt']),
+      ratingGiven: (map['ratingGiven'] as num?)?.toDouble(),
     );
   }
 
@@ -139,6 +143,7 @@ class Booking {
       'qrCodeToken': qrCodeToken,
       'qrUsed': qrUsed,
       'qrScannedAt': qrScannedAt != null ? Timestamp.fromDate(qrScannedAt!) : null,
+      'ratingGiven': ?ratingGiven,
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -167,6 +172,7 @@ class Booking {
     String? qrCodeToken,
     bool? qrUsed,
     DateTime? qrScannedAt,
+    double? ratingGiven,
   }) {
     return Booking(
       id: id ?? this.id,
@@ -192,6 +198,7 @@ class Booking {
       qrCodeToken: qrCodeToken ?? this.qrCodeToken,
       qrUsed: qrUsed ?? this.qrUsed,
       qrScannedAt: qrScannedAt ?? this.qrScannedAt,
+      ratingGiven: ratingGiven ?? this.ratingGiven,
     );
   }
 }

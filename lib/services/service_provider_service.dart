@@ -5,6 +5,7 @@ import '../models/service_provider.dart';
 import '../models/provider_service.dart';
 import '../models/reservation.dart';
 import '../models/payment.dart';
+import '../models/review.dart';
 import 'notification_service.dart';
 import 'chat_service.dart';
 import 'location_service.dart';
@@ -773,6 +774,26 @@ class ServiceProviderService {
         'rating': rating,
         'comment': comment.trim(),
         'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      final unifiedReviewId = Review.buildReviewDocId(
+        targetType: ReviewTargetType.service,
+        targetId: reservation.providerId,
+        userId: reservation.touristId,
+      );
+      tx.set(_db.collection('reviews').doc(unifiedReviewId), {
+        'targetType': ReviewTargetType.service.collectionKey,
+        'targetId': reservation.providerId,
+        'targetName': reservation.providerName,
+        'userId': reservation.touristId,
+        'userName': reservation.touristName,
+        'rating': rating,
+        'comment': comment.trim(),
+        'verifiedBookingId': reservation.id,
+        'isVerifiedVisit': true,
+        'clientUpdatedMs': DateTime.now().millisecondsSinceEpoch,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
       });
     });
   }

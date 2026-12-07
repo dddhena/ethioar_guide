@@ -16,6 +16,8 @@ class GuideProfile {
   final Map<String, dynamic> pricing;
   final Map<String, dynamic> availability;
   final bool profileCompleted;
+  final double rating;
+  final int reviewCount;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -35,6 +37,8 @@ class GuideProfile {
     required this.pricing,
     required this.availability,
     required this.profileCompleted,
+    this.rating = 0.0,
+    this.reviewCount = 0,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -73,6 +77,8 @@ class GuideProfile {
           ? Map<String, dynamic>.from(data['availability'] as Map)
           : {},
       profileCompleted: data['profileCompleted'] == true,
+      rating: (data['rating'] as num?)?.toDouble() ?? 0.0,
+      reviewCount: (data['reviewCount'] as num?)?.toInt() ?? 0,
       createdAt: toDate(data['createdAt']),
       updatedAt: toDate(data['updatedAt']),
     );
@@ -95,6 +101,8 @@ class GuideProfile {
       'pricing': pricing,
       'availability': availability,
       'profileCompleted': profileCompleted,
+      'rating': rating,
+      'reviewCount': reviewCount,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -109,6 +117,7 @@ class GuideProfile {
   
   String get ratingLabel {
     if (rating == 0) return 'New Guide';
+    if (reviewCount > 0) return '${rating.toStringAsFixed(1)} ($reviewCount)';
     return rating.toStringAsFixed(1);
   }
   
@@ -140,8 +149,6 @@ class GuideProfile {
     return days.join(', ');
   }
 
-  double get rating => 0.0; // Will be calculated from reviews later
-
   GuideProfile copyWith({
     String? userId,
     String? fullName,
@@ -158,6 +165,8 @@ class GuideProfile {
     Map<String, dynamic>? pricing,
     Map<String, dynamic>? availability,
     bool? profileCompleted,
+    double? rating,
+    int? reviewCount,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -177,6 +186,8 @@ class GuideProfile {
       pricing: pricing ?? this.pricing,
       availability: availability ?? this.availability,
       profileCompleted: profileCompleted ?? this.profileCompleted,
+      rating: rating ?? this.rating,
+      reviewCount: reviewCount ?? this.reviewCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

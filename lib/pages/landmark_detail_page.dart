@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import '../models/landmark.dart';
+import '../models/review.dart';
 import '../models/user_interaction.dart';
 import '../services/auth_service.dart';
 import '../services/interaction_service.dart';
 import '../services/journey_preference_service.dart';
 import '../services/location_service.dart';
+import '../services/review_service.dart';
 import '../theme/ethio_theme.dart';
 import '../widgets/add_to_trip_sheet.dart';
 import '../widgets/explore_categories.dart';
 import '../widgets/favorite_button.dart';
 import '../widgets/place_image.dart';
+import '../widgets/rating_review_section.dart';
 import 'guides/guides_list_page.dart';
 import 'navigation/ar_attraction_experience_page.dart';
 import 'navigation/route_preview_page.dart';
@@ -18,7 +21,11 @@ import 'ar/heritage_3d_explorer_page.dart';
 
 class LandmarkDetailModeConfig {
   final bool showArFeatures;
+  final bool showAudioNarration;
   final JourneyContext routeContextMode;
+  final String primaryGuideButtonLabel;
+  final IconData primaryGuideButtonIcon;
+  final int primaryGuideInitialTabIndex;
   final String routeButtonLabel;
   final String nearbyServicesButtonLabel;
   final bool showExplore3dArButton;
@@ -26,7 +33,11 @@ class LandmarkDetailModeConfig {
 
   const LandmarkDetailModeConfig({
     required this.showArFeatures,
+    required this.showAudioNarration,
     required this.routeContextMode,
+    required this.primaryGuideButtonLabel,
+    required this.primaryGuideButtonIcon,
+    required this.primaryGuideInitialTabIndex,
     required this.routeButtonLabel,
     required this.nearbyServicesButtonLabel,
     required this.showExplore3dArButton,
@@ -37,7 +48,11 @@ class LandmarkDetailModeConfig {
     if (isGuidedMode) {
       return const LandmarkDetailModeConfig(
         showArFeatures: false,
+        showAudioNarration: false,
         routeContextMode: JourneyContext.guidedJourney,
+        primaryGuideButtonLabel: 'Landmark Info & Site Gallery',
+        primaryGuideButtonIcon: Icons.account_balance_rounded,
+        primaryGuideInitialTabIndex: 0,
         routeButtonLabel: 'Preview Route & Map',
         nearbyServicesButtonLabel: 'Nearby Services & Map Guide',
         showExplore3dArButton: false,
@@ -46,7 +61,11 @@ class LandmarkDetailModeConfig {
     }
     return const LandmarkDetailModeConfig(
       showArFeatures: true,
+      showAudioNarration: true,
       routeContextMode: JourneyContext.arDiscovery,
+      primaryGuideButtonLabel: 'Audio Narration & Site Guide',
+      primaryGuideButtonIcon: Icons.headphones_rounded,
+      primaryGuideInitialTabIndex: 1,
       routeButtonLabel: 'Preview Route & AR Journey',
       nearbyServicesButtonLabel: 'Nearby Services & AR Guide',
       showExplore3dArButton: true,
@@ -97,7 +116,20 @@ class LandmarkDetailPage extends StatelessWidget {
                 const Spacer(),
                 const Icon(Icons.star, color: Colors.amber, size: 18),
                 const SizedBox(width: 4),
-                Text('${landmark.rating.toStringAsFixed(1)} (${landmark.reviewCount})'),
+                StreamBuilder<List<Review>>(
+                  stream: ReviewService().getReviewsStream(
+                    targetType: ReviewTargetType.landmark,
+                    targetId: landmark.id,
+                  ),
+                  builder: (context, snapshot) {
+                    final summary = ReviewService.calculateSummary(
+                      snapshot.data ?? const <Review>[],
+                      fallbackRating: landmark.rating,
+                      fallbackCount: landmark.reviewCount,
+                    );
+                    return Text('${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount})');
+                  },
+                ),
               ],
             ),
             if (landmark.city.isNotEmpty) ...[
@@ -172,14 +204,17 @@ class LandmarkDetailPage extends StatelessWidget {
                     builder: (_) => ArAttractionExperiencePage(
                       attractionName: landmark.name,
                       landmark: landmark,
-                      initialTabIndex: 1, // Open straight to Real-Clock Audio Narration & Landmark Info
+                      initialTabIndex: config.primaryGuideInitialTabIndex,
                       showArFeatures: showAr,
                     ),
                   ),
                 );
               },
-              icon: const Icon(Icons.headphones_rounded),
-              label: const Text('Audio Narration & Site Guide', style: TextStyle(fontWeight: FontWeight.bold)),
+              icon: Icon(config.primaryGuideButtonIcon),
+              label: Text(
+                config.primaryGuideButtonLabel,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
@@ -288,6 +323,15 @@ class LandmarkDetailPage extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 24),
+            RatingReviewSection(
+              targetType: ReviewTargetType.landmark,
+              targetId: landmark.id,
+              targetName: landmark.name,
+              fallbackRating: landmark.rating,
+              fallbackReviewCount: landmark.reviewCount,
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),

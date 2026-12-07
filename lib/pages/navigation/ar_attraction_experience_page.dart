@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/landmark.dart';
+import '../../models/review.dart';
 import '../../models/service_provider.dart';
 import '../../services/audio_narration_service.dart';
 import '../../services/auth_service.dart';
@@ -17,6 +18,7 @@ import '../../services/storage_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
 import '../../widgets/place_image.dart';
+import '../../widgets/rating_review_section.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../ar/cultural_ar_camera_page.dart';
 import '../providers/provider_details_page.dart';
@@ -76,6 +78,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
   // Site Gallery upload state
   bool _uploadingPhoto = false;
+  final List<Map<String, dynamic>> _optimisticGalleryPhotos = [];
 
   // Nearby Services state
   bool _loadingServices = true;
@@ -93,13 +96,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     if (_showArFeatures) return logicalTab.clamp(0, 4);
     switch (logicalTab) {
       case 0:
-        return 0; // Landmark Info
       case 1:
-        return 1; // Audio Narration
+      case 2:
+        return 0; // Landmark Info (no Audio Narration or AR Experience in Human Guide mode)
       case 3:
-        return 2; // Site Gallery
+        return 1; // Site Gallery
       case 4:
-        return 3; // Nearby Services
+        return 2; // Nearby Services
       default:
         return 0;
     }
@@ -110,7 +113,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     super.initState();
     final safeTab = _resolveTabIndex(widget.initialTabIndex);
     _tabController = TabController(
-      length: _showArFeatures ? 5 : 4,
+      length: _showArFeatures ? 5 : 3,
       vsync: this,
       initialIndex: safeTab,
     );
@@ -433,7 +436,39 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
       return;
     }
 
-    final file = await _storageService.pickImage(source: source);
+    XFile? file;
+    try {
+      file = await _storageService.pickImage(
+        source: source,
+        maxWidth: 720,
+        maxHeight: 720,
+        imageQuality: 58,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      if (source == ImageSource.camera) {
+        SnackbarHelper.show(
+          context,
+          'Camera is unavailable on this device. Opening your photo gallery instead.',
+        );
+        try {
+          file = await _storageService.pickImage(
+            source: ImageSource.gallery,
+            maxWidth: 720,
+            maxHeight: 720,
+            imageQuality: 58,
+          );
+        } catch (galleryErr) {
+          if (mounted) {
+            SnackbarHelper.show(context, 'Could not pick photo: $galleryErr');
+          }
+          return;
+        }
+      } else {
+        SnackbarHelper.show(context, 'Could not access photo gallery.');
+        return;
+      }
+    }
     if (file == null || !mounted) return;
 
     final previewBytes = await file.readAsBytes();
@@ -489,22 +524,47 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     );
 
     final caption = captionCtrl.text.trim();
-    captionCtrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => captionCtrl.dispose());
     if (shouldPost != true || !mounted) return;
 
     setState(() => _uploadingPhoto = true);
     try {
-      final imageUrl = await _storageService.uploadLandmarkCommunityPhoto(_galleryKey, file);
-      await _firestoreService.addLandmarkGalleryPhoto(
+      final imageUrl = await _storageService.uploadLandmarkCommunityPhoto(
+        _galleryKey,
+        file,
+        preloadedBytes: previewBytes,
+      );
+      final finalCaption = caption.isNotEmpty ? caption : 'Visited ${_info.name}';
+      final authorName = user.displayName ?? user.email?.split('@').first ?? 'Traveler';
+      final altKey = _firestoreService.resolveLandmarkGalleryKey(widget.attractionName, null);
+      final result = await _firestoreService.addLandmarkGalleryPhoto(
         landmarkKey: _galleryKey,
+        altKey: altKey != _galleryKey ? altKey : null,
         imageUrl: imageUrl,
-        caption: caption.isNotEmpty ? caption : 'Visited ${_info.name}',
+        caption: finalCaption,
         authorId: user.uid,
-        authorName: user.displayName ?? user.email?.split('@').first ?? 'Traveler',
+        authorName: authorName,
         landmarkName: _info.name,
       );
       if (mounted) {
-        SnackbarHelper.show(context, 'Photo posted to ${_info.name} Site Gallery!');
+        setState(() {
+          _optimisticGalleryPhotos.insert(0, {
+            'id': result.docId,
+            'clientPhotoId': result.clientPhotoId,
+            'imageUrl': imageUrl,
+            'caption': finalCaption,
+            'authorId': user.uid,
+            'authorName': authorName,
+            'landmarkName': _info.name,
+            'clientCreatedMs': DateTime.now().millisecondsSinceEpoch,
+          });
+        });
+        SnackbarHelper.show(
+          context,
+          result.savedToCloud
+              ? 'Photo posted to ${_info.name} Site Gallery!'
+              : 'Photo saved to ${_info.name} Site Gallery on this device!',
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -559,9 +619,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           isScrollable: true,
           tabs: [
             const Tab(icon: Icon(Icons.info_outline_rounded), text: 'Landmark Info'),
-            const Tab(icon: Icon(Icons.headphones_rounded), text: 'Audio Narration'),
-            if (_showArFeatures)
+            if (_showArFeatures) ...[
+              const Tab(icon: Icon(Icons.headphones_rounded), text: 'Audio Narration'),
               const Tab(icon: Icon(Icons.view_in_ar_rounded), text: 'AR Experience'),
+            ],
             const Tab(icon: Icon(Icons.photo_library_outlined), text: 'Site Gallery'),
             const Tab(icon: Icon(Icons.storefront_outlined), text: 'Nearby Services'),
           ],
@@ -571,8 +632,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         controller: _tabController,
         children: [
           _buildHistoricalInfoTab(),
-          _buildAudioGuideTab(),
-          if (_showArFeatures) _buildArExperienceTab(),
+          if (_showArFeatures) ...[
+            _buildAudioGuideTab(),
+            _buildArExperienceTab(),
+          ],
           _buildSiteGalleryTab(),
           _buildNearbyServicesTab(),
         ],
@@ -647,12 +710,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     ],
                   ),
                 ),
-                TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: Colors.amberAccent),
-                  icon: const Icon(Icons.headphones_rounded, size: 18),
-                  label: const Text('Listen'),
-                  onPressed: () => _tabController.animateTo(_resolveTabIndex(1)),
-                ),
+                if (_showArFeatures)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Colors.amberAccent),
+                    icon: const Icon(Icons.headphones_rounded, size: 18),
+                    label: const Text('Listen'),
+                    onPressed: () => _tabController.animateTo(_resolveTabIndex(1)),
+                  ),
               ],
             ),
           ),
@@ -725,6 +789,15 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           const SizedBox(height: 12),
 
           ..._info.highlights.map((h) => _buildHighlightCard(h)),
+          const SizedBox(height: 20),
+          RatingReviewSection(
+            targetType: ReviewTargetType.landmark,
+            targetId: _resolvedLandmark?.id ?? _galleryKey,
+            targetName: _info.name,
+            fallbackRating: _resolvedLandmark?.rating ?? 4.5,
+            fallbackReviewCount: _resolvedLandmark?.reviewCount ?? 0,
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -1514,15 +1587,53 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         ),
         Expanded(
           child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: _firestoreService.getLandmarkGalleryStream(_galleryKey),
+            stream: _firestoreService.getLandmarkGalleryStream(
+              _galleryKey,
+              userId: uid,
+              altKey: _firestoreService.resolveLandmarkGalleryKey(widget.attractionName, null),
+            ),
             builder: (context, snapshot) {
-              final communityPhotos = snapshot.data ?? [];
+              final streamPhotos = snapshot.data ?? [];
+              final existingKeys = <String>{
+                for (final p in streamPhotos) ...[
+                  if ((p['id'] as String? ?? '').isNotEmpty) p['id'] as String,
+                  if ((p['clientPhotoId'] as String? ?? '').isNotEmpty) p['clientPhotoId'] as String,
+                ],
+              };
+              final mergedOptimistic = _optimisticGalleryPhotos
+                  .where((p) {
+                    final id = p['id'] as String? ?? '';
+                    final cid = p['clientPhotoId'] as String? ?? '';
+                    return !existingKeys.contains(id) && !existingKeys.contains(cid);
+                  })
+                  .toList();
+              final communityPhotos = [...mergedOptimistic, ...streamPhotos];
               final curatedPhotos = _info.gallery;
 
               if (snapshot.connectionState == ConnectionState.waiting &&
                   communityPhotos.isEmpty &&
                   curatedPhotos.isEmpty) {
                 return const Center(child: CircularProgressIndicator());
+              }
+
+              if (snapshot.hasError && communityPhotos.isEmpty && curatedPhotos.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.cloud_off_outlined, size: 48, color: Colors.orange.shade600),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Could not load community gallery (${snapshot.error}). Pull or reopen to retry.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: EthioColors.muted, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
               }
 
               if (communityPhotos.isEmpty && curatedPhotos.isEmpty) {
@@ -1594,7 +1705,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               InteractiveViewer(
-                                child: Image.network(imageUrl, fit: BoxFit.contain),
+                                child: _buildGalleryImageWidget(
+                                  imageUrl,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                               if (caption.isNotEmpty)
                                 Padding(
@@ -1616,18 +1730,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.network(
+                          _buildGalleryImageWidget(
                             imageUrl,
                             height: 220,
-                            width: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              height: 200,
-                              color: EthioColors.sand,
-                              child: const Center(
-                                child: Icon(Icons.account_balance_rounded, size: 48, color: EthioColors.stone),
-                              ),
-                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.all(14),
@@ -1662,10 +1768,24 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                                       IconButton(
                                         icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
                                         tooltip: 'Delete Photo',
-                                        onPressed: () => _firestoreService.deleteLandmarkGalleryPhoto(
-                                          landmarkKey: _galleryKey,
-                                          photoId: photoId,
-                                        ),
+                                        onPressed: () async {
+                                          final cid = item['clientPhotoId'] as String?;
+                                          await _firestoreService.deleteLandmarkGalleryPhoto(
+                                            landmarkKey: _galleryKey,
+                                            photoId: photoId,
+                                            userId: uid,
+                                            clientPhotoId: cid,
+                                          );
+                                          if (mounted) {
+                                            setState(() {
+                                              _optimisticGalleryPhotos.removeWhere(
+                                                (p) =>
+                                                    p['id'] == photoId ||
+                                                    (cid != null && p['clientPhotoId'] == cid),
+                                              );
+                                            });
+                                          }
+                                        },
                                       ),
                                   ],
                                 ),
@@ -1689,6 +1809,37 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildGalleryImageWidget(
+    String imageUrl, {
+    double? height,
+    BoxFit fit = BoxFit.cover,
+  }) {
+    final decodedBytes = StorageService.tryDecodeDataUri(imageUrl);
+    final placeholder = Container(
+      height: height ?? 200,
+      color: EthioColors.sand,
+      child: const Center(
+        child: Icon(Icons.account_balance_rounded, size: 48, color: EthioColors.stone),
+      ),
+    );
+    if (decodedBytes != null) {
+      return Image.memory(
+        decodedBytes,
+        height: height,
+        width: double.infinity,
+        fit: fit,
+        errorBuilder: (_, _, _) => placeholder,
+      );
+    }
+    return Image.network(
+      imageUrl,
+      height: height,
+      width: double.infinity,
+      fit: fit,
+      errorBuilder: (_, _, _) => placeholder,
     );
   }
 

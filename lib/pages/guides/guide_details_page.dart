@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/guide.dart';
 import '../../models/guide_profile.dart';
+import '../../models/review.dart';
 import '../../models/tour_package.dart';
 import '../../models/booking.dart';
 import '../../services/auth_service.dart';
@@ -9,6 +10,7 @@ import '../../services/firestore_service.dart';
 import '../../services/guide_service.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/guides/tour_booking_payment_dialog.dart';
+import '../../widgets/rating_review_section.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../chat/chat_page.dart';
 import 'my_guide_bookings_page.dart';
@@ -345,8 +347,8 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                   const SizedBox(height: 6),
                   if (usingProfile) ...[
                     Text('${widget.profile!.experienceLabel} • ${widget.profile!.pricingLabel}'),
-                    if (widget.profile!.rating > 0) 
-                      Text('Rating ${widget.profile!.rating.toStringAsFixed(1)}'),
+                    if (widget.profile!.rating > 0)
+                      Text('Rating ${widget.profile!.ratingLabel}'),
                     const SizedBox(height: 10),
                     Text(widget.profile!.bio.isEmpty ? 'This guide has not added a bio yet.' : widget.profile!.bio),
                     const SizedBox(height: 12),
@@ -450,6 +452,16 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                 ),
               ),
           ],
+          const SizedBox(height: 20),
+          RatingReviewSection(
+            targetType: ReviewTargetType.guide,
+            targetId: guideId.isNotEmpty ? guideId : guideUserId,
+            secondaryTargetId: guideUserId.isNotEmpty && guideUserId != guideId ? guideUserId : null,
+            targetName: guideName,
+            fallbackRating: widget.profile?.rating ?? widget.guide?.rating ?? 0.0,
+            fallbackReviewCount: widget.profile?.reviewCount ?? widget.guide?.reviewCount ?? 0,
+          ),
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -508,14 +520,42 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                           label: Text('Pay Now (${b.formattedTotal})'),
                         )
                       else if (b.isPaid && (b.isConfirmed || b.isCompleted || b.qrUsed))
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: b.qrUsed || b.isCompleted ? Colors.grey.shade600 : Colors.green.shade800,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () => TourBookingPaymentDialog.showQrTicket(context, b),
-                          icon: const Icon(Icons.qr_code_rounded, size: 18),
-                          label: Text(b.qrUsed || b.isCompleted ? 'Pass Used / Expired' : 'View QR Pass'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: b.qrUsed || b.isCompleted ? Colors.grey.shade600 : Colors.green.shade800,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => TourBookingPaymentDialog.showQrTicket(context, b),
+                              icon: const Icon(Icons.qr_code_rounded, size: 18),
+                              label: Text(b.qrUsed || b.isCompleted ? 'Pass Used / Expired' : 'View QR Pass'),
+                            ),
+                            if (b.qrUsed || b.isCompleted)
+                              OutlinedButton.icon(
+                                icon: Icon(
+                                  b.hasReview ? Icons.star : Icons.star_rate_rounded,
+                                  size: 18,
+                                  color: Colors.amber.shade800,
+                                ),
+                                label: Text(
+                                  b.hasReview
+                                      ? 'Rated ${b.ratingGiven!.toStringAsFixed(1)} ★'
+                                      : 'Rate Guide',
+                                ),
+                                onPressed: () => RatingReviewSection.showRateDialog(
+                                  context,
+                                  targetType: ReviewTargetType.guide,
+                                  targetId: guideId.isNotEmpty ? guideId : b.guideId,
+                                  secondaryTargetId: guideUserId.isNotEmpty ? guideUserId : null,
+                                  targetName: guideName,
+                                  verifiedBookingId: b.id,
+                                  isVerifiedVisit: true,
+                                ),
+                              ),
+                          ],
                         ),
                     ],
                   ),

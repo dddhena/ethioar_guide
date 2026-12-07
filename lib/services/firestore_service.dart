@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/landmark.dart';
 import '../models/user_profile.dart';
 import 'session_service.dart';
@@ -362,58 +365,378 @@ class FirestoreService {
         .replaceAll(RegExp(r'^_|_$'), '');
   }
 
-  /// Live stream of community photos posted by tourists visiting a landmark.
-  Stream<List<Map<String, dynamic>>> getLandmarkGalleryStream(String landmarkKey) {
-    if (landmarkKey.isEmpty) return Stream.value(const []);
-    return _db
-        .collection('landmarks')
-        .doc(landmarkKey)
-        .collection('gallery')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snap) {
-      return snap.docs.map((d) {
-        final data = Map<String, dynamic>.from(d.data());
-        data['id'] = d.id;
-        return data;
-      }).toList();
-    });
+  static DateTime _galleryItemTimestamp(Map<String, dynamic> item) {
+    final raw = item['createdAt'];
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is DateTime) return raw;
+    if (raw is String) {
+      final parsed = DateTime.tryParse(raw);
+      if (parsed != null) return parsed;
+    }
+    final clientMs = item['clientCreatedMs'];
+    if (clientMs is num) {
+      return DateTime.fromMillisecondsSinceEpoch(clientMs.toInt());
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
-  /// Posts a new user-captured photo to a landmark's community Site Gallery.
-  Future<String> addLandmarkGalleryPhoto({
+  /// Sorts community gallery photos newest-first regardless of whether
+  /// `serverTimestamp` has resolved yet.
+  static List<Map<String, dynamic>> sortGalleryPhotos(
+    List<Map<String, dynamic>> items,
+  ) {
+    final sorted = List<Map<String, dynamic>>.from(items);
+    sorted.sort(
+      (a, b) => _galleryItemTimestamp(b).compareTo(_galleryItemTimestamp(a)),
+    );
+    return sorted;
+  }
+
+  static final StreamController<void> _localGalleryChanged =
+      StreamController<void>.broadcast();
+
+  static String _localGalleryStorageKey(String landmarkKey) =>
+      'ethio_site_gallery_v1_$landmarkKey';
+
+  /// Deduplicates and sorts gallery photo items newest-first using
+  /// `clientPhotoId` / `id`.
+  static List<Map<String, dynamic>> mergeAndSortGalleryPhotos(
+    List<List<Map<String, dynamic>>> sources,
+  ) {
+    final merged = <String, Map<String, dynamic>>{};
+    for (final list in sources) {
+      for (final raw in list) {
+        final item = Map<String, dynamic>.from(raw);
+        final clientPhotoId = item['clientPhotoId'] as String?;
+        final id = item['id'] as String?;
+        final dedupKey = (clientPhotoId != null && clientPhotoId.isNotEmpty)
+            ? clientPhotoId
+            : ((id != null && id.isNotEmpty)
+                ? id
+                : '${item['authorId']}_${item['clientCreatedMs']}_${item['caption']}');
+
+        final existing = merged[dedupKey];
+        if (existing == null ||
+            (existing['createdAt'] == null && item['createdAt'] != null) ||
+            (existing['_isLocalOnly'] == true && item['_isLocalOnly'] != true)) {
+          merged[dedupKey] = item;
+        }
+      }
+    }
+    return sortGalleryPhotos(merged.values.toList());
+  }
+
+  static Future<List<Map<String, dynamic>>> loadLocalGalleryPhotos(
+    String landmarkKey,
+  ) async {
+    if (landmarkKey.trim().isEmpty) return const [];
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_localGalleryStorageKey(landmarkKey));
+      if (raw == null || raw.isEmpty) return const [];
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> saveLocalGalleryPhoto(
+    String landmarkKey,
+    Map<String, dynamic> photo,
+  ) async {
+    if (landmarkKey.trim().isEmpty) return;
+    try {
+      final existing = await loadLocalGalleryPhotos(landmarkKey);
+      final sanitized = Map<String, dynamic>.from(photo)
+        ..removeWhere((_, v) => v is FieldValue || v is Timestamp);
+      sanitized['_isLocalOnly'] = sanitized['_isLocalOnly'] ?? true;
+
+      final combined = mergeAndSortGalleryPhotos([
+        [sanitized],
+        existing,
+      ]);
+      // Keep most recent 15 locally cached photos per site to respect SharedPreferences budget
+      final trimmed = combined.take(15).toList();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_localGalleryStorageKey(landmarkKey), jsonEncode(trimmed));
+      _localGalleryChanged.add(null);
+    } catch (_) {}
+  }
+
+  static Future<void> removeLocalGalleryPhoto(
+    String landmarkKey, {
+    String? photoId,
+    String? clientPhotoId,
+  }) async {
+    if (landmarkKey.trim().isEmpty) return;
+    try {
+      final existing = await loadLocalGalleryPhotos(landmarkKey);
+      existing.removeWhere((item) {
+        final itemId = item['id'] as String?;
+        final itemClientId = item['clientPhotoId'] as String?;
+        if (photoId != null && photoId.isNotEmpty && itemId == photoId) return true;
+        if (clientPhotoId != null &&
+            clientPhotoId.isNotEmpty &&
+            itemClientId == clientPhotoId) {
+          return true;
+        }
+        return false;
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_localGalleryStorageKey(landmarkKey), jsonEncode(existing));
+      _localGalleryChanged.add(null);
+    } catch (_) {}
+  }
+
+  /// Error-resilient live stream of community photos across Firestore
+  /// (`landmarks/{key}/gallery`, `site_gallery_photos`, `users/{uid}/gallery_photos`)
+  /// plus locally persisted device photos (`SharedPreferences`).
+  Stream<List<Map<String, dynamic>>> getLandmarkGalleryStream(
+    String landmarkKey, {
+    String? userId,
+    String? altKey,
+  }) {
+    final keys = <String>{
+      if (landmarkKey.trim().isNotEmpty) landmarkKey.trim(),
+      if (altKey != null && altKey.trim().isNotEmpty) altKey.trim(),
+    }.toList();
+    if (keys.isEmpty) return Stream.value(const []);
+
+    late StreamController<List<Map<String, dynamic>>> controller;
+    final subs = <StreamSubscription<dynamic>>[];
+
+    final subcollectionData = <String, List<Map<String, dynamic>>>{};
+    var topLevelData = <Map<String, dynamic>>[];
+    var userData = <Map<String, dynamic>>[];
+    var localData = <Map<String, dynamic>>[];
+
+    void emitMerged() {
+      if (controller.isClosed) return;
+      controller.add(
+        mergeAndSortGalleryPhotos([
+          ...subcollectionData.values,
+          topLevelData,
+          userData,
+          localData,
+        ]),
+      );
+    }
+
+    Future<void> refreshLocal() async {
+      final lists = await Future.wait(keys.map(loadLocalGalleryPhotos));
+      localData = lists.expand((e) => e).toList();
+      emitMerged();
+    }
+
+    controller = StreamController<List<Map<String, dynamic>>>.broadcast(
+      onListen: () {
+        refreshLocal();
+        subs.add(_localGalleryChanged.stream.listen((_) => refreshLocal()));
+
+        for (final key in keys) {
+          subs.add(
+            _db
+                .collection('landmarks')
+                .doc(key)
+                .collection('gallery')
+                .snapshots()
+                .listen(
+                  (snap) {
+                    subcollectionData[key] = snap.docs.map((d) {
+                      final data = Map<String, dynamic>.from(d.data());
+                      data['id'] = d.id;
+                      return data;
+                    }).toList();
+                    emitMerged();
+                  },
+                  onError: (_) {},
+                ),
+          );
+        }
+
+        subs.add(
+          _db
+              .collection('site_gallery_photos')
+              .where('landmarkKey', whereIn: keys)
+              .snapshots()
+              .listen(
+                (snap) {
+                  topLevelData = snap.docs.map((d) {
+                    final data = Map<String, dynamic>.from(d.data());
+                    data['id'] = d.id;
+                    return data;
+                  }).toList();
+                  emitMerged();
+                },
+                onError: (_) {},
+              ),
+        );
+
+        if (userId != null && userId.trim().isNotEmpty) {
+          subs.add(
+            _db
+                .collection('users')
+                .doc(userId.trim())
+                .collection('gallery_photos')
+                .snapshots()
+                .listen(
+                  (snap) {
+                    userData = snap.docs
+                        .map((d) {
+                          final data = Map<String, dynamic>.from(d.data());
+                          data['id'] = d.id;
+                          return data;
+                        })
+                        .where((d) => keys.contains(d['landmarkKey']))
+                        .toList();
+                    emitMerged();
+                  },
+                  onError: (_) {},
+                ),
+          );
+        }
+      },
+      onCancel: () {
+        for (final sub in subs) {
+          sub.cancel();
+        }
+        subs.clear();
+      },
+    );
+
+    return controller.stream;
+  }
+
+  /// Posts a new user-captured photo to Site Gallery across Firestore collections
+  /// (falling back automatically if a restricted path fails) and persists locally
+  /// so posted photos stay saved even across permission limits or restarts.
+  Future<({String docId, bool savedToCloud, String clientPhotoId})> addLandmarkGalleryPhoto({
     required String landmarkKey,
     required String imageUrl,
     required String caption,
     required String authorId,
     required String authorName,
     required String landmarkName,
+    String? altKey,
   }) async {
-    final doc = await _db
-        .collection('landmarks')
-        .doc(landmarkKey)
-        .collection('gallery')
-        .add({
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final cleanAuthor = authorName.trim().isNotEmpty ? authorName.trim() : 'Traveler';
+    final cleanCaption = caption.trim();
+    final clientPhotoId = 'photo_${nowMs}_${authorId.hashCode.abs()}';
+
+    final cloudPayload = <String, dynamic>{
+      'landmarkKey': landmarkKey,
+      if (altKey != null && altKey.isNotEmpty) 'altKey': altKey,
       'imageUrl': imageUrl,
-      'caption': caption.trim(),
+      'caption': cleanCaption,
       'authorId': authorId,
-      'authorName': authorName.trim().isNotEmpty ? authorName.trim() : 'Traveler',
+      'authorName': cleanAuthor,
       'landmarkName': landmarkName,
+      'clientPhotoId': clientPhotoId,
+      'clientCreatedMs': nowMs,
       'createdAt': FieldValue.serverTimestamp(),
+    };
+
+    String? cloudDocId;
+    bool savedToCloud = false;
+
+    // 1. Primary shared landmark gallery subcollection
+    try {
+      final doc = await _db
+          .collection('landmarks')
+          .doc(landmarkKey)
+          .collection('gallery')
+          .add(cloudPayload)
+          .timeout(const Duration(seconds: 8));
+      cloudDocId = doc.id;
+      savedToCloud = true;
+    } catch (_) {}
+
+    // 2. Fallback top-level site_gallery_photos collection
+    if (!savedToCloud) {
+      try {
+        final doc = await _db
+            .collection('site_gallery_photos')
+            .add(cloudPayload)
+            .timeout(const Duration(seconds: 8));
+        cloudDocId = doc.id;
+        savedToCloud = true;
+      } catch (_) {}
+    }
+
+    // 3. Fallback user-owned gallery_photos subcollection
+    if (!savedToCloud && authorId.isNotEmpty) {
+      try {
+        final doc = await _db
+            .collection('users')
+            .doc(authorId)
+            .collection('gallery_photos')
+            .add(cloudPayload)
+            .timeout(const Duration(seconds: 8));
+        cloudDocId = doc.id;
+        savedToCloud = true;
+      } catch (_) {}
+    }
+
+    final finalId = cloudDocId ?? clientPhotoId;
+
+    // 4. Always persist locally on device so the photo stays saved reliably
+    await saveLocalGalleryPhoto(landmarkKey, {
+      'id': finalId,
+      'landmarkKey': landmarkKey,
+      'imageUrl': imageUrl,
+      'caption': cleanCaption,
+      'authorId': authorId,
+      'authorName': cleanAuthor,
+      'landmarkName': landmarkName,
+      'clientPhotoId': clientPhotoId,
+      'clientCreatedMs': nowMs,
+      '_isLocalOnly': !savedToCloud,
     });
-    return doc.id;
+
+    return (
+      docId: finalId,
+      savedToCloud: savedToCloud,
+      clientPhotoId: clientPhotoId,
+    );
   }
 
-  /// Removes a photo from a landmark's community Site Gallery.
+  /// Removes a photo from local cache and whichever Cloud Firestore path holds it.
   Future<void> deleteLandmarkGalleryPhoto({
     required String landmarkKey,
     required String photoId,
+    String? userId,
+    String? clientPhotoId,
   }) async {
-    await _db
-        .collection('landmarks')
-        .doc(landmarkKey)
-        .collection('gallery')
-        .doc(photoId)
-        .delete();
+    await removeLocalGalleryPhoto(
+      landmarkKey,
+      photoId: photoId,
+      clientPhotoId: clientPhotoId,
+    );
+    try {
+      await _db
+          .collection('landmarks')
+          .doc(landmarkKey)
+          .collection('gallery')
+          .doc(photoId)
+          .delete();
+    } catch (_) {}
+    try {
+      await _db.collection('site_gallery_photos').doc(photoId).delete();
+    } catch (_) {}
+    if (userId != null && userId.isNotEmpty) {
+      try {
+        await _db
+            .collection('users')
+            .doc(userId)
+            .collection('gallery_photos')
+            .doc(photoId)
+            .delete();
+      } catch (_) {}
+    }
   }
 }

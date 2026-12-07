@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../models/booking.dart';
+import '../../models/review.dart';
 import '../../services/auth_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/guide_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/guides/tour_booking_payment_dialog.dart';
+import '../../widgets/rating_review_section.dart';
 import '../chat/chat_page.dart';
 
 class MyGuideBookingsPage extends StatefulWidget {
@@ -193,6 +195,27 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                                 b.qrUsed || b.isCompleted ? 'Pass Used / Expired' : 'View QR Pass',
                               ),
                               onPressed: () => TourBookingPaymentDialog.showQrTicket(context, b),
+                            ),
+                          if (b.isCompleted || b.qrUsed)
+                            OutlinedButton.icon(
+                              icon: Icon(
+                                b.hasReview ? Icons.star : Icons.star_rate_rounded,
+                                size: 18,
+                                color: Colors.amber.shade800,
+                              ),
+                              label: Text(
+                                b.hasReview
+                                    ? 'Rated ${b.ratingGiven!.toStringAsFixed(1)} ★'
+                                    : 'Rate Guide',
+                              ),
+                              onPressed: () => RatingReviewSection.showRateDialog(
+                                context,
+                                targetType: ReviewTargetType.guide,
+                                targetId: b.guideId,
+                                targetName: b.guideName.isNotEmpty ? b.guideName : b.tourName,
+                                verifiedBookingId: b.id,
+                                isVerifiedVisit: true,
+                              ),
                             ),
                         ],
                       ),

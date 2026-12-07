@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../models/service_provider.dart';
 import '../../models/provider_service.dart';
+import '../../models/review.dart';
 import '../../services/service_provider_service.dart';
+import '../../services/review_service.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/rating_review_section.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../map_picker.dart';
 import '../navigation/route_preview_page.dart';
@@ -187,24 +190,37 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.amber.shade300),
+                      StreamBuilder<List<Review>>(
+                        stream: ReviewService().getReviewsStream(
+                          targetType: ReviewTargetType.service,
+                          targetId: p.id,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.star, size: 16, color: Colors.amber),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${p.rating.toStringAsFixed(1)} (${p.reviewCount})',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                        builder: (context, snapshot) {
+                          final summary = ReviewService.calculateSummary(
+                            snapshot.data ?? const <Review>[],
+                            fallbackRating: p.rating,
+                            fallbackCount: p.reviewCount,
+                          );
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.shade50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.amber.shade300),
                             ),
-                          ],
-                        ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star, size: 16, color: Colors.amber),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount})',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -329,6 +345,15 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
             )
           else
             ..._services.map((s) => _buildServiceCard(s)),
+          const SizedBox(height: 24),
+          RatingReviewSection(
+            targetType: ReviewTargetType.service,
+            targetId: p.id,
+            targetName: p.businessName,
+            fallbackRating: p.rating,
+            fallbackReviewCount: p.reviewCount,
+          ),
+          const SizedBox(height: 20),
         ],
       ),
     );
