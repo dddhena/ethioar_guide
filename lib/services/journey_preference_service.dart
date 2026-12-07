@@ -15,6 +15,8 @@ class JourneyPreferenceService {
 
   JourneyMode get mode => _mode;
   bool get hasChosen => _mode != JourneyMode.unset;
+  bool get isArMode => _mode == JourneyMode.ar;
+  bool get isGuidedMode => _mode == JourneyMode.guided;
 
   Future<void> initialize() async {
     if (_initialized) return;

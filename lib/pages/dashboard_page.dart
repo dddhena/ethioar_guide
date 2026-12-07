@@ -5,6 +5,7 @@ import '../widgets/root_back_guard.dart';
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
 import '../services/firestore_service.dart';
+import '../services/journey_preference_service.dart';
 import '../services/theme_service.dart';
 import '../widgets/app_scaffold.dart';
 import 'camera_preview.dart';
@@ -203,12 +204,13 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
 
         _sectionHeader('Explore & Experience Ethiopia'),
-        _primaryBtn(
-          icon: Icons.explore,
-          label: 'AR Tourist Guide',
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const CameraPreviewPage())),
-        ),
+        if (!JourneyPreferenceService.instance.isGuidedMode)
+          _primaryBtn(
+            icon: Icons.explore,
+            label: 'AR Tourist Guide',
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const CameraPreviewPage())),
+          ),
         _primaryBtn(
           icon: Icons.near_me,
           label: '📍 Nearby Landmarks',
@@ -279,12 +281,13 @@ class _DashboardPageState extends State<DashboardPage> {
           onPressed: () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const ConversationsListPage())),
         ),
-        _primaryBtn(
-          icon: Icons.explore,
-          label: 'AR Tourist Guide',
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const CameraPreviewPage())),
-        ),
+        if (!JourneyPreferenceService.instance.isGuidedMode)
+          _primaryBtn(
+            icon: Icons.explore,
+            label: 'AR Tourist Guide',
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const CameraPreviewPage())),
+          ),
         _primaryBtn(
           icon: Icons.near_me,
           label: '📍 Nearby Landmarks',

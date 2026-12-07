@@ -5,6 +5,7 @@ import '../utils/web_helpers.dart';
 
 import '../models/landmark.dart';
 import '../services/firestore_service.dart';
+import '../services/journey_preference_service.dart';
 import '../services/location_service.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/snackbar_helper.dart';
@@ -462,22 +463,24 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    visualDensity: VisualDensity.compact,
+                if (!JourneyPreferenceService.instance.isGuidedMode) ...[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.explore, size: 14),
+                    label: const Text('AR View', style: TextStyle(fontSize: 11)),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CameraPreviewPage(initialLandmark: lm),
+                        ),
+                      );
+                    },
                   ),
-                  icon: const Icon(Icons.explore, size: 14),
-                  label: const Text('AR View', style: TextStyle(fontSize: 11)),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => CameraPreviewPage(initialLandmark: lm),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 6),
+                  const SizedBox(width: 6),
+                ],
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -513,7 +516,9 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                           destinationLandmark: lm,
                           destinationTitle: lm.name,
                           customStartLocation: LatLng(_currentLat, _currentLon),
-                          contextMode: JourneyContext.arDiscovery,
+                          contextMode: JourneyPreferenceService.instance.isGuidedMode
+                              ? JourneyContext.guidedJourney
+                              : JourneyContext.arDiscovery,
                         ),
                       ),
                     );

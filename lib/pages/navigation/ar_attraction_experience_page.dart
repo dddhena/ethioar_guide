@@ -9,6 +9,7 @@ import '../../services/audio_narration_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
 import '../../services/gemini_service.dart';
+import '../../services/journey_preference_service.dart';
 import '../../services/landmark_narration_builder.dart';
 import '../../services/location_service.dart';
 import '../../services/service_provider_service.dart';
@@ -25,12 +26,14 @@ class ArAttractionExperiencePage extends StatefulWidget {
   final String attractionName;
   final Landmark? landmark;
   final int initialTabIndex;
+  final bool? showArFeatures;
 
   const ArAttractionExperiencePage({
     super.key,
     required this.attractionName,
     this.landmark,
     this.initialTabIndex = 0,
+    this.showArFeatures,
   });
 
   @override
@@ -83,11 +86,34 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
   int _selectedArTagIndex = 0;
 
+  bool get _showArFeatures =>
+      widget.showArFeatures ?? !JourneyPreferenceService.instance.isGuidedMode;
+
+  int _resolveTabIndex(int logicalTab) {
+    if (_showArFeatures) return logicalTab.clamp(0, 4);
+    switch (logicalTab) {
+      case 0:
+        return 0; // Landmark Info
+      case 1:
+        return 1; // Audio Narration
+      case 3:
+        return 2; // Site Gallery
+      case 4:
+        return 3; // Nearby Services
+      default:
+        return 0;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    final safeTab = widget.initialTabIndex.clamp(0, 4);
-    _tabController = TabController(length: 5, vsync: this, initialIndex: safeTab);
+    final safeTab = _resolveTabIndex(widget.initialTabIndex);
+    _tabController = TabController(
+      length: _showArFeatures ? 5 : 4,
+      vsync: this,
+      initialIndex: safeTab,
+    );
 
     _resolvedLandmark = widget.landmark;
     _rebuildLandmarkInfo();
@@ -497,7 +523,9 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           customStartLocation: base,
           customDestination: LatLng(provider.latitude, provider.longitude),
           destinationTitle: provider.businessName,
-          contextMode: JourneyContext.arDiscovery,
+          contextMode: _showArFeatures
+              ? JourneyContext.arDiscovery
+              : JourneyContext.guidedJourney,
         ),
       ),
     );
@@ -529,12 +557,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           indicatorColor: EthioColors.forest,
           indicatorWeight: 3,
           isScrollable: true,
-          tabs: const [
-            Tab(icon: Icon(Icons.info_outline_rounded), text: 'Landmark Info'),
-            Tab(icon: Icon(Icons.headphones_rounded), text: 'Audio Narration'),
-            Tab(icon: Icon(Icons.view_in_ar_rounded), text: 'AR Experience'),
-            Tab(icon: Icon(Icons.photo_library_outlined), text: 'Site Gallery'),
-            Tab(icon: Icon(Icons.storefront_outlined), text: 'Nearby Services'),
+          tabs: [
+            const Tab(icon: Icon(Icons.info_outline_rounded), text: 'Landmark Info'),
+            const Tab(icon: Icon(Icons.headphones_rounded), text: 'Audio Narration'),
+            if (_showArFeatures)
+              const Tab(icon: Icon(Icons.view_in_ar_rounded), text: 'AR Experience'),
+            const Tab(icon: Icon(Icons.photo_library_outlined), text: 'Site Gallery'),
+            const Tab(icon: Icon(Icons.storefront_outlined), text: 'Nearby Services'),
           ],
         ),
       ),
@@ -543,7 +572,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         children: [
           _buildHistoricalInfoTab(),
           _buildAudioGuideTab(),
-          _buildArExperienceTab(),
+          if (_showArFeatures) _buildArExperienceTab(),
           _buildSiteGalleryTab(),
           _buildNearbyServicesTab(),
         ],
@@ -622,7 +651,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                   style: TextButton.styleFrom(foregroundColor: Colors.amberAccent),
                   icon: const Icon(Icons.headphones_rounded, size: 18),
                   label: const Text('Listen'),
-                  onPressed: () => _tabController.animateTo(1),
+                  onPressed: () => _tabController.animateTo(_resolveTabIndex(1)),
                 ),
               ],
             ),
@@ -658,7 +687,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           ),
           const SizedBox(height: 16),
 
-          // Direct jump card to Nearby Services with AR Navigation
+          // Direct jump card to Nearby Services
           Card(
             color: Colors.teal.shade50,
             shape: RoundedRectangleBorder(
@@ -674,12 +703,14 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                 'Nearby Hotels, Dining & Transport (${_nearbyServices.length})',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.teal.shade900),
               ),
-              subtitle: const Text(
-                'See closest services around this site with step-by-step AR navigation.',
-                style: TextStyle(fontSize: 12),
+              subtitle: Text(
+                _showArFeatures
+                    ? 'See closest services around this site with step-by-step AR navigation.'
+                    : 'See closest hotels, dining & transport around this site with map directions.',
+                style: const TextStyle(fontSize: 12),
               ),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => _tabController.animateTo(4),
+              onTap: () => _tabController.animateTo(_resolveTabIndex(4)),
             ),
           ),
           const SizedBox(height: 16),

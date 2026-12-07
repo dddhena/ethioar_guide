@@ -3,24 +3,76 @@ import '../models/landmark.dart';
 import '../models/user_interaction.dart';
 import '../services/auth_service.dart';
 import '../services/interaction_service.dart';
+import '../services/journey_preference_service.dart';
 import '../services/location_service.dart';
 import '../theme/ethio_theme.dart';
 import '../widgets/add_to_trip_sheet.dart';
 import '../widgets/explore_categories.dart';
 import '../widgets/favorite_button.dart';
 import '../widgets/place_image.dart';
+import 'guides/guides_list_page.dart';
 import 'navigation/ar_attraction_experience_page.dart';
 import 'navigation/route_preview_page.dart';
 import '../models/heritage_3d_landmark.dart';
 import 'ar/heritage_3d_explorer_page.dart';
 
+class LandmarkDetailModeConfig {
+  final bool showArFeatures;
+  final JourneyContext routeContextMode;
+  final String routeButtonLabel;
+  final String nearbyServicesButtonLabel;
+  final bool showExplore3dArButton;
+  final bool showBookLocalGuideButton;
+
+  const LandmarkDetailModeConfig({
+    required this.showArFeatures,
+    required this.routeContextMode,
+    required this.routeButtonLabel,
+    required this.nearbyServicesButtonLabel,
+    required this.showExplore3dArButton,
+    required this.showBookLocalGuideButton,
+  });
+
+  factory LandmarkDetailModeConfig.forMode({required bool isGuidedMode}) {
+    if (isGuidedMode) {
+      return const LandmarkDetailModeConfig(
+        showArFeatures: false,
+        routeContextMode: JourneyContext.guidedJourney,
+        routeButtonLabel: 'Preview Route & Map',
+        nearbyServicesButtonLabel: 'Nearby Services & Map Guide',
+        showExplore3dArButton: false,
+        showBookLocalGuideButton: true,
+      );
+    }
+    return const LandmarkDetailModeConfig(
+      showArFeatures: true,
+      routeContextMode: JourneyContext.arDiscovery,
+      routeButtonLabel: 'Preview Route & AR Journey',
+      nearbyServicesButtonLabel: 'Nearby Services & AR Guide',
+      showExplore3dArButton: true,
+      showBookLocalGuideButton: false,
+    );
+  }
+}
+
 class LandmarkDetailPage extends StatelessWidget {
   final Landmark landmark;
+  final bool? isGuidedModeOverride;
 
-  const LandmarkDetailPage({super.key, required this.landmark});
+  const LandmarkDetailPage({
+    super.key,
+    required this.landmark,
+    this.isGuidedModeOverride,
+  });
+
+  static LandmarkDetailModeConfig configFor({required bool isGuidedMode}) =>
+      LandmarkDetailModeConfig.forMode(isGuidedMode: isGuidedMode);
 
   @override
   Widget build(BuildContext context) {
+    final isGuided = isGuidedModeOverride ?? JourneyPreferenceService.instance.isGuidedMode;
+    final config = configFor(isGuidedMode: isGuided);
+    final showAr = config.showArFeatures;
     return Scaffold(
       backgroundColor: EthioColors.cream,
       appBar: AppBar(
@@ -121,6 +173,7 @@ class LandmarkDetailPage extends StatelessWidget {
                       attractionName: landmark.name,
                       landmark: landmark,
                       initialTabIndex: 1, // Open straight to Real-Clock Audio Narration & Landmark Info
+                      showArFeatures: showAr,
                     ),
                   ),
                 );
@@ -142,13 +195,16 @@ class LandmarkDetailPage extends StatelessWidget {
                     builder: (_) => RoutePreviewPage(
                       destinationLandmark: landmark,
                       destinationTitle: landmark.name,
-                      contextMode: JourneyContext.arDiscovery,
+                      contextMode: config.routeContextMode,
                     ),
                   ),
                 );
               },
-              icon: const Icon(Icons.route_rounded),
-              label: const Text('Preview Route & AR Journey', style: TextStyle(fontWeight: FontWeight.bold)),
+              icon: Icon(showAr ? Icons.route_rounded : Icons.map_rounded),
+              label: Text(
+                config.routeButtonLabel,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -164,39 +220,60 @@ class LandmarkDetailPage extends StatelessWidget {
                     builder: (_) => ArAttractionExperiencePage(
                       attractionName: landmark.name,
                       landmark: landmark,
-                      initialTabIndex: 4, // Nearby Services with AR Guide Me There
+                      initialTabIndex: 4, // Nearby Services
+                      showArFeatures: showAr,
                     ),
                   ),
                 );
               },
               icon: const Icon(Icons.storefront_outlined),
-              label: const Text('Nearby Services & AR Guide', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(
+                config.nearbyServicesButtonLabel,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(height: 12),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: EthioColors.terracotta,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            if (config.showExplore3dArButton)
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EthioColors.terracotta,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () {
+                  final match = Heritage3DLandmark.sampleHeritageModels.firstWhere(
+                    (m) =>
+                        m.name.toLowerCase().contains(landmark.name.toLowerCase()) ||
+                        landmark.name.toLowerCase().contains(m.name.toLowerCase()) ||
+                        (landmark.city.isNotEmpty && m.location.toLowerCase().contains(landmark.city.toLowerCase())),
+                    orElse: () => Heritage3DLandmark.sampleHeritageModels.first,
+                  );
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => Heritage3DExplorerPage(initialLandmark: match),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.view_in_ar_rounded),
+                label: const Text('Explore in 3D & AR Time-Machine', style: TextStyle(fontWeight: FontWeight.bold)),
+              )
+            else
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EthioColors.terracotta,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const GuidesListPage()),
+                  );
+                },
+                icon: const Icon(Icons.hiking_rounded),
+                label: const Text('Book a Local Tour Guide', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
-              onPressed: () {
-                final match = Heritage3DLandmark.sampleHeritageModels.firstWhere(
-                  (m) =>
-                      m.name.toLowerCase().contains(landmark.name.toLowerCase()) ||
-                      landmark.name.toLowerCase().contains(m.name.toLowerCase()) ||
-                      (landmark.city.isNotEmpty && m.location.toLowerCase().contains(landmark.city.toLowerCase())),
-                  orElse: () => Heritage3DLandmark.sampleHeritageModels.first,
-                );
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => Heritage3DExplorerPage(initialLandmark: match),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.view_in_ar_rounded),
-              label: const Text('Explore in 3D & AR Time-Machine', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
             const SizedBox(height: 12),
             Row(
               children: [

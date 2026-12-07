@@ -8,6 +8,7 @@ import '../map_picker.dart';
 import '../navigation/route_preview_page.dart';
 import '../../services/auth_service.dart';
 import '../../services/chat_service.dart';
+import '../../services/journey_preference_service.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../chat/chat_page.dart';
 import '../booking/booking_payment_flow_page.dart';
@@ -52,7 +53,9 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
         builder: (_) => RoutePreviewPage(
           customDestination: LatLng(p.latitude, p.longitude),
           destinationTitle: p.businessName,
-          contextMode: JourneyContext.arDiscovery,
+          contextMode: JourneyPreferenceService.instance.isGuidedMode
+              ? JourneyContext.guidedJourney
+              : JourneyContext.arDiscovery,
         ),
       ),
     );

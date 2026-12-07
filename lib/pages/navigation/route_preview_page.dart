@@ -9,6 +9,7 @@ import '../../services/routing_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/navigation/route_map_viewer.dart';
 import 'ar_realtime_navigation_page.dart';
+import '../guides/guides_list_page.dart';
 import '../map_picker.dart';
 
 enum JourneyContext {
@@ -595,12 +596,21 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text('📍 Meeting Point: Gondar Plaza Gate', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  SizedBox(height: 4),
-                  Text('👥 Certified Local Guide assigned', style: TextStyle(fontSize: 12, color: EthioColors.charcoal)),
-                  SizedBox(height: 4),
-                  Text('🧭 Standard Map Navigation (No AR camera needed)', style: TextStyle(fontSize: 12, color: EthioColors.muted)),
+                children: [
+                  Text(
+                    '📍 Meeting Point: ${_getDestinationName()} Gate',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '👥 Certified Local Guide assigned',
+                    style: TextStyle(fontSize: 12, color: EthioColors.charcoal),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '🧭 Standard Map Navigation',
+                    style: TextStyle(fontSize: 12, color: EthioColors.muted),
+                  ),
                 ],
               ),
             ),
@@ -757,7 +767,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   Text(
                     widget.contextMode == JourneyContext.arDiscovery
                         ? 'AR DISCOVERY'
-                        : 'GUIDED JOURNEY',
+                        : (widget.guidedTour != null ? 'GUIDED TOUR' : 'STANDARD MAP ROUTE'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1071,8 +1081,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
 
         const SizedBox(height: 18),
 
-        // 4. Guided Tour Waypoint Sequence (if Guided Mode)
-        if (widget.contextMode == JourneyContext.guidedJourney) ...[
+        // 4. Guided Tour Waypoint Sequence (only when previewing an active guided tour package)
+        if (widget.contextMode == JourneyContext.guidedJourney && widget.guidedTour != null) ...[
           _buildGuidedTourSequenceCard(),
           const SizedBox(height: 18),
         ],
@@ -1325,10 +1335,18 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             ],
           ),
           const SizedBox(height: 10),
-          _buildSequenceRow(icon: Icons.person_pin_circle_rounded, text: 'Tourist Starting Point', isFirst: true),
-          _buildSequenceRow(icon: Icons.meeting_room_rounded, text: 'Guide Meeting Point (Gondar Plaza)'),
-          _buildSequenceRow(icon: Icons.account_balance_rounded, text: 'Fasil Bath & Historical Pavilion'),
-          _buildSequenceRow(icon: Icons.castle_rounded, text: 'Final Destination: Fasil Ghebbi Castles', isLast: true),
+          _buildSequenceRow(icon: Icons.person_pin_circle_rounded, text: 'Tourist Starting Point ($_startLocationName)', isFirst: true),
+          if (widget.guidedTour != null && widget.guidedTour!.attractions.isNotEmpty)
+            for (var i = 0; i < widget.guidedTour!.attractions.length; i++)
+              _buildSequenceRow(
+                icon: i == widget.guidedTour!.attractions.length - 1
+                    ? Icons.flag_rounded
+                    : Icons.account_balance_rounded,
+                text: widget.guidedTour!.attractions[i],
+                isLast: i == widget.guidedTour!.attractions.length - 1,
+              )
+          else
+            _buildSequenceRow(icon: Icons.flag_rounded, text: 'Destination: ${_getDestinationName()}', isLast: true),
         ],
       ),
     );
@@ -1428,7 +1446,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
         ),
       );
-    } else {
+    }
+
+    if (widget.guidedTour != null) {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(
           backgroundColor: EthioColors.earth,
@@ -1445,5 +1465,47 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         ),
       );
     }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: EthioColors.forest,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 3,
+          ),
+          onPressed: _isPlayingPreview ? _pauseAnimation : _startOrResumeAnimation,
+          icon: Icon(_isPlayingPreview ? Icons.pause_rounded : Icons.map_rounded, size: 22),
+          label: Text(
+            _isPlayingPreview ? 'Pause Map Route' : 'Follow Standard Map Route',
+            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, letterSpacing: 0.4),
+          ),
+        ),
+        if (widget.destinationLandmark != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: EthioColors.earth,
+              side: const BorderSide(color: EthioColors.earth),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const GuidesListPage()),
+              );
+            },
+            icon: const Icon(Icons.hiking_rounded, size: 20),
+            label: const Text(
+              'Find a Local Tour Guide',
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }
