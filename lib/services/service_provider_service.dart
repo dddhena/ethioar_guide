@@ -7,6 +7,17 @@ import '../models/reservation.dart';
 import '../models/payment.dart';
 import 'notification_service.dart';
 import 'chat_service.dart';
+import 'location_service.dart';
+
+class NearbyServiceEntry {
+  final ServiceProvider provider;
+  final double distanceKm;
+
+  const NearbyServiceEntry({
+    required this.provider,
+    required this.distanceKm,
+  });
+}
 
 class ServiceProviderService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -65,6 +76,35 @@ class ServiceProviderService {
     } catch (_) {
       return null;
     }
+  }
+
+  static const double defaultNearbyRadiusKm = 30.0;
+
+  /// Filters approved service providers to those physically located near
+  /// [originLatitude], [originLongitude] within [maxDistanceKm], skipping
+  /// providers without valid coordinates (0, 0), and returns them sorted nearest-first.
+  static List<NearbyServiceEntry> filterNearbyProviders({
+    required List<ServiceProvider> providers,
+    required double originLatitude,
+    required double originLongitude,
+    double maxDistanceKm = defaultNearbyRadiusKm,
+  }) {
+    final matches = <NearbyServiceEntry>[];
+    for (final provider in providers) {
+      if (!provider.isApproved) continue;
+      if (provider.latitude == 0.0 && provider.longitude == 0.0) continue;
+      final distKm = LocationService.calculateDistanceKm(
+        originLatitude,
+        originLongitude,
+        provider.latitude,
+        provider.longitude,
+      );
+      if (distKm <= maxDistanceKm) {
+        matches.add(NearbyServiceEntry(provider: provider, distanceKm: distKm));
+      }
+    }
+    matches.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    return matches;
   }
 
   /// Fetch all approved service providers for tourists, with optional category/city filtering.

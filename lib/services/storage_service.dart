@@ -55,4 +55,20 @@ class StorageService {
     );
     return ref.getDownloadURL();
   }
+
+  /// Uploads a tourist-captured photo to a landmark's community gallery at
+  /// `landmark_gallery/{landmarkKey}/{timestamp}.{ext}`.
+  Future<String> uploadLandmarkCommunityPhoto(String landmarkKey, XFile file) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.split('.').last.toLowerCase();
+    final safeExt = (ext == 'png' || ext == 'webp' || ext == 'jpeg') ? ext : 'jpg';
+    final safeKey = landmarkKey.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final path = 'landmark_gallery/$safeKey/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    final ref = _storage.ref().child(path);
+    await ref.putData(
+      Uint8List.fromList(bytes),
+      SettableMetadata(contentType: 'image/$safeExt'),
+    );
+    return ref.getDownloadURL();
+  }
 }

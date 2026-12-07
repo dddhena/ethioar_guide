@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/landmark.dart';
+import '../models/payment.dart';
 import '../models/trip.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
@@ -7,6 +9,7 @@ import '../services/payment_service.dart';
 import '../services/trip_service.dart';
 import '../theme/ethio_theme.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/entry_verification_letter_dialog.dart';
 import '../widgets/place_image.dart';
 import 'landmark_detail_page.dart';
 import 'landmarks_page.dart';
@@ -106,6 +109,57 @@ class _TripDetailPageState extends State<TripDetailPage> {
         SnackBar(content: Text('${place.name} removed from trip')),
       );
     }
+  }
+
+  Future<void> _openVerificationLetter() async {
+    final user = _auth.currentUser;
+    final paymentId = _trip.entrancePaymentId;
+    Payment? payment;
+
+    if (paymentId != null && paymentId.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('payments')
+            .doc(paymentId)
+            .get();
+        if (doc.exists && doc.data() != null) {
+          payment = Payment.fromMap(doc.id, doc.data()!);
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+
+    final statusLower = _trip.entrancePaymentStatus.toLowerCase();
+    final isTripVerified = statusLower == 'verified' ||
+        statusLower == 'verified_scanned' ||
+        statusLower == 'completed_scanned';
+
+    payment ??= Payment(
+      id: (paymentId != null && paymentId.isNotEmpty) ? paymentId : _trip.id,
+      userId: user?.uid ?? _trip.touristId,
+      amount: _places.fold<double>(0.0, (s, p) => s + p.entranceFee) > 0
+          ? _places.fold<double>(0.0, (s, p) => s + p.entranceFee)
+          : _trip.entranceFeeTotal,
+      status: isTripVerified ? _trip.entrancePaymentStatus : 'pending',
+      paymentType: 'entrance_fee',
+      tripId: _trip.id,
+      title: _trip.name,
+      payerName: (user?.displayName?.trim().isNotEmpty ?? false)
+          ? user!.displayName!.trim()
+          : (user?.email ?? 'Authorized Visitor'),
+      createdAt: _trip.createdAt,
+    );
+
+    await EntryVerificationLetterDialog.show(
+      context,
+      payment: payment,
+      touristName: user?.displayName ?? user?.email,
+      tripTitle: _trip.name,
+      authorizedPlaces: _places.map((p) => p.name).toList(),
+      tripStartDate: _trip.startDate,
+      tripEndDate: _trip.endDate,
+    );
   }
 
   void _showPaymentBottomSheet() {
@@ -485,6 +539,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
                 trip: _trip,
                 totalFee: totalFee,
                 onPayNow: _showPaymentBottomSheet,
+                onViewLetter: _openVerificationLetter,
               ),
               const SizedBox(height: 24),
             ],
@@ -628,17 +683,21 @@ class _EntrancePaymentStatusCard extends StatelessWidget {
   final TouristTrip trip;
   final double totalFee;
   final VoidCallback onPayNow;
+  final VoidCallback onViewLetter;
 
   const _EntrancePaymentStatusCard({
     required this.trip,
     required this.totalFee,
     required this.onPayNow,
+    required this.onViewLetter,
   });
 
   @override
   Widget build(BuildContext context) {
     final status = trip.entrancePaymentStatus.toLowerCase();
-    final isPaid = status == 'verified' || status == 'completed';
+    final isPaid = status == 'verified' ||
+        status == 'verified_scanned' ||
+        status == 'completed_scanned';
     final isPending = status == 'pending';
     final isRejected = status == 'rejected';
     final isTripCompleted = trip.isCompleted;
@@ -756,6 +815,22 @@ class _EntrancePaymentStatusCard extends StatelessWidget {
                 icon: Icon(isRejected ? Icons.replay : Icons.payment, size: 18),
                 label: Text(isRejected ? 'Pay Again (Retry Payment)' : 'Pay Entrance Fee Now'),
                 onPressed: onPayNow,
+              ),
+            ),
+          ],
+          if (isPaid) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EthioColors.forest,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.description_outlined, size: 18),
+                label: const Text('View Entry Verification Letter'),
+                onPressed: onViewLetter,
               ),
             ),
           ],

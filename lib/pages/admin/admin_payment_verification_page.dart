@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/payment_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/entry_verification_letter_dialog.dart';
 
 class AdminPaymentVerificationPage extends StatefulWidget {
   const AdminPaymentVerificationPage({super.key});
@@ -118,9 +119,15 @@ class _AdminPaymentVerificationPageState extends State<AdminPaymentVerificationP
     }
 
     try {
+      final adminUser = _auth.currentUser;
+      final adminName = (adminUser?.displayName?.trim().isNotEmpty ?? false)
+          ? adminUser!.displayName!.trim()
+          : (adminUser?.email ?? 'EthioAR Administrator');
+
       await _paymentService.verifyPayment(
         paymentId: payment.id,
         adminUid: adminUid,
+        adminName: adminName,
         approved: approve,
         adminNotes: adminNotes,
         tripId: payment.tripId,
@@ -132,7 +139,7 @@ class _AdminPaymentVerificationPageState extends State<AdminPaymentVerificationP
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(approve
-                ? 'Payment verified and entrance access approved! 🎉'
+                ? 'Payment verified & official Entry Verification Letter issued!'
                 : 'Payment marked as rejected.'),
             backgroundColor: approve ? Colors.green.shade700 : Colors.red.shade700,
           ),
@@ -677,6 +684,26 @@ class _PaymentVerificationCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                ],
+                if (payment.isAdminCleared && payment.isEntranceFee) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: EthioColors.forest,
+                        side: const BorderSide(color: EthioColors.forest),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: const Icon(Icons.verified_user_outlined, size: 16),
+                      label: const Text('View Issued Verification Letter', style: TextStyle(fontSize: 12.5)),
+                      onPressed: () => EntryVerificationLetterDialog.show(
+                        context,
+                        payment: payment,
+                      ),
+                    ),
                   ),
                 ],
               ],

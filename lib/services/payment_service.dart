@@ -118,6 +118,7 @@ class PaymentService {
     required String paymentId,
     required String adminUid,
     required bool approved,
+    String? adminName,
     String? adminNotes,
     String? tripId,
     String? touristId,
@@ -125,11 +126,17 @@ class PaymentService {
   }) async {
     final status = approved ? 'verified' : 'rejected';
     final now = DateTime.now();
+    final permitNumber = approved
+        ? Payment.buildPermitNumber(paymentId: paymentId, issuedAt: now)
+        : null;
 
     await _db.collection('payments').doc(paymentId).update({
       'status': status,
       'verifiedBy': adminUid,
+      if (adminName != null && adminName.trim().isNotEmpty)
+        'verifiedByName': adminName.trim(),
       'verifiedAt': Timestamp.fromDate(now),
+      'permitNumber': ?permitNumber,
       if (adminNotes != null) 'adminNotes': adminNotes.trim(),
     });
 
@@ -149,8 +156,9 @@ class PaymentService {
       if (approved) {
         await NotificationService().sendNotification(
           userId: touristId,
-          title: 'Entrance Payment Verified! 🎉',
-          message: 'Your entrance fee payment for $tripName has been verified by the administrator. Enjoy your visit!',
+          title: 'Entrance Payment Verified — Official Entry Letter Ready',
+          message:
+              'Your entrance fee payment for $tripName has been verified ($permitNumber). Open My Payments or your Trip page to present your official Entry Verification Letter at the gate.',
           type: 'payment_success',
           relatedId: paymentId,
         );

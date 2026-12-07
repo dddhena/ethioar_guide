@@ -8,6 +8,7 @@ import 'guides/guide_bookings_page.dart';
 import 'guides/my_guide_bookings_page.dart';
 import 'providers/my_reservations_page.dart';
 import 'providers/provider_reservations_page.dart';
+import 'tourist_payments_page.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
@@ -167,6 +168,10 @@ class NotificationsPage extends StatelessWidget {
                   } else if (n.type.contains('reservation')) {
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MyReservationsPage()),
+                    );
+                  } else if (n.type == 'payment_success' || n.type == 'payment_declined') {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const TouristPaymentsPage()),
                     );
                   }
                 },

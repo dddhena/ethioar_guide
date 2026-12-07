@@ -17,8 +17,10 @@ class Payment {
   final String payerName;
   final String payerPhone;
   final String? verifiedBy;
+  final String? verifiedByName;
   final DateTime? verifiedAt;
   final String? adminNotes;
+  final String? permitNumber;
   final DateTime? createdAt;
 
   Payment({
@@ -38,8 +40,10 @@ class Payment {
     this.payerName = '',
     this.payerPhone = '',
     this.verifiedBy,
+    this.verifiedByName,
     this.verifiedAt,
     this.adminNotes,
+    this.permitNumber,
     this.createdAt,
   });
 
@@ -48,8 +52,27 @@ class Payment {
 
   bool get isPending => status == 'pending';
   bool get isVerified => status == 'verified' || status == 'completed';
+  bool get isScannedGate =>
+      status == 'verified_scanned' || status == 'completed_scanned';
+  bool get isAdminCleared => status == 'verified' || isScannedGate;
   bool get isRejected => status == 'rejected';
   bool get isEntranceFee => paymentType == 'entrance_fee';
+
+  /// Generates a deterministic official heritage entry permit number such as
+  /// `ETHIO-ENTRY-2026-AB12CD34`.
+  static String buildPermitNumber({
+    required String paymentId,
+    DateTime? issuedAt,
+  }) {
+    final year = (issuedAt ?? DateTime.now()).year;
+    final cleaned = paymentId
+        .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
+        .toUpperCase();
+    final suffix = cleaned.isEmpty
+        ? '00000000'
+        : cleaned.substring(0, cleaned.length > 8 ? 8 : cleaned.length).padRight(8, '0');
+    return 'ETHIO-ENTRY-$year-$suffix';
+  }
 
   factory Payment.fromMap(String id, Map<String, dynamic> map) {
     DateTime? parseDate(dynamic val) {
@@ -76,8 +99,10 @@ class Payment {
       payerName: map['payerName'] as String? ?? '',
       payerPhone: map['payerPhone'] as String? ?? '',
       verifiedBy: map['verifiedBy'] as String?,
+      verifiedByName: map['verifiedByName'] as String?,
       verifiedAt: parseDate(map['verifiedAt']),
       adminNotes: map['adminNotes'] as String?,
+      permitNumber: map['permitNumber'] as String?,
       createdAt: parseDate(map['createdAt']),
     );
   }
@@ -100,8 +125,10 @@ class Payment {
       'payerName': payerName,
       'payerPhone': payerPhone,
       'verifiedBy': verifiedBy,
+      if (verifiedByName != null) 'verifiedByName': verifiedByName,
       'verifiedAt': verifiedAt != null ? Timestamp.fromDate(verifiedAt!) : null,
       'adminNotes': adminNotes,
+      if (permitNumber != null) 'permitNumber': permitNumber,
       'createdAt': FieldValue.serverTimestamp(),
     };
   }

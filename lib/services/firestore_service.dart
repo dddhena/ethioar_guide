@@ -349,4 +349,71 @@ class FirestoreService {
 
     return const [];
   }
+
+  /// Stable Firestore key for a landmark's community Site Gallery subcollection.
+  String resolveLandmarkGalleryKey(String attractionName, Landmark? landmark) {
+    if (landmark != null && landmark.id.trim().isNotEmpty) {
+      return landmark.id.trim();
+    }
+    return attractionName
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
+  }
+
+  /// Live stream of community photos posted by tourists visiting a landmark.
+  Stream<List<Map<String, dynamic>>> getLandmarkGalleryStream(String landmarkKey) {
+    if (landmarkKey.isEmpty) return Stream.value(const []);
+    return _db
+        .collection('landmarks')
+        .doc(landmarkKey)
+        .collection('gallery')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) {
+      return snap.docs.map((d) {
+        final data = Map<String, dynamic>.from(d.data());
+        data['id'] = d.id;
+        return data;
+      }).toList();
+    });
+  }
+
+  /// Posts a new user-captured photo to a landmark's community Site Gallery.
+  Future<String> addLandmarkGalleryPhoto({
+    required String landmarkKey,
+    required String imageUrl,
+    required String caption,
+    required String authorId,
+    required String authorName,
+    required String landmarkName,
+  }) async {
+    final doc = await _db
+        .collection('landmarks')
+        .doc(landmarkKey)
+        .collection('gallery')
+        .add({
+      'imageUrl': imageUrl,
+      'caption': caption.trim(),
+      'authorId': authorId,
+      'authorName': authorName.trim().isNotEmpty ? authorName.trim() : 'Traveler',
+      'landmarkName': landmarkName,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return doc.id;
+  }
+
+  /// Removes a photo from a landmark's community Site Gallery.
+  Future<void> deleteLandmarkGalleryPhoto({
+    required String landmarkKey,
+    required String photoId,
+  }) async {
+    await _db
+        .collection('landmarks')
+        .doc(landmarkKey)
+        .collection('gallery')
+        .doc(photoId)
+        .delete();
+  }
 }

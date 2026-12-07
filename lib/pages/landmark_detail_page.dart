@@ -151,6 +151,28 @@ class LandmarkDetailPage extends StatelessWidget {
               label: const Text('Preview Route & AR Journey', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.teal.shade800,
+                side: BorderSide(color: Colors.teal.shade400),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ArAttractionExperiencePage(
+                      attractionName: landmark.name,
+                      landmark: landmark,
+                      initialTabIndex: 4, // Nearby Services with AR Guide Me There
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.storefront_outlined),
+              label: const Text('Nearby Services & AR Guide', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 12),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: EthioColors.terracotta,

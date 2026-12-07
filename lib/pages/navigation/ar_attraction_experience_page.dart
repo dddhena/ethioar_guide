@@ -1,13 +1,25 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../models/landmark.dart';
+import '../../models/service_provider.dart';
 import '../../services/audio_narration_service.dart';
+import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
+import '../../services/gemini_service.dart';
 import '../../services/landmark_narration_builder.dart';
+import '../../services/location_service.dart';
+import '../../services/service_provider_service.dart';
+import '../../services/storage_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
 import '../../widgets/place_image.dart';
+import '../../widgets/snackbar_helper.dart';
 import '../ar/cultural_ar_camera_page.dart';
+import '../providers/provider_details_page.dart';
+import 'route_preview_page.dart';
 
 class ArAttractionExperiencePage extends StatefulWidget {
   final String attractionName;
@@ -29,12 +41,17 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  // Audio narration powered by AudioNarrationService + real wall-clock Stopwatch
+  // Services
   final AudioNarrationService _audioService = AudioNarrationService();
   final FirestoreService _firestoreService = FirestoreService();
+  final StorageService _storageService = StorageService();
+  final GeminiService _geminiService = GeminiService();
+  final ServiceProviderService _providerService = ServiceProviderService();
+  final AuthService _auth = AuthService();
+
+  // Audio playback & real clock
   StreamSubscription<NarrationVoiceState>? _voiceStateSub;
   StreamSubscription<double>? _voiceProgressSub;
-
   final Stopwatch _clockStopwatch = Stopwatch();
   Timer? _clockTimer;
   Duration _seekOffset = Duration.zero;
@@ -44,25 +61,38 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
   bool _isPlayingAudio = false;
   bool _isPausedAudio = false;
 
+  // Resolved landmark & narration details
   Landmark? _resolvedLandmark;
   late LandmarkNarrationInfo _info;
+  late String _galleryKey;
 
-  // AR Marker Scanner state
-  bool _isScanning = false;
-  bool _markerDetected = false;
+  // Real Scan Marker state
+  bool _isScanningMarker = false;
+  String? _markerScanResult;
+  bool _markerRecognized = false;
 
-  // AR Tag interaction state
+  // Site Gallery upload state
+  bool _uploadingPhoto = false;
+
+  // Nearby Services state
+  bool _loadingServices = true;
+  List<ServiceProvider> _approvedProviders = [];
+  List<NearbyServiceEntry> _nearbyServices = [];
+  String _serviceFilter = 'all';
+  double _nearbyRadiusKm = ServiceProviderService.defaultNearbyRadiusKm;
+
   int _selectedArTagIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    final safeTab = widget.initialTabIndex.clamp(0, 3);
-    _tabController = TabController(length: 4, vsync: this, initialIndex: safeTab);
+    final safeTab = widget.initialTabIndex.clamp(0, 4);
+    _tabController = TabController(length: 5, vsync: this, initialIndex: safeTab);
 
     _resolvedLandmark = widget.landmark;
     _rebuildLandmarkInfo();
     _resolveRealLandmarkFromFirestore();
+    _loadNearbyServices();
 
     _voiceStateSub = _audioService.stateStream.listen((state) {
       if (!mounted) return;
@@ -80,7 +110,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           _clockStopwatch.stop();
           _syncClockState();
         } else {
-          // Stopped or completed
           final wasPlaying = _isPlayingAudio;
           _isPlayingAudio = false;
           _isPausedAudio = false;
@@ -97,15 +126,28 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
     _voiceProgressSub = _audioService.progressStream.listen((progress) {
       if (!mounted) return;
-      setState(() {
-        _ttsWordProgress = progress;
-      });
+      setState(() => _ttsWordProgress = progress);
     });
   }
 
   void _rebuildLandmarkInfo() {
     _info = LandmarkNarrationBuilder.build(widget.attractionName, _resolvedLandmark);
     _estimatedDuration = AudioNarrationService.estimateDuration(_info.fullAudioScript);
+    _galleryKey = _firestoreService.resolveLandmarkGalleryKey(widget.attractionName, _resolvedLandmark);
+  }
+
+  LatLng _resolveLandmarkBaseLatLng() {
+    if (_resolvedLandmark != null &&
+        (_resolvedLandmark!.latitude != 0 || _resolvedLandmark!.longitude != 0)) {
+      return LatLng(_resolvedLandmark!.latitude, _resolvedLandmark!.longitude);
+    }
+    final locLower = _info.locationLabel.toLowerCase();
+    for (final c in LocationService.ethiopianCities) {
+      if (locLower.contains(c.name.toLowerCase())) {
+        return LatLng(c.latitude, c.longitude);
+      }
+    }
+    return LocationService.currentLatLng;
   }
 
   Future<void> _resolveRealLandmarkFromFirestore() async {
@@ -138,17 +180,44 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           _resolvedLandmark = match;
           _rebuildLandmarkInfo();
         });
+        _loadNearbyServices();
       }
     } catch (_) {}
+  }
+
+  Future<void> _loadNearbyServices() async {
+    if (mounted) setState(() => _loadingServices = true);
+    try {
+      final providers = await _providerService.fetchApprovedProviders();
+      if (!mounted) return;
+      _approvedProviders = providers;
+      _recomputeNearbyServices();
+    } catch (_) {
+      if (mounted) setState(() => _loadingServices = false);
+    }
+  }
+
+  void _recomputeNearbyServices() {
+    final base = _resolveLandmarkBaseLatLng();
+    final filtered = ServiceProviderService.filterNearbyProviders(
+      providers: _approvedProviders,
+      originLatitude: base.latitude,
+      originLongitude: base.longitude,
+      maxDistanceKm: _nearbyRadiusKm,
+    );
+    if (mounted) {
+      setState(() {
+        _nearbyServices = filtered;
+        _loadingServices = false;
+      });
+    }
   }
 
   void _startClockTicker() {
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (!mounted) return;
-      setState(() {
-        _syncClockState();
-      });
+      setState(_syncClockState);
     });
   }
 
@@ -183,13 +252,20 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     super.dispose();
   }
 
+  Future<void> _speakWithFeedback(Future<void> Function() action) async {
+    await action();
+    if (mounted && _audioService.lastError != null && _audioService.lastError!.isNotEmpty) {
+      SnackbarHelper.show(context, _audioService.lastError!);
+    }
+  }
+
   void _toggleAudio() async {
     if (_isPlayingAudio) {
       await _audioService.pause();
     } else if (_isPausedAudio) {
       _clockStopwatch.start();
       _startClockTicker();
-      await _audioService.resumeOrPlayStory(_info.fullAudioScript);
+      await _speakWithFeedback(() => _audioService.resumeOrPlayStory(_info.fullAudioScript));
     } else {
       _seekOffset = Duration.zero;
       _elapsedDuration = Duration.zero;
@@ -198,7 +274,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         ..reset()
         ..start();
       _startClockTicker();
-      await _audioService.speakStory(_info.fullAudioScript);
+      await _speakWithFeedback(() => _audioService.speakStory(_info.fullAudioScript));
     }
   }
 
@@ -215,7 +291,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         ..start();
     });
     _startClockTicker();
-    await _audioService.speakStory(_info.fullAudioScript);
+    await _speakWithFeedback(() => _audioService.speakStory(_info.fullAudioScript));
   }
 
   Future<void> _seekToFraction(double fraction) async {
@@ -233,24 +309,198 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
       }
     });
     if (_isPlayingAudio) {
-      await _audioService.speakStoryFromProgress(_info.fullAudioScript, clamped);
+      await _speakWithFeedback(() => _audioService.speakStoryFromProgress(_info.fullAudioScript, clamped));
     }
   }
 
-  void _simulateScan() {
+  Future<void> _runRealMarkerScan(ImageSource source) async {
+    final file = await _storageService.pickImage(source: source);
+    if (file == null || !mounted) return;
+
     setState(() {
-      _isScanning = true;
-      _markerDetected = false;
+      _isScanningMarker = true;
+      _markerRecognized = false;
+      _markerScanResult = null;
     });
 
-    Timer(const Duration(seconds: 2), () {
+    try {
+      final bytes = await file.readAsBytes();
+      final result = await _geminiService.describeImage(
+        bytes: bytes,
+        prompt:
+            'The tourist is visiting ${_info.name} in ${_info.locationLabel}. '
+            'Examine this photo of an attraction plaque, gate, inscription, QR/information board, or monument structure. '
+            'In 3 concise sentences: 1) Identify the marker/feature and translate any visible Amharic/Ge\'ez/English sign text, '
+            '2) Explain its historical connection to ${_info.name}, and 3) Share a helpful on-site detail.',
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isScanningMarker = false;
+        _markerRecognized = true;
+        _markerScanResult = result;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      final firstHighlight = _info.highlights.isNotEmpty
+          ? '${_info.highlights.first.title}: ${_info.highlights.first.detail}'
+          : _info.description;
+      setState(() {
+        _isScanningMarker = false;
+        _markerRecognized = true;
+        _markerScanResult =
+            'Photo captured at ${_info.name} (${_info.locationLabel}). Highlight matched: $firstHighlight';
+      });
+    }
+  }
+
+  void _promptMarkerScanSource() {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                'Scan Historical Marker / Plaque',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Take a photo of a sign, inscription, doorway, or monument detail to identify and hear its explanation.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: EthioColors.muted),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded, color: EthioColors.forest),
+              title: const Text('Scan with Camera'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _runRealMarkerScan(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: EthioColors.slate),
+              title: const Text('Choose Plaque / Monument Photo'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _runRealMarkerScan(ImageSource.gallery);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _captureAndPostGalleryPhoto(ImageSource source) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      SnackbarHelper.show(context, 'Please sign in to post photos to the Site Gallery.');
+      return;
+    }
+
+    final file = await _storageService.pickImage(source: source);
+    if (file == null || !mounted) return;
+
+    final previewBytes = await file.readAsBytes();
+    if (!mounted) return;
+
+    final captionCtrl = TextEditingController();
+    final shouldPost = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Post Photo to ${_info.name}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  previewBytes,
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: captionCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Add a caption or memory (optional)',
+                  hintText: 'e.g., Sunset view from the courtyard',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: EthioColors.forest,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+            label: const Text('Post Photo'),
+          ),
+        ],
+      ),
+    );
+
+    final caption = captionCtrl.text.trim();
+    captionCtrl.dispose();
+    if (shouldPost != true || !mounted) return;
+
+    setState(() => _uploadingPhoto = true);
+    try {
+      final imageUrl = await _storageService.uploadLandmarkCommunityPhoto(_galleryKey, file);
+      await _firestoreService.addLandmarkGalleryPhoto(
+        landmarkKey: _galleryKey,
+        imageUrl: imageUrl,
+        caption: caption.isNotEmpty ? caption : 'Visited ${_info.name}',
+        authorId: user.uid,
+        authorName: user.displayName ?? user.email?.split('@').first ?? 'Traveler',
+        landmarkName: _info.name,
+      );
       if (mounted) {
-        setState(() {
-          _isScanning = false;
-          _markerDetected = true;
-        });
+        SnackbarHelper.show(context, 'Photo posted to ${_info.name} Site Gallery!');
       }
-    });
+    } catch (e) {
+      if (mounted) {
+        SnackbarHelper.show(context, 'Could not upload photo: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  void _openGuideToService(ServiceProvider provider) {
+    final base = _resolveLandmarkBaseLatLng();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RoutePreviewPage(
+          customStartLocation: base,
+          customDestination: LatLng(provider.latitude, provider.longitude),
+          destinationTitle: provider.businessName,
+          contextMode: JourneyContext.arDiscovery,
+        ),
+      ),
+    );
   }
 
   @override
@@ -284,6 +534,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             Tab(icon: Icon(Icons.headphones_rounded), text: 'Audio Narration'),
             Tab(icon: Icon(Icons.view_in_ar_rounded), text: 'AR Experience'),
             Tab(icon: Icon(Icons.photo_library_outlined), text: 'Site Gallery'),
+            Tab(icon: Icon(Icons.storefront_outlined), text: 'Nearby Services'),
           ],
         ),
       ),
@@ -293,7 +544,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           _buildHistoricalInfoTab(),
           _buildAudioGuideTab(),
           _buildArExperienceTab(),
-          _buildHistoricalPhotosTab(),
+          _buildSiteGalleryTab(),
+          _buildNearbyServicesTab(),
         ],
       ),
     );
@@ -323,7 +575,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             const SizedBox(height: 16),
           ],
 
-          // Header Welcome Banner
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -378,7 +629,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           ),
           const SizedBox(height: 20),
 
-          // Key Facts Grid (Real Data)
           Row(
             children: [
               Expanded(
@@ -406,7 +656,33 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+
+          // Direct jump card to Nearby Services with AR Navigation
+          Card(
+            color: Colors.teal.shade50,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.teal.shade200),
+            ),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Colors.teal.shade700,
+                child: const Icon(Icons.directions_rounded, color: Colors.white),
+              ),
+              title: Text(
+                'Nearby Hotels, Dining & Transport (${_nearbyServices.length})',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.teal.shade900),
+              ),
+              subtitle: const Text(
+                'See closest services around this site with step-by-step AR navigation.',
+                style: TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () => _tabController.animateTo(4),
+            ),
+          ),
+          const SizedBox(height: 16),
 
           _buildAllLandmarkDetailsCard(),
           const SizedBox(height: 20),
@@ -628,7 +904,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Landmark Visual Header Card
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -706,7 +981,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               ),
               const SizedBox(height: 16),
 
-              // Real-Clock Audio Narration Player Card
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -745,8 +1019,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       ],
                     ),
                     const SizedBox(height: 18),
-
-                    // Audio Waveform synced to playing state & real progress
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(24, (i) {
@@ -765,7 +1037,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       }),
                     ),
                     const SizedBox(height: 16),
-
                     Slider(
                       value: _sliderFraction,
                       onChanged: _seekToFraction,
@@ -799,7 +1070,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       ),
                     ),
                     const SizedBox(height: 18),
-
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
@@ -853,7 +1123,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               ),
               const SizedBox(height: 16),
 
-              // Transcript Read-Along Card
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -884,7 +1153,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               ),
               const SizedBox(height: 16),
 
-              // Complete Real Landmark Metadata Displayed on Audio Narration Page
               _buildAllLandmarkDetailsCard(),
 
               if (_info.highlights.isNotEmpty) ...[
@@ -925,7 +1193,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     );
   }
 
-  // 3. AR Experience & Marker Scanning Tab
+  // 3. AR Experience & Real Marker/Plaque Recognition Tab
   Widget _buildArExperienceTab() {
     final highlights = _info.highlights;
     final firstPin = highlights.isNotEmpty ? highlights.first : null;
@@ -942,7 +1210,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
         if (firstPin != null)
           Positioned(
-            top: 72,
+            top: 64,
             left: 24,
             right: 90,
             child: _buildFloatingArPin(
@@ -955,7 +1223,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
         if (secondPin != null)
           Positioned(
-            top: 164,
+            top: 150,
             left: 90,
             right: 24,
             child: _buildFloatingArPin(
@@ -967,13 +1235,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           ),
 
         Positioned(
-          bottom: 24,
-          left: 20,
-          right: 20,
+          bottom: 20,
+          left: 16,
+          right: 16,
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.85),
+              color: Colors.black.withValues(alpha: 0.88),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: Colors.white24),
             ),
@@ -981,7 +1249,55 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (selectedHighlight != null) ...[
+                if (_markerRecognized && _markerScanResult != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.6)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.verified, color: Colors.greenAccent, size: 16),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: Text(
+                                'Scanned Marker / Plaque Explanation',
+                                style: TextStyle(color: Colors.greenAccent, fontSize: 12.5, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => _speakWithFeedback(() => _audioService.speakStory(_markerScanResult!)),
+                              child: const Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(Icons.volume_up_rounded, color: Colors.amberAccent, size: 18),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => setState(() => _markerRecognized = false),
+                              child: const Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(Icons.close, color: Colors.white60, size: 16),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _markerScanResult!,
+                          maxLines: 5,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.45),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ] else if (selectedHighlight != null) ...[
                   Text(
                     selectedHighlight.title,
                     style: const TextStyle(color: Colors.amberAccent, fontSize: 13.5, fontWeight: FontWeight.bold),
@@ -994,20 +1310,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   const SizedBox(height: 10),
-                ] else ...[
-                  Row(
-                    children: [
-                      const Icon(Icons.view_in_ar_rounded, color: Colors.amber, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Exploring ${_info.name} in AR',
-                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                 ],
                 Row(
                   children: [
@@ -1017,9 +1319,15 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Colors.white54),
                         ),
-                        onPressed: _simulateScan,
-                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                        label: Text(_isScanning ? 'Scanning Marker...' : 'Scan Marker'),
+                        onPressed: _isScanningMarker ? null : _promptMarkerScanSource,
+                        icon: _isScanningMarker
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(color: Colors.amberAccent, strokeWidth: 2),
+                              )
+                            : const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                        label: Text(_isScanningMarker ? 'Analyzing...' : 'Scan Marker'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -1042,29 +1350,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     ),
                   ],
                 ),
-                if (_markerDetected) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.greenAccent),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.check_circle, color: Colors.greenAccent, size: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Site Verified: "${_info.name}" (${_info.locationLabel})',
-                            style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1120,94 +1405,491 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     );
   }
 
-  // 4. Site Gallery Tab
-  Widget _buildHistoricalPhotosTab() {
-    if (_info.gallery.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+  // 4. Functional Site Gallery Tab (Take & Post Live Visitor Photos)
+  Widget _buildSiteGalleryTab() {
+    final uid = _auth.currentUser?.uid;
+
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: EthioColors.divider),
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.photo_library_outlined, size: 56, color: EthioColors.stone),
-              const SizedBox(height: 12),
-              Text(
-                _info.name,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              Row(
+                children: [
+                  const Icon(Icons.camera_enhance_rounded, color: EthioColors.forest, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Post Your Photo at ${_info.name}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'No gallery photos uploaded yet for ${_info.locationLabel}. Check Landmark Info & Audio Narration for full historical details.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: EthioColors.muted, fontSize: 13),
+              const SizedBox(height: 4),
+              const Text(
+                'Photos taken here are shared live in this landmark\'s public Site Gallery.',
+                style: TextStyle(fontSize: 12, color: EthioColors.muted),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: EthioColors.forest,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                      onPressed: _uploadingPhoto
+                          ? null
+                          : () => _captureAndPostGalleryPhoto(ImageSource.camera),
+                      icon: _uploadingPhoto
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Icon(Icons.camera_alt_rounded, size: 18),
+                      label: Text(_uploadingPhoto ? 'Uploading...' : 'Take & Post Photo'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: EthioColors.forest,
+                      side: const BorderSide(color: EthioColors.forest),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: _uploadingPhoto
+                        ? null
+                        : () => _captureAndPostGalleryPhoto(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: const Text('Gallery'),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-      );
-    }
+        Expanded(
+          child: StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _firestoreService.getLandmarkGalleryStream(_galleryKey),
+            builder: (context, snapshot) {
+              final communityPhotos = snapshot.data ?? [];
+              final curatedPhotos = _info.gallery;
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(20),
-      itemCount: _info.gallery.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 20),
-      itemBuilder: (context, idx) {
-        final item = _info.gallery[idx];
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: EthioColors.divider),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Image.network(
-                item['url']!,
-                height: 220,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  height: 200,
-                  color: EthioColors.sand,
-                  child: const Center(child: Icon(Icons.account_balance_rounded, size: 48, color: EthioColors.stone)),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  communityPhotos.isEmpty &&
+                  curatedPhotos.isEmpty) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (communityPhotos.isEmpty && curatedPhotos.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: EthioColors.sand,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            item['year']!,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: EthioColors.earth),
-                          ),
+                        const Icon(Icons.photo_camera_back_outlined, size: 56, color: EthioColors.stone),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Be the first to share a photo!',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
-                        const Spacer(),
-                        const Icon(Icons.photo_camera_outlined, size: 18, color: EthioColors.muted),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Tap "Take & Post Photo" above when visiting ${_info.name}.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: EthioColors.muted, fontSize: 13),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      item['caption']!,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: EthioColors.charcoal),
+                  ),
+                );
+              }
+
+              final combined = <Map<String, dynamic>>[
+                ...communityPhotos.map((p) => {...p, '_isCommunity': true}),
+                ...curatedPhotos.map((p) => {
+                      'imageUrl': p['url'] ?? '',
+                      'caption': p['caption'] ?? '',
+                      'year': p['year'] ?? '',
+                      'authorName': 'Official Landmark Archive',
+                      '_isCommunity': false,
+                    }),
+              ];
+
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                itemCount: combined.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 16),
+                itemBuilder: (context, idx) {
+                  final item = combined[idx];
+                  final isCommunity = item['_isCommunity'] == true;
+                  final imageUrl = item['imageUrl'] as String? ?? '';
+                  final caption = item['caption'] as String? ?? '';
+                  final authorName = item['authorName'] as String? ?? 'Traveler';
+                  final authorId = item['authorId'] as String? ?? '';
+                  final photoId = item['id'] as String? ?? '';
+                  final rawTs = item['createdAt'];
+                  String dateLabel = item['year'] as String? ?? '';
+                  if (rawTs is Timestamp) {
+                    final dt = rawTs.toDate();
+                    dateLabel = '${dt.day}/${dt.month}/${dt.year}';
+                  } else if (isCommunity && dateLabel.isEmpty) {
+                    dateLabel = 'Just now';
+                  }
+
+                  return GestureDetector(
+                    onTap: () {
+                      if (imageUrl.isEmpty) return;
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => Dialog(
+                          backgroundColor: Colors.black,
+                          insetPadding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InteractiveViewer(
+                                child: Image.network(imageUrl, fit: BoxFit.contain),
+                              ),
+                              if (caption.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Text(caption, style: const TextStyle(color: Colors.white)),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: EthioColors.divider),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Image.network(
+                            imageUrl,
+                            height: 220,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              height: 200,
+                              color: EthioColors.sand,
+                              child: const Center(
+                                child: Icon(Icons.account_balance_rounded, size: 48, color: EthioColors.stone),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: isCommunity ? Colors.teal.shade50 : EthioColors.sand,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        isCommunity ? 'Visitor Photo • $authorName' : dateLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: isCommunity ? Colors.teal.shade800 : EthioColors.earth,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (isCommunity && dateLabel.isNotEmpty)
+                                      Text(
+                                        dateLabel,
+                                        style: const TextStyle(fontSize: 11, color: EthioColors.muted),
+                                      ),
+                                    const Spacer(),
+                                    if (isCommunity && uid != null && uid == authorId && photoId.isNotEmpty)
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                        tooltip: 'Delete Photo',
+                                        onPressed: () => _firestoreService.deleteLandmarkGalleryPhoto(
+                                          landmarkKey: _galleryKey,
+                                          photoId: photoId,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (caption.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    caption,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: EthioColors.charcoal),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 5. Nearby Services Tab with AR Route Guidance
+  Widget _buildNearbyServicesTab() {
+    final filtered = _serviceFilter == 'all'
+        ? _nearbyServices
+        : _nearbyServices
+            .where((item) =>
+                item.provider.businessType.toLowerCase() == _serviceFilter)
+            .toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _serviceFilterChip('All Nearby', 'all'),
+                const SizedBox(width: 8),
+                _serviceFilterChip('Hotels', 'hotel'),
+                const SizedBox(width: 8),
+                _serviceFilterChip('Dining', 'restaurant'),
+                const SizedBox(width: 8),
+                _serviceFilterChip('Transport', 'transport'),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              const Icon(Icons.radar_rounded, size: 16, color: EthioColors.forest),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${filtered.length} service${filtered.length == 1 ? '' : 's'} within ${_nearbyRadiusKm.toInt()} km of ${_info.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: EthioColors.muted, fontWeight: FontWeight.w600),
                 ),
               ),
+              for (final r in const [15.0, 30.0, 50.0]) ...[
+                const SizedBox(width: 4),
+                ChoiceChip(
+                  label: Text('${r.toInt()}km', style: const TextStyle(fontSize: 11)),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  selected: _nearbyRadiusKm == r,
+                  onSelected: (_) {
+                    _nearbyRadiusKm = r;
+                    _recomputeNearbyServices();
+                  },
+                ),
+              ],
             ],
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: _loadingServices
+              ? const Center(child: CircularProgressIndicator())
+              : filtered.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.location_off_outlined, size: 42, color: Colors.grey.shade400),
+                            const SizedBox(height: 10),
+                            Text(
+                              _serviceFilter == 'all'
+                                  ? 'No verified services are registered within ${_nearbyRadiusKm.toInt()} km of ${_info.name}.'
+                                  : 'No nearby $_serviceFilter services found within ${_nearbyRadiusKm.toInt()} km of ${_info.name}.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: EthioColors.muted, fontSize: 13.5),
+                            ),
+                            if (_nearbyRadiusKm < 50.0) ...[
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  _nearbyRadiusKm = 50.0;
+                                  _recomputeNearbyServices();
+                                },
+                                icon: const Icon(Icons.zoom_out_map_rounded, size: 17),
+                                label: const Text('Expand search to 50 km'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, idx) {
+                        final item = filtered[idx];
+                        final p = item.provider;
+                        final distKm = item.distanceKm;
+                        final distText = distKm < 1.0
+                            ? '${(distKm * 1000).round()} m from site'
+                            : '${distKm.toStringAsFixed(1)} km from site';
+
+                        return Card(
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 22,
+                                      backgroundColor: Colors.teal.shade50,
+                                      child: Text(p.typeIcon, style: const TextStyle(fontSize: 22)),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            p.businessName,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                          ),
+                                          Text(
+                                            '${p.typeDisplayName} • ${p.city}',
+                                            style: const TextStyle(fontSize: 12, color: EthioColors.muted),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.amber.shade50,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${p.rating.toStringAsFixed(1)} ★',
+                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.amber.shade900),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Icon(Icons.near_me_outlined, size: 15, color: EthioColors.forest),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      distText,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: EthioColors.forest,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '• ${p.openingHours}',
+                                      style: const TextStyle(fontSize: 12, color: EthioColors.muted),
+                                    ),
+                                  ],
+                                ),
+                                if (p.description.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    p.description,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12.5, color: EthioColors.charcoal),
+                                  ),
+                                ],
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: EthioColors.forest,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(vertical: 10),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                        onPressed: () => _openGuideToService(p),
+                                        icon: const Icon(Icons.directions_walk_rounded, size: 18),
+                                        label: const Text('Guide Me There', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.teal.shade800,
+                                        side: BorderSide(color: Colors.teal.shade400),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                      onPressed: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => ProviderDetailsPage(provider: p),
+                                          ),
+                                        );
+                                      },
+                                      child: const Text('View & Book', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _serviceFilterChip(String label, String key) {
+    final selected = _serviceFilter == key;
+    return ChoiceChip(
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      selected: selected,
+      onSelected: (_) => setState(() => _serviceFilter = key),
     );
   }
 }

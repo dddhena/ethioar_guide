@@ -3,6 +3,7 @@ import '../models/payment.dart';
 import '../services/auth_service.dart';
 import '../services/service_provider_service.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/entry_verification_letter_dialog.dart';
 import '../widgets/qr_ticket_modal.dart';
 
 class TouristPaymentsPage extends StatelessWidget {
@@ -76,7 +77,11 @@ class TouristPaymentsPage extends StatelessWidget {
             itemBuilder: (context, index) {
               final p = list[index];
 
-              final isCompleted = p.status == 'completed' || p.status == 'verified' || p.status == 'paid';
+              final isAdminVerified = p.isAdminCleared;
+              final isScanned = p.isScannedGate;
+              final isCompleted = p.isEntranceFee
+                  ? isAdminVerified
+                  : (p.status == 'completed' || p.status == 'verified' || p.status == 'paid' || isScanned);
               final isFailed = p.status == 'failed' || p.status == 'rejected';
 
               final statusColor = isCompleted
@@ -90,11 +95,13 @@ class TouristPaymentsPage extends StatelessWidget {
                       ? Colors.red.shade50
                       : Colors.orange.shade50;
 
-              final statusLabel = isCompleted
-                  ? 'VERIFIED'
-                  : isFailed
-                      ? (p.status == 'rejected' ? 'REJECTED' : 'FAILED')
-                      : 'PENDING VERIFICATION';
+              final statusLabel = isScanned
+                  ? 'USED / SCANNED'
+                  : isCompleted
+                      ? 'VERIFIED'
+                      : isFailed
+                          ? (p.status == 'rejected' ? 'REJECTED' : 'FAILED')
+                          : 'PENDING VERIFICATION';
 
               return Card(
                 margin: const EdgeInsets.symmetric(vertical: 6),
@@ -201,11 +208,31 @@ class TouristPaymentsPage extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (isCompleted || p.status.toLowerCase() == 'completed_scanned' || p.status.toLowerCase() == 'verified_scanned') ...[
+                      if (isCompleted || isScanned) ...[
                         const Divider(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
+                            if (p.isEntranceFee && p.isAdminCleared)
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.green.shade800,
+                                  side: BorderSide(color: Colors.green.shade400),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.description_outlined, size: 16),
+                                label: const Text('Verification Letter', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                onPressed: () {
+                                  EntryVerificationLetterDialog.show(
+                                    context,
+                                    payment: p,
+                                    touristName: user.displayName ?? user.email,
+                                  );
+                                },
+                              ),
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.teal.shade700,
@@ -224,7 +251,7 @@ class TouristPaymentsPage extends StatelessWidget {
                                   touristName: p.payerName.isNotEmpty ? p.payerName : 'Tourist User',
                                   dateLabel: p.createdAt != null ? '${p.createdAt!.day}/${p.createdAt!.month}/${p.createdAt!.year}' : 'N/A',
                                   guestsLabel: 'Verified Pass',
-                                  isUsed: p.status.toLowerCase() == 'completed_scanned' || p.status.toLowerCase() == 'verified_scanned',
+                                  isUsed: isScanned,
                                 );
                               },
                             ),

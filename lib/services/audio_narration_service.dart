@@ -23,8 +23,10 @@ class AudioNarrationService {
   final FlutterTts _tts = FlutterTts();
 
   bool _isInitialized = false;
+  Future<void>? _initFuture;
   bool _isMuted = false;
   NarrationVoiceState _state = NarrationVoiceState.stopped;
+  String? _lastError;
 
   String _lastSpokenPrompt = '';
   DateTime? _lastSpokenTime;
@@ -45,6 +47,7 @@ class AudioNarrationService {
   bool get isPaused => _state == NarrationVoiceState.paused;
   bool get isMuted => _isMuted;
   NarrationVoiceState get state => _state;
+  String? get lastError => _lastError;
 
   /// Estimates natural TTS duration from script word count and speech rate.
   static Duration estimateDuration(String text, {double speechRate = 0.48}) {
@@ -71,15 +74,28 @@ class AudioNarrationService {
     return '$minutes:$secStr';
   }
 
+  Future<void> _ensureInitialized() {
+    if (_isInitialized) return Future.value();
+    _initFuture ??= _initTts();
+    return _initFuture!;
+  }
+
   Future<void> _initTts() async {
     if (_isInitialized) return;
     try {
-      await _tts.setLanguage('en-US');
+      await _tts.awaitSpeakCompletion(false);
+      try {
+        final langRes = await _tts.setLanguage('en-US');
+        if (langRes == 0) {
+          await _tts.setLanguage('en');
+        }
+      } catch (_) {}
       await _tts.setSpeechRate(0.48); // Natural, clear walking pace
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
 
       _tts.setStartHandler(() {
+        _lastError = null;
         _state = NarrationVoiceState.playing;
         if (!_stateController.isClosed) _stateController.add(_state);
       });
@@ -101,6 +117,7 @@ class AudioNarrationService {
       });
 
       _tts.setErrorHandler((msg) {
+        _lastError = msg?.toString();
         _state = NarrationVoiceState.stopped;
         if (!_stateController.isClosed) _stateController.add(_state);
       });
@@ -118,12 +135,15 @@ class AudioNarrationService {
 
       _isInitialized = true;
     } catch (e) {
+      _lastError = e.toString();
+      _initFuture = null;
       debugPrint('[AudioNarrationService] TTS init notice: $e');
     }
   }
 
   /// Sets voice language (e.g. 'en-US' or 'am-ET' for Amharic if supported)
   Future<void> setLanguage(String langCode) async {
+    await _ensureInitialized();
     try {
       await _tts.setLanguage(langCode);
     } catch (_) {}
@@ -150,6 +170,7 @@ class AudioNarrationService {
   Future<void> speakNavigationPrompt(String rawPrompt, {bool force = false}) async {
     if (_isMuted) return;
 
+    await _ensureInitialized();
     final prompt = _cleanPromptForSpeech(rawPrompt);
     if (prompt.isEmpty) return;
 
@@ -166,8 +187,10 @@ class AudioNarrationService {
 
     try {
       await _tts.stop();
+      await _tts.setVolume(1.0);
       await _tts.speak(prompt);
     } catch (e) {
+      _lastError = e.toString();
       debugPrint('[AudioNarrationService] Navigation prompt error: $e');
     }
   }
@@ -181,6 +204,10 @@ class AudioNarrationService {
   Future<void> speakStoryFromProgress(String fullScript, double fraction) async {
     final text = fullScript.trim();
     if (text.isEmpty) return;
+
+    await _ensureInitialized();
+    // Unmute automatically when tourist explicitly triggers Audio Guide story playback
+    if (_isMuted) _isMuted = false;
 
     final clamped = fraction.clamp(0.0, 0.99);
     int startIdx = (clamped * text.length).floor().clamp(0, text.length - 1);
@@ -198,17 +225,28 @@ class AudioNarrationService {
     _activeFullScript = text;
     _segmentStartOffset = startIdx;
     _lastWordEndOffset = startIdx;
-    final segment = text.substring(startIdx);
+    var segment = text.substring(startIdx);
+    // Guard Android TextToSpeech max utterance limit (~4000 chars)
+    if (segment.length > 3600) {
+      final cut = segment.lastIndexOf('.', 3600);
+      segment = segment.substring(0, cut > 200 ? cut + 1 : 3600);
+    }
 
     try {
+      _lastError = null;
       await _tts.stop();
+      await _tts.setVolume(1.0);
       _state = NarrationVoiceState.playing;
       if (!_stateController.isClosed) _stateController.add(_state);
       if (!_progressController.isClosed) {
         _progressController.add((startIdx / text.length).clamp(0.0, 1.0));
       }
-      await _tts.speak(segment);
+      final res = await _tts.speak(segment);
+      if (res == 0) {
+        _lastError = 'TTS engine did not start speaking. Check device Text-to-Speech settings.';
+      }
     } catch (e) {
+      _lastError = e.toString();
       debugPrint('[AudioNarrationService] Story speech error: $e');
       _state = NarrationVoiceState.stopped;
       if (!_stateController.isClosed) _stateController.add(_state);
