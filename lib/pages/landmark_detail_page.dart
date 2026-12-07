@@ -9,6 +9,7 @@ import '../widgets/add_to_trip_sheet.dart';
 import '../widgets/explore_categories.dart';
 import '../widgets/favorite_button.dart';
 import '../widgets/place_image.dart';
+import 'navigation/ar_attraction_experience_page.dart';
 import 'navigation/route_preview_page.dart';
 import '../models/heritage_3d_landmark.dart';
 import 'ar/heritage_3d_explorer_page.dart';
@@ -109,6 +110,28 @@ class LandmarkDetailPage extends StatelessWidget {
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: EthioColors.forest,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ArAttractionExperiencePage(
+                      attractionName: landmark.name,
+                      landmark: landmark,
+                      initialTabIndex: 1, // Open straight to Real-Clock Audio Narration & Landmark Info
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.headphones_rounded),
+              label: const Text('Audio Narration & Site Guide', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: EthioColors.slate,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

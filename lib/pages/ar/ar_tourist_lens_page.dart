@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../models/heritage_3d_landmark.dart';
 import '../../models/landmark.dart';
 import '../../services/audio_narration_service.dart';
+import '../../services/landmark_narration_builder.dart';
 import '../../services/firestore_service.dart';
 import '../../services/gemini_service.dart';
 import '../../services/location_service.dart';
@@ -436,9 +437,8 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () {
-                        _audioService.speakStory(
-                          '${lm.name}, located in ${lm.city.isNotEmpty ? lm.city : "Ethiopia"}. ${lm.description}',
-                        );
+                        final info = LandmarkNarrationBuilder.build(lm.name, lm);
+                        _audioService.speakStory(info.fullAudioScript);
                       },
                       icon: const Icon(Icons.volume_up_rounded, size: 18),
                       label: const Text('Audio Story', style: TextStyle(fontWeight: FontWeight.bold)),

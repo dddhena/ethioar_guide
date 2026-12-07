@@ -95,6 +95,19 @@ class AuthService {
 
   User? get currentUser => _firebaseAuth?.currentUser;
 
+  /// Waits briefly for Firebase Auth to restore persisted mobile/web session state
+  /// on cold startup (e.g. when launched standalone without USB debugging).
+  Future<User?> waitForCurrentUser({Duration timeout = const Duration(seconds: 3)}) async {
+    final auth = _firebaseAuth;
+    if (auth == null) return null;
+    if (auth.currentUser != null) return auth.currentUser;
+    try {
+      return await auth.authStateChanges().first.timeout(timeout);
+    } catch (_) {
+      return auth.currentUser;
+    }
+  }
+
   Stream<User?> get authStateChanges =>
       _firebaseAuth?.authStateChanges() ?? const Stream.empty();
 }

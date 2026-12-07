@@ -28,6 +28,9 @@ class AudioNarrationService {
 
   String _lastSpokenPrompt = '';
   DateTime? _lastSpokenTime;
+  String _activeFullScript = '';
+  int _segmentStartOffset = 0;
+  int _lastWordEndOffset = 0;
 
   // Streams for UI synchronization
   final StreamController<NarrationVoiceState> _stateController =
@@ -39,8 +42,34 @@ class AudioNarrationService {
   Stream<double> get progressStream => _progressController.stream;
 
   bool get isSpeaking => _state == NarrationVoiceState.playing;
+  bool get isPaused => _state == NarrationVoiceState.paused;
   bool get isMuted => _isMuted;
   NarrationVoiceState get state => _state;
+
+  /// Estimates natural TTS duration from script word count and speech rate.
+  static Duration estimateDuration(String text, {double speechRate = 0.48}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return Duration.zero;
+    final words = trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    if (words == 0) return Duration.zero;
+    final wordsPerSecond = (speechRate / 0.48) * 2.25;
+    final seconds = (words / wordsPerSecond).ceil().clamp(3, 3600);
+    return Duration(seconds: seconds);
+  }
+
+  /// Formats a duration as real clock `MM:SS` (or `H:MM:SS` when >= 1 hour).
+  static String formatClock(Duration d) {
+    final totalSeconds = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    final secStr = seconds.toString().padLeft(2, '0');
+    if (hours > 0) {
+      final minStr = minutes.toString().padLeft(2, '0');
+      return '$hours:$minStr:$secStr';
+    }
+    return '$minutes:$secStr';
+  }
 
   Future<void> _initTts() async {
     if (_isInitialized) return;
@@ -57,13 +86,18 @@ class AudioNarrationService {
 
       _tts.setCompletionHandler(() {
         _state = NarrationVoiceState.stopped;
+        if (_activeFullScript.isNotEmpty) {
+          _lastWordEndOffset = _activeFullScript.length;
+        }
         if (!_stateController.isClosed) _stateController.add(_state);
         if (!_progressController.isClosed) _progressController.add(1.0);
       });
 
       _tts.setCancelHandler(() {
-        _state = NarrationVoiceState.stopped;
-        if (!_stateController.isClosed) _stateController.add(_state);
+        if (_state != NarrationVoiceState.paused) {
+          _state = NarrationVoiceState.stopped;
+          if (!_stateController.isClosed) _stateController.add(_state);
+        }
       });
 
       _tts.setErrorHandler((msg) {
@@ -72,7 +106,11 @@ class AudioNarrationService {
       });
 
       _tts.setProgressHandler((String text, int startOffset, int endOffset, String word) {
-        if (text.isNotEmpty) {
+        if (_activeFullScript.isNotEmpty) {
+          _lastWordEndOffset = (_segmentStartOffset + endOffset).clamp(0, _activeFullScript.length);
+          final progress = (_lastWordEndOffset / _activeFullScript.length).clamp(0.0, 1.0);
+          if (!_progressController.isClosed) _progressController.add(progress);
+        } else if (text.isNotEmpty) {
           final progress = (endOffset / text.length).clamp(0.0, 1.0);
           if (!_progressController.isClosed) _progressController.add(progress);
         }
@@ -136,35 +174,84 @@ class AudioNarrationService {
 
   /// Speaks a full historical storytelling narration script (Audio Guide mode)
   Future<void> speakStory(String storyText) async {
-    final text = storyText.trim();
+    await speakStoryFromProgress(storyText, 0.0);
+  }
+
+  /// Speaks [fullScript] starting from normalized character progress [fraction] (0.0..1.0).
+  Future<void> speakStoryFromProgress(String fullScript, double fraction) async {
+    final text = fullScript.trim();
     if (text.isEmpty) return;
 
+    final clamped = fraction.clamp(0.0, 0.99);
+    int startIdx = (clamped * text.length).floor().clamp(0, text.length - 1);
+    if (startIdx > 0 && startIdx < text.length) {
+      // Snap forward cleanly to a word boundary so TTS doesn't cut mid-word.
+      while (startIdx < text.length && text[startIdx] != ' ') {
+        startIdx++;
+      }
+      if (startIdx < text.length && text[startIdx] == ' ') {
+        startIdx++;
+      }
+      if (startIdx >= text.length) startIdx = 0;
+    }
+
+    _activeFullScript = text;
+    _segmentStartOffset = startIdx;
+    _lastWordEndOffset = startIdx;
+    final segment = text.substring(startIdx);
+
     try {
       await _tts.stop();
-      if (!_progressController.isClosed) _progressController.add(0.0);
-      await _tts.speak(text);
+      _state = NarrationVoiceState.playing;
+      if (!_stateController.isClosed) _stateController.add(_state);
+      if (!_progressController.isClosed) {
+        _progressController.add((startIdx / text.length).clamp(0.0, 1.0));
+      }
+      await _tts.speak(segment);
     } catch (e) {
       debugPrint('[AudioNarrationService] Story speech error: $e');
-    }
-  }
-
-  /// Pauses active narration
-  Future<void> pause() async {
-    try {
-      await _tts.pause();
-      _state = NarrationVoiceState.paused;
-      if (!_stateController.isClosed) _stateController.add(_state);
-    } catch (_) {
-      await stop();
-    }
-  }
-
-  /// Stops active narration
-  Future<void> stop() async {
-    try {
-      await _tts.stop();
       _state = NarrationVoiceState.stopped;
       if (!_stateController.isClosed) _stateController.add(_state);
+    }
+  }
+
+  /// Resumes a paused narration from the last spoken word boundary when possible.
+  Future<void> resumeOrPlayStory(String fullScript) async {
+    final text = fullScript.trim();
+    if (text.isEmpty) return;
+
+    if (_state == NarrationVoiceState.paused &&
+        _activeFullScript == text &&
+        _lastWordEndOffset > 0 &&
+        _lastWordEndOffset < text.length - 4) {
+      final frac = (_lastWordEndOffset / text.length).clamp(0.0, 0.98);
+      await speakStoryFromProgress(text, frac);
+      return;
+    }
+    await speakStory(text);
+  }
+
+  /// Pauses active narration cleanly while preserving the current character offset.
+  Future<void> pause() async {
+    _state = NarrationVoiceState.paused;
+    if (!_stateController.isClosed) _stateController.add(_state);
+    try {
+      await _tts.pause();
+    } catch (_) {
+      try {
+        await _tts.stop();
+      } catch (_) {}
+    }
+  }
+
+  /// Stops active narration and resets active script progress.
+  Future<void> stop() async {
+    _state = NarrationVoiceState.stopped;
+    _segmentStartOffset = 0;
+    _lastWordEndOffset = 0;
+    if (!_stateController.isClosed) _stateController.add(_state);
+    try {
+      await _tts.stop();
     } catch (_) {}
   }
 

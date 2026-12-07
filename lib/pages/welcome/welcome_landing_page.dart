@@ -97,25 +97,25 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage>
   Future<void> _checkUserSession() async {
     try {
       final status = await _sessionService.checkSessionStatus();
-      final user = _authService.currentUser;
+      final user = _authService.currentUser ?? await _authService.waitForCurrentUser();
 
-      if (mounted) {
-        setState(() {
-          _checkingSession = false;
-          if (status == SessionStatus.active && user != null) {
-            _hasActiveSession = true;
-            _currentUserName = user.displayName?.isNotEmpty == true
-                ? user.displayName
-                : user.email?.split('@').first ?? 'Traveler';
-            _currentUserEmail = user.email;
-          } else if (status == SessionStatus.expired) {
-            _hasActiveSession = false;
-            _sessionNotice = 'Your previous session expired for security. Please sign in again.';
-          } else {
-            _hasActiveSession = false;
-          }
-        });
+      if (!mounted) return;
+
+      if (status == SessionStatus.active && user != null) {
+        // Automatically resume the signed-in user's portal across cold starts / cable unplugging.
+        await TouristHomeRouter.navigateAfterLogin(context);
+        return;
       }
+
+      setState(() {
+        _checkingSession = false;
+        if (status == SessionStatus.expired) {
+          _hasActiveSession = false;
+          _sessionNotice = 'Your previous session expired for security. Please sign in again.';
+        } else {
+          _hasActiveSession = false;
+        }
+      });
     } catch (_) {
       if (mounted) {
         setState(() => _checkingSession = false);

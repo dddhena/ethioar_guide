@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/landmark.dart';
 import '../models/user_profile.dart';
+import 'session_service.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -21,17 +22,25 @@ class FirestoreService {
     });
   }
 
-  /// Fetch the full user profile model from Firestore.
+  /// Fetch the full user profile model from Firestore, caching role locally for
+  /// offline/standalone cold starts.
   Future<UserProfile> getUserProfileModel(String uid) async {
     try {
       final doc = await _db.collection('users').doc(uid).get();
-      if (!doc.exists || doc.data() == null) {
-        return UserProfile(uid: uid, name: 'Guest', email: '', role: 'user');
+      if (doc.exists && doc.data() != null) {
+        final profile = UserProfile.fromMap(uid, doc.data()!);
+        await SessionService().cacheUserRole(profile.role);
+        return profile;
       }
-      return UserProfile.fromMap(uid, doc.data()!);
-    } catch (_) {
-      return UserProfile(uid: uid, name: 'Guest', email: '', role: 'user');
-    }
+    } catch (_) {}
+
+    final cachedRole = await SessionService().getCachedUserRole();
+    return UserProfile(
+      uid: uid,
+      name: 'Guest',
+      email: '',
+      role: cachedRole ?? 'user',
+    );
   }
 
   /// Real-time stream of the user's profile.

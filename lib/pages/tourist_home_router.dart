@@ -14,7 +14,9 @@ import 'journey/guided_journey_dashboard_page.dart';
 /// Routes tourists to the journey picker or their chosen dashboard after login.
 class TouristHomeRouter {
   static Future<Widget> resolveHome() async {
-    final uid = AuthService().currentUser?.uid;
+    await JourneyPreferenceService.instance.initialize();
+    final user = await AuthService().waitForCurrentUser();
+    final uid = user?.uid;
     if (uid == null) return const ChooseJourneyPage();
 
     UserProfile profile;
