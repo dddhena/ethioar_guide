@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../config/api_config.dart';
+import 'navigation_guidance_engine.dart';
 
 enum TravelMode {
   driving,
@@ -194,11 +195,22 @@ class RoutingService {
           }
 
           if (polyline.isNotEmpty) {
-            return RouteResult(
-              polylinePoints: polyline,
+            final baseSteps = steps.isNotEmpty
+                ? steps
+                : _generateDefaultSteps(polyline, mode);
+            final connected = ensureRoadAccessSegment(
+              start: start,
+              polyline: polyline,
+              steps: baseSteps,
               totalDistanceMeters: distance,
               totalDurationSeconds: duration,
-              steps: steps.isNotEmpty ? steps : _generateDefaultSteps(polyline, mode),
+              mode: mode,
+            );
+            return RouteResult(
+              polylinePoints: connected.polyline,
+              totalDistanceMeters: connected.totalDistanceMeters,
+              totalDurationSeconds: connected.totalDurationSeconds,
+              steps: connected.steps,
               travelMode: mode,
               summary: firstRoute['summary'] as String? ?? (mode == TravelMode.driving ? 'Fastest route' : 'Scenic walking path'),
               startLocation: start,
@@ -215,6 +227,86 @@ class RoutingService {
 
     // Fallback: Generate a high-fidelity realistic route through Ethiopian road grid
     return _generateRealisticFallbackRoute(start, destination, mode, intermediateWaypoints);
+  }
+
+  /// When the user's true GPS start point is off-road (> 12m from OSRM's
+  /// snapped road start), prepends an explicit access path & step so guidance
+  /// navigates them cleanly up onto the road before road maneuvers begin.
+  static ({
+    List<LatLng> polyline,
+    List<RouteStep> steps,
+    double totalDistanceMeters,
+    double totalDurationSeconds,
+  }) ensureRoadAccessSegment({
+    required LatLng start,
+    required List<LatLng> polyline,
+    required List<RouteStep> steps,
+    required double totalDistanceMeters,
+    required double totalDurationSeconds,
+    required TravelMode mode,
+  }) {
+    if (polyline.isEmpty) {
+      return (
+        polyline: polyline,
+        steps: steps,
+        totalDistanceMeters: totalDistanceMeters,
+        totalDurationSeconds: totalDurationSeconds,
+      );
+    }
+
+    final roadStart = polyline.first;
+    final gapMeters = _haversine(
+          start.latitude,
+          start.longitude,
+          roadStart.latitude,
+          roadStart.longitude,
+        ) *
+        1000.0;
+
+    if (gapMeters <= 12.0) {
+      return (
+        polyline: polyline,
+        steps: steps,
+        totalDistanceMeters: totalDistanceMeters,
+        totalDurationSeconds: totalDurationSeconds,
+      );
+    }
+
+    final connectorCount = math.max(4, (gapMeters / 8.0).ceil().clamp(4, 18));
+    final accessPoints = <LatLng>[];
+    for (int i = 0; i < connectorCount; i++) {
+      final t = i / connectorCount;
+      accessPoints.add(LatLng(
+        start.latitude + (roadStart.latitude - start.latitude) * t,
+        start.longitude + (roadStart.longitude - start.longitude) * t,
+      ));
+    }
+
+    final bearing = NavigationGuidanceEngine.calculateBearing(start, roadStart);
+    final compass = NavigationGuidanceEngine.compassDirection(bearing);
+    final targetStreet = steps
+        .map((s) => s.streetName.trim())
+        .firstWhere((n) => n.isNotEmpty, orElse: () => 'the road');
+
+    final updatedSteps = <RouteStep>[
+      RouteStep(
+        instruction:
+            'Walk ${gapMeters.round()}m $compass to reach $targetStreet',
+        distanceMeters: gapMeters,
+        durationSeconds: gapMeters / 1.35,
+        maneuverType: ManeuverType.offRoadConnect,
+        location: start,
+        streetName: targetStreet,
+      ),
+      ...steps,
+    ];
+
+    return (
+      polyline: [...accessPoints, ...polyline],
+      steps: updatedSteps,
+      totalDistanceMeters: totalDistanceMeters + gapMeters,
+      totalDurationSeconds: totalDurationSeconds + (gapMeters / 1.35),
+    );
   }
 
   static ManeuverType _parseManeuverType(String type, String modifier) {

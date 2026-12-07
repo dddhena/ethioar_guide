@@ -28,8 +28,9 @@ class AudioNarrationService {
   NarrationVoiceState _state = NarrationVoiceState.stopped;
   String? _lastError;
 
-  String _lastSpokenPrompt = '';
+  String _lastSpokenKey = '';
   DateTime? _lastSpokenTime;
+  Timer? _completionWatchdog;
   String _activeFullScript = '';
   int _segmentStartOffset = 0;
   int _lastWordEndOffset = 0;
@@ -101,6 +102,7 @@ class AudioNarrationService {
       });
 
       _tts.setCompletionHandler(() {
+        _completionWatchdog?.cancel();
         _state = NarrationVoiceState.stopped;
         if (_activeFullScript.isNotEmpty) {
           _lastWordEndOffset = _activeFullScript.length;
@@ -110,6 +112,7 @@ class AudioNarrationService {
       });
 
       _tts.setCancelHandler(() {
+        _completionWatchdog?.cancel();
         if (_state != NarrationVoiceState.paused) {
           _state = NarrationVoiceState.stopped;
           if (!_stateController.isClosed) _stateController.add(_state);
@@ -117,6 +120,7 @@ class AudioNarrationService {
       });
 
       _tts.setErrorHandler((msg) {
+        _completionWatchdog?.cancel();
         _lastError = msg?.toString();
         _state = NarrationVoiceState.stopped;
         if (!_stateController.isClosed) _stateController.add(_state);
@@ -164,32 +168,99 @@ class AudioNarrationService {
     }
   }
 
-  /// Speaks a real-time turn-by-turn navigation or door detection prompt.
-  /// Includes smart de-duplication to avoid annoying tourists by repeating the same
-  /// prompt every few seconds.
-  Future<void> speakNavigationPrompt(String rawPrompt, {bool force = false}) async {
-    if (_isMuted) return;
+  /// Determines whether a navigation prompt should be spoken right now:
+  /// - Blocks when muted or when another prompt is currently speaking unless [interrupt]/[force].
+  /// - Applies a semantic [promptKey] cooldown so ticking meter distances (e.g. 38m -> 37m)
+  ///   do not cancel and restart TTS mid-sentence.
+  static bool shouldSpeakNavigationPrompt({
+    required bool isMuted,
+    required bool isCurrentlyPlaying,
+    required String effectiveKey,
+    required String lastSpokenKey,
+    required DateTime? lastSpokenTime,
+    required DateTime now,
+    bool force = false,
+    bool interrupt = false,
+    int cooldownSeconds = 12,
+  }) {
+    if (isMuted || effectiveKey.isEmpty) return false;
+    if (!force && !interrupt && isCurrentlyPlaying) return false;
+    if (!force &&
+        lastSpokenKey == effectiveKey &&
+        lastSpokenTime != null &&
+        now.difference(lastSpokenTime).inSeconds < cooldownSeconds) {
+      return false;
+    }
+    return true;
+  }
 
-    await _ensureInitialized();
+  void _armCompletionWatchdog(String spokenText) {
+    _completionWatchdog?.cancel();
+    final wait = estimateDuration(spokenText) + const Duration(seconds: 3);
+    _completionWatchdog = Timer(wait, () {
+      if (_state == NarrationVoiceState.playing) {
+        _state = NarrationVoiceState.stopped;
+        if (!_stateController.isClosed) _stateController.add(_state);
+      }
+    });
+  }
+
+  /// Speaks a real-time turn-by-turn navigation, road-entry, or door prompt.
+  /// Uses semantic [promptKey] deduplication and non-interrupting queueing so
+  /// meter-by-meter GPS updates do not cut off or delay active speech.
+  Future<void> speakNavigationPrompt(
+    String rawPrompt, {
+    String? promptKey,
+    bool force = false,
+    bool interrupt = false,
+    int cooldownSeconds = 12,
+  }) async {
     final prompt = _cleanPromptForSpeech(rawPrompt);
     if (prompt.isEmpty) return;
 
+    final effectiveKey = (promptKey != null && promptKey.isNotEmpty)
+        ? promptKey
+        : prompt;
     final now = DateTime.now();
-    if (!force &&
-        _lastSpokenPrompt == prompt &&
-        _lastSpokenTime != null &&
-        now.difference(_lastSpokenTime!).inSeconds < 9) {
-      return; // Skip duplicate prompt within 9 seconds
+
+    if (!shouldSpeakNavigationPrompt(
+      isMuted: _isMuted,
+      isCurrentlyPlaying: _state == NarrationVoiceState.playing,
+      effectiveKey: effectiveKey,
+      lastSpokenKey: _lastSpokenKey,
+      lastSpokenTime: _lastSpokenTime,
+      now: now,
+      force: force,
+      interrupt: interrupt,
+      cooldownSeconds: cooldownSeconds,
+    )) {
+      return;
     }
 
-    _lastSpokenPrompt = prompt;
+    await _ensureInitialized();
+    _lastSpokenKey = effectiveKey;
     _lastSpokenTime = now;
 
     try {
-      await _tts.stop();
-      await _tts.setVolume(1.0);
-      await _tts.speak(prompt);
+      if (_state == NarrationVoiceState.playing && (force || interrupt)) {
+        await _tts.stop();
+        // Give Android TextToSpeech a short settle window before speaking immediately
+        await Future.delayed(const Duration(milliseconds: 45));
+      }
+      _state = NarrationVoiceState.playing;
+      if (!_stateController.isClosed) _stateController.add(_state);
+      _armCompletionWatchdog(prompt);
+
+      final res = await _tts.speak(prompt);
+      if (res == 0) {
+        _completionWatchdog?.cancel();
+        _state = NarrationVoiceState.stopped;
+        if (!_stateController.isClosed) _stateController.add(_state);
+      }
     } catch (e) {
+      _completionWatchdog?.cancel();
+      _state = NarrationVoiceState.stopped;
+      if (!_stateController.isClosed) _stateController.add(_state);
       _lastError = e.toString();
       debugPrint('[AudioNarrationService] Navigation prompt error: $e');
     }
@@ -234,16 +305,22 @@ class AudioNarrationService {
 
     try {
       _lastError = null;
-      await _tts.stop();
-      await _tts.setVolume(1.0);
+      if (_state != NarrationVoiceState.stopped) {
+        await _tts.stop();
+        await Future.delayed(const Duration(milliseconds: 45));
+      }
       _state = NarrationVoiceState.playing;
       if (!_stateController.isClosed) _stateController.add(_state);
+      _armCompletionWatchdog(segment);
       if (!_progressController.isClosed) {
         _progressController.add((startIdx / text.length).clamp(0.0, 1.0));
       }
       final res = await _tts.speak(segment);
       if (res == 0) {
+        _completionWatchdog?.cancel();
         _lastError = 'TTS engine did not start speaking. Check device Text-to-Speech settings.';
+        _state = NarrationVoiceState.stopped;
+        if (!_stateController.isClosed) _stateController.add(_state);
       }
     } catch (e) {
       _lastError = e.toString();
@@ -271,6 +348,7 @@ class AudioNarrationService {
 
   /// Pauses active narration cleanly while preserving the current character offset.
   Future<void> pause() async {
+    _completionWatchdog?.cancel();
     _state = NarrationVoiceState.paused;
     if (!_stateController.isClosed) _stateController.add(_state);
     try {
@@ -284,6 +362,7 @@ class AudioNarrationService {
 
   /// Stops active narration and resets active script progress.
   Future<void> stop() async {
+    _completionWatchdog?.cancel();
     _state = NarrationVoiceState.stopped;
     _segmentStartOffset = 0;
     _lastWordEndOffset = 0;
@@ -307,6 +386,7 @@ class AudioNarrationService {
   }
 
   void dispose() {
+    _completionWatchdog?.cancel();
     _stateController.close();
     _progressController.close();
     _tts.stop();

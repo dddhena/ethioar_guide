@@ -8,7 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../models/landmark.dart';
 import '../../models/pedestrian_detected_object.dart';
 import '../../services/audio_narration_service.dart';
-import '../../services/location_service.dart';
+import '../../services/navigation_guidance_engine.dart';
 import '../../services/pedestrian_vision_service.dart';
 import '../../services/routing_service.dart';
 import '../../theme/ethio_theme.dart';
@@ -52,9 +52,14 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
 
   // Real-time Dynamic Guidance States
   bool _isOffRoad = false;
+  bool _wasOffRoad = false;
+  bool _hasReachedRoadOnce = false;
+  bool _hasReliableHeading = false;
   double _distanceToRoad = 0.0;
+  double _relativeTurnDegrees = 0.0;
   bool _hasTriggeredTurnNow = false;
   int _lastTurnedJunctionIndex = -1;
+  DateTime? _lastRecalcAt;
   ManeuverType _dynamicManeuver = ManeuverType.continueStraight;
   String _dynamicInstruction = '';
   bool _isWrongDirection = false;
@@ -86,7 +91,25 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
   @override
   void initState() {
     super.initState();
-    _currentRoute = widget.initialRouteResult;
+    final rawRoute = widget.initialRouteResult;
+    final connected = RoutingService.ensureRoadAccessSegment(
+      start: rawRoute.startLocation,
+      polyline: rawRoute.polylinePoints,
+      steps: rawRoute.steps,
+      totalDistanceMeters: rawRoute.totalDistanceMeters,
+      totalDurationSeconds: rawRoute.totalDurationSeconds,
+      mode: widget.travelMode,
+    );
+    _currentRoute = RouteResult(
+      polylinePoints: connected.polyline,
+      totalDistanceMeters: connected.totalDistanceMeters,
+      totalDurationSeconds: connected.totalDurationSeconds,
+      steps: connected.steps,
+      travelMode: rawRoute.travelMode,
+      summary: rawRoute.summary,
+      startLocation: rawRoute.startLocation,
+      endLocation: rawRoute.endLocation,
+    );
     _currentGpsPosition = _currentRoute.startLocation;
     _remainingDistanceMeters = _currentRoute.totalDistanceMeters;
 
@@ -94,6 +117,12 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _evaluateAndSpeak(_currentGpsPosition);
+      }
+    });
 
     _initHardwareCameraAndVision();
     _startLiveGpsTracking();
@@ -258,15 +287,20 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
     if (_hasArrived || !mounted) return;
 
     final newPos = LatLng(lat, lon);
-    final distToDest = _distanceBetween(newPos, widget.destinationLocation);
+    final distToDest = NavigationGuidanceEngine.distanceMeters(
+      newPos,
+      widget.destinationLocation,
+    );
+
+    final bool reliableHeading =
+        speedMs >= 0.6 || (heading > 0.5 && heading < 359.5);
 
     setState(() {
       _currentGpsPosition = newPos;
-      if (heading > 0) _currentHeadingDegrees = heading;
+      _hasReliableHeading = reliableHeading;
+      if (reliableHeading) _currentHeadingDegrees = heading;
       _currentSpeedKmh = speedMs * 3.6;
-      _remainingDistanceMeters = distToDest;
-      _updateCurrentStepIndex();
-      _evaluateGuidanceState(newPos);
+      _evaluateAndSpeak(newPos, rawDirectDistToDest: distToDest);
     });
 
     // Update Computer Vision service context for door/path identification
@@ -287,128 +321,63 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
         return;
       }
     }
-
-    // 2. Off-Route Detection (> 55 meters from nearest route polyline point)
-    _checkRouteDeviation(newPos);
   }
 
-  void _updateCurrentStepIndex() {
-    final steps = _currentRoute.steps;
-    if (steps.isEmpty) return;
+  void _evaluateAndSpeak(LatLng current, {double? rawDirectDistToDest}) {
+    final decision = NavigationGuidanceEngine.evaluateGuidance(
+      currentPos: current,
+      currentHeadingDegrees: _currentHeadingDegrees,
+      hasReliableHeading: _hasReliableHeading,
+      route: _currentRoute,
+      previousStepIndex: _currentStepIndex,
+      wasOffRoad: _wasOffRoad,
+      hasReachedRoadOnce: _hasReachedRoadOnce,
+      lastTurnedJunctionIndex: _lastTurnedJunctionIndex,
+    );
 
-    for (int i = _currentStepIndex; i < steps.length; i++) {
-      final distToStep = _distanceBetween(_currentGpsPosition, steps[i].location);
-      if (distToStep < 18 && i < steps.length - 1) {
-        _currentStepIndex = i + 1;
-        break;
+    _currentStepIndex = decision.activeStepIndex;
+    _remainingDistanceMeters = rawDirectDistToDest != null
+        ? math.max(decision.remainingDistanceMeters, rawDirectDistToDest)
+        : decision.remainingDistanceMeters;
+    _isOffRoad = decision.isOffRoad;
+    _distanceToRoad = decision.distanceToRoadMeters;
+    if (!decision.isOffRoad) {
+      _hasReachedRoadOnce = true;
+    }
+    _wasOffRoad = decision.isOffRoad;
+    _isWrongDirection = decision.isWrongDirection;
+    _isMoveBackward = decision.isMoveBackward;
+    _dynamicManeuver = decision.maneuver;
+    _dynamicInstruction = decision.instruction;
+    _relativeTurnDegrees = decision.relativeTurnDegrees;
+    _hasTriggeredTurnNow = decision.promptKey.startsWith('turn_now_');
+
+    if (_hasTriggeredTurnNow) {
+      _lastTurnedJunctionIndex = decision.activeStepIndex;
+    }
+
+    _audioService.speakNavigationPrompt(
+      decision.voicePrompt,
+      promptKey: decision.promptKey,
+      interrupt: decision.interruptSpeech,
+    );
+
+    if (decision.shouldRecalculate && !_isRecalculating) {
+      final now = DateTime.now();
+      if (_lastRecalcAt == null || now.difference(_lastRecalcAt!).inSeconds >= 12) {
+        _recalculateRoute(current);
       }
     }
   }
 
-  void _evaluateGuidanceState(LatLng current) {
-    final steps = _currentRoute.steps;
-    if (steps.isEmpty) return;
-
-    // Check distance to closest point on route polyline
-    final points = _currentRoute.polylinePoints;
-    double minRoadDist = double.infinity;
-    for (final p in points) {
-      final d = _distanceBetween(current, p);
-      if (d < minRoadDist) minRoadDist = d;
-    }
-
-    // Off-Road guidance mode (between 15m and 55m away from road)
-    if (minRoadDist > 15.0 && minRoadDist <= 55.0) {
-      _isOffRoad = true;
-      _distanceToRoad = minRoadDist;
-      _dynamicManeuver = ManeuverType.offRoadConnect;
-      _dynamicInstruction = 'Head towards road (${minRoadDist.round()}m)';
-      return;
-    }
-    _isOffRoad = false;
-
-    final stepIdx = _currentStepIndex.clamp(0, steps.length - 1);
-    final currentStep = steps[stepIdx];
-    final distToStep = _distanceBetween(current, currentStep.location);
-    final targetBearing = _calculateBearing(current, currentStep.location);
-
-    // Calculate heading difference
-    double headingDelta = (_currentHeadingDegrees - targetBearing).abs() % 360;
-    if (headingDelta > 180) headingDelta = 360 - headingDelta;
-
-    // 1. Move Backward / Turn Around (Angle discrepancy >= 135°)
-    if (headingDelta >= 135.0) {
-      _isMoveBackward = true;
-      _isWrongDirection = false;
-      _dynamicManeuver = ManeuverType.uTurn;
-      _dynamicInstruction = 'Move backward / Make a U-turn';
-      _audioService.speakNavigationPrompt(_dynamicInstruction, force: true);
-      return;
-    }
-
-    // 2. Wrong Direction Warning (Angle discrepancy >= 85°)
-    if (headingDelta >= 85.0) {
-      _isWrongDirection = true;
-      _isMoveBackward = false;
-      _dynamicManeuver = ManeuverType.wrongDirection;
-      _dynamicInstruction = 'Wrong direction! Turn around';
-      _audioService.speakNavigationPrompt(_dynamicInstruction, force: true);
-      return;
-    }
-
-    _isMoveBackward = false;
-    _isWrongDirection = false;
-
-    final isTurn = currentStep.maneuverType == ManeuverType.turnRight ||
-        currentStep.maneuverType == ManeuverType.turnLeft ||
-        currentStep.maneuverType == ManeuverType.turnSharpRight ||
-        currentStep.maneuverType == ManeuverType.turnSharpLeft;
-
-    // 3. Exact Turn Prompt at the Junction (<= 12 meters)
-    if (distToStep <= 12.0 && isTurn) {
-      _hasTriggeredTurnNow = true;
-      _lastTurnedJunctionIndex = stepIdx;
-      _dynamicManeuver = currentStep.maneuverType;
-      _dynamicInstruction = 'NOW: ${currentStep.instruction}';
-      _audioService.speakNavigationPrompt(_dynamicInstruction, force: true);
-      return;
-    }
-
-    // 4. Upcoming Turn Anticipation Warning (<= 40 meters)
-    if (distToStep <= 40.0 && isTurn && _lastTurnedJunctionIndex != stepIdx) {
-      _hasTriggeredTurnNow = false;
-      _dynamicManeuver = currentStep.maneuverType;
-      _dynamicInstruction = 'In ${distToStep.round()}m, ${currentStep.instruction.toLowerCase()}';
-      _audioService.speakNavigationPrompt(_dynamicInstruction);
-      return;
-    }
-
-    // 5. Default Straight Walk Ahead
-    _hasTriggeredTurnNow = false;
-    _dynamicManeuver = currentStep.maneuverType;
-    _dynamicInstruction = currentStep.instruction;
-    _audioService.speakNavigationPrompt(_dynamicInstruction);
-  }
-
-  void _checkRouteDeviation(LatLng current) {
-    if (_isRecalculating) return;
-
-    final points = _currentRoute.polylinePoints;
-    if (points.isEmpty) return;
-
-    double minDist = double.infinity;
-    for (final p in points) {
-      final d = _distanceBetween(current, p);
-      if (d < minDist) minDist = d;
-    }
-
-    if (minDist > 55.0) {
-      _recalculateRoute(current);
-    }
-  }
-
   Future<void> _recalculateRoute(LatLng current) async {
+    _lastRecalcAt = DateTime.now();
     setState(() => _isRecalculating = true);
+    _audioService.speakNavigationPrompt(
+      'Recalculating route to ${widget.destinationName}.',
+      promptKey: 'recalculating',
+      interrupt: true,
+    );
 
     try {
       final newRoute = await _routingService.calculateRoute(
@@ -421,8 +390,10 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
         setState(() {
           _currentRoute = newRoute;
           _currentStepIndex = 0;
+          _lastTurnedJunctionIndex = -1;
           _isRecalculating = false;
         });
+        _evaluateAndSpeak(current);
       }
     } catch (_) {
       if (mounted) setState(() => _isRecalculating = false);
@@ -442,31 +413,6 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
         ),
       ),
     );
-  }
-
-  double _calculateBearing(LatLng start, LatLng end) {
-    final startLat = start.latitude * (math.pi / 180.0);
-    final startLon = start.longitude * (math.pi / 180.0);
-    final endLat = end.latitude * (math.pi / 180.0);
-    final endLon = end.longitude * (math.pi / 180.0);
-
-    final dLon = endLon - startLon;
-    final y = math.sin(dLon) * math.cos(endLat);
-    final x = math.cos(startLat) * math.sin(endLat) -
-        math.sin(startLat) * math.cos(endLat) * math.cos(dLon);
-
-    final radians = math.atan2(y, x);
-    return (radians * (180.0 / math.pi) + 360.0) % 360.0;
-  }
-
-  double _distanceBetween(LatLng p1, LatLng p2) {
-    return LocationService.calculateDistanceKm(
-          p1.latitude,
-          p1.longitude,
-          p2.latitude,
-          p2.longitude,
-        ) *
-        1000.0;
   }
 
   /// AI Lens Snapshot & Door Scene Understanding
@@ -784,7 +730,7 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => Navigator.of(context).pop(),
                     child: const Padding(
-                      padding: const EdgeInsets.all(4),
+                      padding: EdgeInsets.all(4),
                       child: Icon(Icons.close_rounded, color: Colors.white70, size: 20),
                     ),
                   ),
@@ -887,6 +833,7 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
         return CustomPaint(
           painter: _ArPerspectiveOverlayPainter(
             heading: _currentHeadingDegrees,
+            relativeTurnDegrees: _relativeTurnDegrees,
             pulse: _arPulseController.value,
             travelMode: widget.travelMode,
             nextInstruction: _dynamicInstruction.isNotEmpty ? _dynamicInstruction : (step?.instruction ?? 'Walk Straight'),
@@ -1085,6 +1032,7 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
 
 class _ArPerspectiveOverlayPainter extends CustomPainter {
   final double heading;
+  final double relativeTurnDegrees;
   final double pulse;
   final TravelMode travelMode;
   final String nextInstruction;
@@ -1093,6 +1041,7 @@ class _ArPerspectiveOverlayPainter extends CustomPainter {
 
   _ArPerspectiveOverlayPainter({
     required this.heading,
+    this.relativeTurnDegrees = 0.0,
     required this.pulse,
     required this.travelMode,
     required this.nextInstruction,
@@ -1105,10 +1054,11 @@ class _ArPerspectiveOverlayPainter extends CustomPainter {
     final centerX = size.width / 2;
     final groundY = size.height * 0.82;
 
-    // If target door is detected, the horizon vanishing point magnetically shifts toward the door!
+    // Steer vanishing point smoothly toward target door or live relative road/turn bearing!
+    final steeringShift = (relativeTurnDegrees / 90.0).clamp(-1.0, 1.0) * (size.width * 0.22);
     final horizonX = targetDoorCenter != null
         ? (targetDoorCenter!.dx * size.width).clamp(size.width * 0.25, size.width * 0.75)
-        : centerX;
+        : (centerX + steeringShift).clamp(size.width * 0.22, size.width * 0.78);
     final horizonY = targetDoorCenter != null
         ? (targetDoorCenter!.dy * size.height).clamp(size.height * 0.35, size.height * 0.55)
         : size.height * 0.46;
@@ -1224,6 +1174,7 @@ class _ArPerspectiveOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _ArPerspectiveOverlayPainter oldDelegate) {
     return oldDelegate.pulse != pulse ||
         oldDelegate.heading != heading ||
+        oldDelegate.relativeTurnDegrees != relativeTurnDegrees ||
         oldDelegate.maneuverType != maneuverType ||
         oldDelegate.targetDoorCenter != targetDoorCenter;
   }
