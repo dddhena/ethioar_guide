@@ -78,6 +78,15 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
     _telebirrPublicKeyCtrl = TextEditingController(text: ApiConfig.telebirrPublicKey);
     _telebirrShortCodeCtrl = TextEditingController(text: ApiConfig.telebirrShortCode);
     _telebirrIsSandbox = ApiConfig.isTelebirrSandbox;
+
+    ApiConfig.syncFromCloud().then((synced) {
+      if (!mounted || !synced) return;
+      setState(() {
+        if (_geminiKeyCtrl.text.trim().isEmpty && ApiConfig.geminiApiKey.isNotEmpty) {
+          _geminiKeyCtrl.text = ApiConfig.geminiApiKey;
+        }
+      });
+    });
   }
 
   // Safaricom Ethiopia Test STK Controllers
@@ -103,7 +112,7 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
     super.dispose();
   }
 
-  void _saveAllSettings() {
+  Future<void> _saveAllSettings() async {
     // 1. Gemini
     ApiConfig.customApiKey = _geminiKeyCtrl.text.trim();
 
@@ -126,11 +135,18 @@ class _ApiGatewaySettingsModalState extends State<ApiGatewaySettingsModal>
       isSandbox: _telebirrIsSandbox,
     );
 
+    final cloudRes = await ApiConfig.saveToCloud();
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('✅ Gateway & API settings updated successfully!'),
-        backgroundColor: EthioColors.forest,
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(
+          cloudRes.saved
+              ? '✅ Gateway & API settings synced across all phones!'
+              : 'Saved on this phone (Cloud sync skipped: ${cloudRes.error}).',
+        ),
+        backgroundColor: cloudRes.saved ? EthioColors.forest : Colors.orange.shade800,
+        duration: const Duration(seconds: 3),
       ),
     );
 

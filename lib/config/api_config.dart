@@ -1,11 +1,23 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Centralized API and Payment Gateway Configuration.
-/// All sensitive keys are configured at runtime via the In-App Settings UI
-/// (persisted locally via SharedPreferences) or passed via compile-time
-/// environment flags (--dart-define), keeping the repository free of secrets.
+/// All sensitive keys are configured at runtime via the In-App Settings UI,
+/// synced across devices via Cloud Firestore (`app_config/runtime_settings`) and
+/// cached locally in SharedPreferences so configuring a key on one phone makes
+/// it work on every other phone automatically.
 class ApiConfig {
+  static const String cloudCollection = 'app_config';
+  static const String cloudDocId = 'runtime_settings';
+
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _cloudConfigSub;
+  static StreamSubscription<User?>? _authSyncSub;
+  static Future<bool>? _pendingCloudSync;
+  static bool _hasSyncedFromCloud = false;
+  static bool _listenersStarted = false;
   static const String _prefGeminiKey = 'api_cfg_gemini_key';
   static const String _prefGeminiModel = 'api_cfg_gemini_model';
   static const String _prefDarajaKey = 'api_cfg_daraja_key';
@@ -83,7 +95,7 @@ class ApiConfig {
   }
 
   static String? _selectedGeminiModel;
-  static String get selectedGeminiModel => _selectedGeminiModel ?? 'gemini-3.6-flash';
+  static String get selectedGeminiModel => _selectedGeminiModel ?? 'gemini-2.5-flash';
   static set selectedGeminiModel(String? model) {
     _selectedGeminiModel = model;
     unawaited(_saveString(_prefGeminiModel, model));
@@ -405,5 +417,253 @@ class ApiConfig {
       routingUrl: 'https://router.project-osrm.org',
       userAgent: 'com.example.ethioar_guide',
     );
+  }
+
+  // ===========================================================================
+  // 6. CROSS-DEVICE CLOUD FIRESTORE SYNC (`app_config/runtime_settings`)
+  // ===========================================================================
+
+  /// Serializes current runtime API & gateway config for Cloud Firestore sync.
+  static Map<String, dynamic> toCloudMap() {
+    return {
+      'geminiApiKey': geminiApiKey,
+      'selectedGeminiModel': selectedGeminiModel,
+      'darajaConsumerKey': darajaConsumerKey,
+      'darajaConsumerSecret': darajaConsumerSecret,
+      'darajaPasskey': darajaPasskey,
+      'darajaShortCode': darajaShortCode,
+      'darajaSandbox': _darajaSandbox,
+      'darajaCallbackUrl': darajaCallbackUrl,
+      'telebirrAppId': telebirrAppId,
+      'telebirrAppKey': telebirrAppKey,
+      'telebirrPublicKey': telebirrPublicKey,
+      'telebirrShortCode': telebirrShortCode,
+      'telebirrSandbox': _telebirrSandbox,
+      'osmTileUrl': osmTileUrl,
+      'osmApiKey': osmApiKey,
+      'osrmRoutingUrl': osrmRoutingUrl,
+      'osmUserAgent': osmUserAgent,
+    };
+  }
+
+  /// Applies remote config values from Cloud Firestore into memory (and caches in
+  /// `SharedPreferences` when [persistLocally] is true).
+  static void applyRemoteMap(
+    Map<String, dynamic> data, {
+    bool persistLocally = true,
+  }) {
+    String? nonEmptyStr(String key) {
+      final raw = data[key];
+      if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+      return null;
+    }
+
+    final gKey = nonEmptyStr('geminiApiKey');
+    if (gKey != null) {
+      _customGeminiKey = gKey;
+      if (persistLocally) unawaited(_saveString(_prefGeminiKey, gKey));
+    }
+
+    final gModel = nonEmptyStr('selectedGeminiModel');
+    if (gModel != null) {
+      _selectedGeminiModel = gModel;
+      if (persistLocally) unawaited(_saveString(_prefGeminiModel, gModel));
+    }
+
+    final dKey = nonEmptyStr('darajaConsumerKey');
+    final dSecret = nonEmptyStr('darajaConsumerSecret');
+    final dPasskey = nonEmptyStr('darajaPasskey');
+    final dShort = nonEmptyStr('darajaShortCode');
+    final dCallback = nonEmptyStr('darajaCallbackUrl');
+    final dSandbox = data['darajaSandbox'];
+    if (dKey != null || dSecret != null || dPasskey != null || dShort != null || dCallback != null || dSandbox is bool) {
+      if (dKey != null) {
+        _darajaConsumerKey = dKey;
+        if (persistLocally) unawaited(_saveString(_prefDarajaKey, dKey));
+      }
+      if (dSecret != null) {
+        _darajaConsumerSecret = dSecret;
+        if (persistLocally) unawaited(_saveString(_prefDarajaSecret, dSecret));
+      }
+      if (dPasskey != null) {
+        _darajaPasskey = dPasskey;
+        if (persistLocally) unawaited(_saveString(_prefDarajaPasskey, dPasskey));
+      }
+      if (dShort != null) {
+        _darajaShortCode = dShort;
+        if (persistLocally) unawaited(_saveString(_prefDarajaShortCode, dShort));
+      }
+      if (dSandbox is bool) {
+        _darajaSandbox = dSandbox;
+        if (persistLocally) unawaited(_saveBool(_prefDarajaSandbox, dSandbox));
+      }
+      if (dCallback != null) {
+        _darajaCallbackUrl = dCallback;
+        if (persistLocally) unawaited(_saveString(_prefDarajaCallback, dCallback));
+      }
+    }
+
+    final tId = nonEmptyStr('telebirrAppId');
+    final tKey = nonEmptyStr('telebirrAppKey');
+    final tPub = nonEmptyStr('telebirrPublicKey');
+    final tShort = nonEmptyStr('telebirrShortCode');
+    final tSandbox = data['telebirrSandbox'];
+    if (tId != null) {
+      _telebirrAppId = tId;
+      if (persistLocally) unawaited(_saveString(_prefTelebirrAppId, tId));
+    }
+    if (tKey != null) {
+      _telebirrAppKey = tKey;
+      if (persistLocally) unawaited(_saveString(_prefTelebirrAppKey, tKey));
+    }
+    if (tPub != null) {
+      _telebirrPublicKey = tPub;
+      if (persistLocally) unawaited(_saveString(_prefTelebirrPublicKey, tPub));
+    }
+    if (tShort != null) {
+      _telebirrShortCode = tShort;
+      if (persistLocally) unawaited(_saveString(_prefTelebirrShortCode, tShort));
+    }
+    if (tSandbox is bool) {
+      _telebirrSandbox = tSandbox;
+      if (persistLocally) unawaited(_saveBool(_prefTelebirrSandbox, tSandbox));
+    }
+
+    final oTile = nonEmptyStr('osmTileUrl');
+    final oKey = nonEmptyStr('osmApiKey');
+    final oRoute = nonEmptyStr('osrmRoutingUrl');
+    final oAgent = nonEmptyStr('osmUserAgent');
+    if (oTile != null) {
+      _osmTileUrl = oTile;
+      if (persistLocally) unawaited(_saveString(_prefOsmTileUrl, oTile));
+    }
+    if (oKey != null) {
+      _osmApiKey = oKey;
+      if (persistLocally) unawaited(_saveString(_prefOsmApiKey, oKey));
+    }
+    if (oRoute != null) {
+      _osrmRoutingUrl = oRoute;
+      if (persistLocally) unawaited(_saveString(_prefOsrmRoutingUrl, oRoute));
+    }
+    if (oAgent != null) {
+      _osmUserAgent = oAgent;
+      if (persistLocally) unawaited(_saveString(_prefOsmUserAgent, oAgent));
+    }
+  }
+
+  /// Publishes current runtime settings to Cloud Firestore so every phone receives them.
+  static Future<({bool saved, String? error})> saveToCloud() async {
+    try {
+      if (Firebase.apps.isEmpty) {
+        return (saved: false, error: 'Firebase not initialized');
+      }
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      await FirebaseFirestore.instance
+          .collection(cloudCollection)
+          .doc(cloudDocId)
+          .set({
+        ...toCloudMap(),
+        if (uid.isNotEmpty) 'updatedBy': uid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 8));
+      _hasSyncedFromCloud = true;
+      return (saved: true, error: null);
+    } catch (e) {
+      return (saved: false, error: e.toString());
+    }
+  }
+
+  /// Pulls shared runtime settings from Cloud Firestore into memory & `SharedPreferences`.
+  static Future<bool> syncFromCloud() async {
+    try {
+      if (Firebase.apps.isEmpty) return false;
+      final snap = await FirebaseFirestore.instance
+          .collection(cloudCollection)
+          .doc(cloudDocId)
+          .get()
+          .timeout(const Duration(seconds: 5));
+      if (snap.exists && snap.data() != null) {
+        applyRemoteMap(snap.data()!);
+        _hasSyncedFromCloud = true;
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ensures Cloud settings are fetched if not yet cached locally on this phone.
+  static Future<void> ensureCloudConfigSynced() async {
+    if (hasGeminiKey && _hasSyncedFromCloud) return;
+    if (_pendingCloudSync != null) {
+      await _pendingCloudSync;
+      return;
+    }
+    final fut = syncFromCloud();
+    _pendingCloudSync = fut;
+    try {
+      await fut;
+    } finally {
+      _pendingCloudSync = null;
+    }
+  }
+
+  static void _attachFirestoreConfigStream() {
+    if (Firebase.apps.isEmpty) return;
+    _cloudConfigSub?.cancel();
+    _cloudConfigSub = FirebaseFirestore.instance
+        .collection(cloudCollection)
+        .doc(cloudDocId)
+        .snapshots()
+        .listen(
+      (snap) {
+        if (snap.exists && snap.data() != null) {
+          applyRemoteMap(snap.data()!);
+          _hasSyncedFromCloud = true;
+        }
+      },
+      onError: (_) {},
+    );
+  }
+
+  /// Starts initial cloud sync + real-time listeners (including post-login refresh
+  /// if Firestore rules require `request.auth != null` to read `app_config`).
+  static Future<void> syncFromCloudAndListen() async {
+    if (Firebase.apps.isEmpty) return;
+    if (!_listenersStarted) {
+      _listenersStarted = true;
+      _authSyncSub?.cancel();
+      _authSyncSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user != null) {
+          unawaited(syncFromCloud());
+          _attachFirestoreConfigStream();
+        }
+      });
+    }
+    _attachFirestoreConfigStream();
+    await syncFromCloud();
+  }
+
+  /// Resets in-memory state cleanly for isolated unit tests.
+  static void resetForTest() {
+    _customGeminiKey = null;
+    _selectedGeminiModel = null;
+    _darajaConsumerKey = null;
+    _darajaConsumerSecret = null;
+    _darajaPasskey = null;
+    _darajaShortCode = null;
+    _darajaSandbox = true;
+    _darajaCallbackUrl = null;
+    _telebirrAppId = null;
+    _telebirrAppKey = null;
+    _telebirrPublicKey = null;
+    _telebirrShortCode = null;
+    _telebirrSandbox = true;
+    _osmTileUrl = null;
+    _osmApiKey = null;
+    _osrmRoutingUrl = null;
+    _osmUserAgent = null;
+    _hasSyncedFromCloud = false;
   }
 }

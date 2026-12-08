@@ -106,6 +106,31 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
     _osmApiKeyCtrl = TextEditingController(text: ApiConfig.osmApiKey);
     _osrmRoutingUrlCtrl = TextEditingController(text: ApiConfig.osrmRoutingUrl);
     _osmUserAgentCtrl = TextEditingController(text: ApiConfig.osmUserAgent);
+
+    ApiConfig.syncFromCloud().then((synced) {
+      if (!mounted || !synced) return;
+      setState(() {
+        if (_geminiKeyCtrl.text.trim().isEmpty && ApiConfig.geminiApiKey.isNotEmpty) {
+          _geminiKeyCtrl.text = ApiConfig.geminiApiKey;
+        }
+        _selectedGeminiModel = ApiConfig.selectedGeminiModel;
+        if (_darajaConsumerKeyCtrl.text.trim().isEmpty && ApiConfig.darajaConsumerKey.isNotEmpty) {
+          _darajaConsumerKeyCtrl.text = ApiConfig.darajaConsumerKey;
+        }
+        if (_darajaConsumerSecretCtrl.text.trim().isEmpty && ApiConfig.darajaConsumerSecret.isNotEmpty) {
+          _darajaConsumerSecretCtrl.text = ApiConfig.darajaConsumerSecret;
+        }
+        if (_darajaPasskeyCtrl.text.trim().isEmpty && ApiConfig.darajaPasskey.isNotEmpty) {
+          _darajaPasskeyCtrl.text = ApiConfig.darajaPasskey;
+        }
+        if (_telebirrAppIdCtrl.text.trim().isEmpty && ApiConfig.telebirrAppId.isNotEmpty) {
+          _telebirrAppIdCtrl.text = ApiConfig.telebirrAppId;
+        }
+        if (_telebirrAppKeyCtrl.text.trim().isEmpty && ApiConfig.telebirrAppKey.isNotEmpty) {
+          _telebirrAppKeyCtrl.text = ApiConfig.telebirrAppKey;
+        }
+      });
+    });
   }
 
   @override
@@ -129,7 +154,7 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
     super.dispose();
   }
 
-  void _saveAllSettings() {
+  Future<void> _saveAllSettings() async {
     // 1. Gemini
     ApiConfig.customApiKey = _geminiKeyCtrl.text.trim();
     ApiConfig.selectedGeminiModel = _selectedGeminiModel;
@@ -160,11 +185,18 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
       userAgent: _osmUserAgentCtrl.text.trim(),
     );
 
+    final cloudRes = await ApiConfig.saveToCloud();
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('✅ System configuration saved & applied successfully!'),
-        backgroundColor: Colors.green,
-        duration: Duration(seconds: 3),
+      SnackBar(
+        content: Text(
+          cloudRes.saved
+              ? '✅ Saved locally & synced across all mobile devices!'
+              : 'Saved on this phone (Cloud sync skipped: ${cloudRes.error}).',
+        ),
+        backgroundColor: cloudRes.saved ? Colors.green : Colors.orange.shade800,
+        duration: const Duration(seconds: 3),
       ),
     );
 
@@ -195,12 +227,24 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
     if (!mounted) return;
 
     final models = (res['availableModels'] as List?)?.cast<String>() ?? [];
+    final success = res['success'] as bool? ?? false;
+
+    if (success && res['model'] != null) {
+      ApiConfig.selectedGeminiModel = res['model'] as String;
+    }
+
+    bool syncedCloud = false;
+    if (success) {
+      final cloudRes = await ApiConfig.saveToCloud();
+      syncedCloud = cloudRes.saved;
+    }
+    if (!mounted) return;
 
     setState(() {
       _testingConnection = false;
-      _testSuccess = res['success'] as bool? ?? false;
+      _testSuccess = success;
       _testStatusMessage = _testSuccess
-          ? '${res['message']} (Response: "${res['reply']}")'
+          ? '${res['message']} (Response: "${res['reply']}")${syncedCloud ? " • Synced to all devices!" : ""}'
           : '${res['message']}';
       if (models.isNotEmpty) {
         _availableGeminiModels = models;

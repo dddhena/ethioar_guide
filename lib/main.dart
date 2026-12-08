@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -47,7 +48,10 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     // Initialize Firebase with the generated platform-specific options.
-    _initialization = Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    _initialization = Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).then((app) {
+      unawaited(ApiConfig.syncFromCloudAndListen());
+      return app;
+    });
     ApiConfig.initialize();
     _themeService.initialize();
     JourneyPreferenceService.instance.initialize();

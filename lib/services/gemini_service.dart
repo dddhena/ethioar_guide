@@ -76,20 +76,22 @@ Suggest indoor/museum activities if weather is rainy or stormy.
 ''';
 
   static const _defaultModels = [
-    'gemini-3.6-flash',
-    'gemini-3.7-flash',
-    'gemini-3.8-flash',
     'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash',
     'gemini-flash',
   ];
 
   static List<String> _cachedModels = [];
   static DateTime? _lastModelFetchTime;
-  String _activeModel = 'gemini-3.6-flash';
+  String _activeModel = 'gemini-2.5-flash';
 
   /// Dynamically queries Google Generative Language API for models supporting generateContent.
   /// This ensures any new Gemini models released by Google in the future are discovered automatically.
   static Future<List<String>> listAvailableModels({String? apiKey}) async {
+    if (apiKey == null || apiKey.trim().isEmpty) {
+      await ApiConfig.ensureCloudConfigSynced();
+    }
     final key = apiKey ?? ApiConfig.geminiApiKey;
     if (key.trim().isEmpty) return [];
 
@@ -238,64 +240,79 @@ Suggest indoor/museum activities if weather is rainy or stormy.
     required String prompt,
     String mimeType = 'image/jpeg',
   }) async {
+    if (!ApiConfig.hasGeminiKey) {
+      await ApiConfig.ensureCloudConfigSynced();
+    }
     final key = ApiConfig.geminiApiKey;
     if (key.isEmpty) {
       return 'Pedestrian entrance and walking path confirmed. Continue forward.';
     }
 
-    final model = ApiConfig.selectedGeminiModel.isNotEmpty
+    final preferred = ApiConfig.selectedGeminiModel.isNotEmpty
         ? ApiConfig.selectedGeminiModel
-        : 'gemini-1.5-flash';
+        : 'gemini-2.5-flash';
+    final candidates = <String>{
+      preferred,
+      ..._defaultModels,
+    };
 
-    try {
-      final base64Image = base64Encode(bytes);
-      final url = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key',
-      );
-
-      final body = jsonEncode({
-        'contents': [
-          {
-            'role': 'user',
-            'parts': [
-              {'text': prompt},
-              {
-                'inline_data': {
-                  'mime_type': mimeType,
-                  'data': base64Image,
-                }
+    final base64Image = base64Encode(bytes);
+    final body = jsonEncode({
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': prompt},
+            {
+              'inline_data': {
+                'mime_type': mimeType,
+                'data': base64Image,
               }
-            ]
-          }
-        ],
-        'generationConfig': {
-          'maxOutputTokens': 200,
-          'temperature': 0.4,
+            }
+          ]
         }
-      });
+      ],
+      'generationConfig': {
+        'maxOutputTokens': 240,
+        'temperature': 0.4,
+      }
+    });
 
-      final res = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: body,
-      ).timeout(const Duration(seconds: 12));
+    for (final model in candidates) {
+      try {
+        final url = Uri.parse(
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key',
+        );
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final candidates = data['candidates'] as List?;
-        if (candidates != null && candidates.isNotEmpty) {
-          final firstCandidate = candidates[0];
-          final content = firstCandidate['content'];
-          if (content is Map && content['parts'] is List && (content['parts'] as List).isNotEmpty) {
-            final text = content['parts'][0]['text'] as String?;
-            if (text != null && text.trim().isNotEmpty) {
-              return text.trim();
+        final res = await http
+            .post(
+              url,
+              headers: {'Content-Type': 'application/json'},
+              body: body,
+            )
+            .timeout(const Duration(seconds: 12));
+
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final candidatesList = data['candidates'] as List?;
+          if (candidatesList != null && candidatesList.isNotEmpty) {
+            final firstCandidate = candidatesList[0];
+            final content = firstCandidate['content'];
+            if (content is Map && content['parts'] is List && (content['parts'] as List).isNotEmpty) {
+              final text = content['parts'][0]['text'] as String?;
+              if (text != null && text.trim().isNotEmpty) {
+                ApiConfig.selectedGeminiModel = model;
+                return text.trim();
+              }
             }
           }
         }
+        if (res.statusCode == 400 || res.statusCode == 401 || res.statusCode == 403) {
+          break;
+        }
+      } catch (e) {
+        print('[GeminiService] describeImage error ($model): $e');
       }
-    } catch (e) {
-      print('[GeminiService] describeImage error: $e');
     }
 
     return 'Entrance door identified. Walk straight towards doorway.';
@@ -307,6 +324,9 @@ Suggest indoor/museum activities if weather is rainy or stormy.
     required List<Landmark> allLandmarks,
     List<Map<String, String>> history = const [],
   }) async {
+    if (!ApiConfig.hasGeminiKey) {
+      await ApiConfig.ensureCloudConfigSynced();
+    }
     final apiKey = ApiConfig.geminiApiKey;
 
     if (!ApiConfig.hasGeminiKey) {
