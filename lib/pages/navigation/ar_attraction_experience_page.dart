@@ -21,6 +21,7 @@ import '../../widgets/place_image.dart';
 import '../../widgets/rating_review_section.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../ar/cultural_ar_camera_page.dart';
+import '../ar/heritage_3d_explorer_page.dart';
 import '../providers/provider_details_page.dart';
 import 'route_preview_page.dart';
 
@@ -1422,24 +1423,59 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Colors.white54),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                         ),
                         onPressed: _isScanningMarker ? null : _promptMarkerScanSource,
                         icon: _isScanningMarker
                             ? const SizedBox(
-                                width: 15,
-                                height: 15,
+                                width: 14,
+                                height: 14,
                                 child: CircularProgressIndicator(color: Colors.amberAccent, strokeWidth: 2),
                               )
-                            : const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                        label: Text(_isScanningMarker ? 'Analyzing...' : 'Scan Marker'),
+                            : const Icon(Icons.qr_code_scanner_rounded, size: 16),
+                        label: Text(
+                          _isScanningMarker ? 'Scan...' : 'Marker',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.amberAccent,
+                          side: const BorderSide(color: Colors.amberAccent),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                        ),
+                        onPressed: () {
+                          final base = _resolveLandmarkBaseLatLng();
+                          final targetLandmark = _resolvedLandmark ??
+                              Landmark(
+                                id: _galleryKey,
+                                name: _info.name,
+                                description: _info.description,
+                                latitude: base.latitude,
+                                longitude: base.longitude,
+                                city: _info.locationLabel,
+                                imageUrl: _info.heroImageUrl ?? '',
+                              );
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => Heritage3DExplorerPage(landmark: targetLandmark),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.view_in_ar_rounded, size: 16),
+                        label: const Text('3D View', overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: EthioColors.forest,
                           foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                         ),
                         onPressed: () {
                           Navigator.of(context).push(
@@ -1448,8 +1484,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                             ),
                           );
                         },
-                        icon: const Icon(Icons.auto_awesome, size: 18),
-                        label: const Text('AR Cultural Lens'),
+                        icon: const Icon(Icons.auto_awesome, size: 16),
+                        label: const Text('AR Lens', overflow: TextOverflow.ellipsis),
                       ),
                     ),
                   ],

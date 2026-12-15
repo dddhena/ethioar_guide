@@ -62,7 +62,7 @@ class Heritage3DLandmark {
           'Carved from a single block of red volcanic tuff into the shape of a Greek cross, Bete Giyorgis is widely considered the eighth wonder of the world. Standing 12 meters deep in a carved trench.',
       architecturalStyle: 'Monolithic Rock-Hewn Greek Cross',
       significance: 'UNESCO World Heritage Site since 1978. Pilgrimage center for Ethiopian Orthodox Christians.',
-      glbModelUrl: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+      glbModelUrl: '',
       thumbnailUrl: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80',
       ancientReconstructionNote:
           'Originally accessed through an intricate network of ceremonial trenches and acoustic subterranean catacombs, carved entirely with picks, chisels, and divine faith without a single brick or mortar.',
@@ -116,7 +116,7 @@ class Heritage3DLandmark {
           'A 24-meter-tall monolithic granite stele weighing 160 tonnes. It portrays a ten-storey high-rise building with false doors, decorative beam ends, and an arched apex representing cosmic celestial spheres.',
       architecturalStyle: 'Aksumite Monolithic Granodiorite',
       significance: 'Apex of ancient African stone engineering. Returned from Rome to Ethiopia in 2005.',
-      glbModelUrl: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+      glbModelUrl: '',
       thumbnailUrl: 'https://images.unsplash.com/photo-1587974925564-afea072b4b87?auto=format&fit=crop&w=800&q=80',
       ancientReconstructionNote:
           'Erected over royal underground tomb chambers, originally inlaid with bronze plaques and a gleaming golden disc reflecting morning sunlight across the ancient capital.',
@@ -170,7 +170,7 @@ class Heritage3DLandmark {
           'The Camelot of Africa. A 900-meter-long walled castle compound comprising palaces, churches, monasteries, and unique crenellated parapets blending Portuguese, Moorish, and Aksumite architectural traditions.',
       architecturalStyle: 'Gondarine Baroque Castle',
       significance: 'Seat of Ethiopian Emperors from 1636 until 1864. UNESCO World Heritage Site.',
-      glbModelUrl: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+      glbModelUrl: '',
       thumbnailUrl: 'https://images.unsplash.com/photo-1609137144813-7d8bfe2a0e44?auto=format&fit=crop&w=800&q=80',
       ancientReconstructionNote:
           'In the 1600s, this courtyard buzzed with royal courtiers, imperial guards on battlements, ceremonial lion cages, and vibrant banqueting halls adorned with Venetian glass mirrors.',
@@ -213,7 +213,7 @@ class Heritage3DLandmark {
           'Several hundred pieces of bone fossils representing 40% of the skeleton of a female of the hominin species Australopithecus afarensis. Discovered in 1974 at Hadar in the Awash Valley.',
       architecturalStyle: 'Paleoanthropological Fossil Remains',
       significance: 'Definitive proof of early bipedal locomotion (walking upright) among human ancestors.',
-      glbModelUrl: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+      glbModelUrl: '',
       thumbnailUrl: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=800&q=80',
       ancientReconstructionNote:
           '3.2 million years ago in the lush prehistoric Awash savanna, Lucy walked upright on two legs, combining small brain capacity with bipedal human-like hip and knee anatomy.',

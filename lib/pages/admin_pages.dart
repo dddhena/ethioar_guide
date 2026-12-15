@@ -3,7 +3,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/landmark.dart';
 import '../services/firestore_service.dart';
+import '../utils/kiri_3d_model_utils.dart';
 import '../widgets/app_scaffold.dart';
+import 'ar/heritage_3d_explorer_page.dart';
 import 'map_picker.dart';
 
 class AddLandmarkPage extends StatefulWidget {
@@ -31,21 +33,6 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
   bool _locationPicked = false;
   List<CulturalAttire> _selectedAttires = [];
   List<NativeAnimal> _selectedAnimals = [];
-
-  static const List<Map<String, String>> _sample3DModels = [
-    {
-      'title': 'Bete Giyorgis 3D (Lalibela)',
-      'url': 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
-    },
-    {
-      'title': 'Fasil Castle Keep 3D (Gondar)',
-      'url': 'https://modelviewer.dev/shared-assets/models/shishkebab.glb',
-    },
-    {
-      'title': 'Axum Obelisk Monolith 3D',
-      'url': 'https://modelviewer.dev/shared-assets/models/reflective-sphere.glb',
-    },
-  ];
 
   static const List<Map<String, String>> _sampleImages = [
     {
@@ -119,7 +106,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
       final city = _cityController.text;
       final category = _categoryController.text;
       final imageUrl = _imageUrlController.text.trim();
-      final site3dModelUrl = _site3dModelUrlController.text.trim();
+      final site3dModelUrl = Kiri3DModelUtils.extractUrlFromInput(_site3dModelUrlController.text);
       final entranceFee = double.tryParse(_entranceFeeController.text.trim()) ?? 0.0;
 
       if (widget.id != null) {
@@ -785,22 +772,23 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                     const Icon(Icons.view_in_ar_rounded, color: Colors.indigo, size: 20),
                     const SizedBox(width: 8),
                     Text(
-                      '3D View of the Site',
+                      '3D View of the Site (KIRI Engine)',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Provide a 3D model (.glb) so tourists can inspect and place the heritage site in real-world AR.',
+                  'Capture the landmark with KIRI Engine, then paste its 3D Share / Embed link or .glb/.gltf export URL below.',
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 SizedBox(height: isMobile ? 6 : 8),
                 TextFormField(
                   controller: _site3dModelUrlController,
+                  validator: Kiri3DModelUtils.validateAdminInput,
                   decoration: InputDecoration(
-                    labelText: '3D Site Model URL (.glb / .gltf)',
-                    hintText: 'https://.../model.glb',
+                    labelText: 'KIRI Engine 3D Link or .glb / .gltf URL',
+                    hintText: 'https://www.kiriengine.app/share/...',
                     prefixIcon: const Icon(Icons.threed_rotation),
                     suffixIcon: _site3dModelUrlController.text.isNotEmpty
                         ? IconButton(
@@ -811,28 +799,78 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
-                SizedBox(height: isMobile ? 4 : 6),
-                const Text('Or choose a heritage 3D model preset:', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                SizedBox(height: isMobile ? 4 : 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _sample3DModels.map((sample) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ActionChip(
-                          avatar: const Icon(Icons.architecture, size: 16),
-                          label: Text(sample['title']!, style: const TextStyle(fontSize: 11)),
-                          onPressed: () {
-                            setState(() {
-                              _site3dModelUrlController.text = sample['url']!;
-                            });
-                          },
-                        ),
+                if (_site3dModelUrlController.text.trim().isNotEmpty) ...[
+                  SizedBox(height: isMobile ? 6 : 8),
+                  Builder(
+                    builder: (context) {
+                      final normalized = Kiri3DModelUtils.extractUrlFromInput(_site3dModelUrlController.text);
+                      final sourceType = Kiri3DModelUtils.classifySource(normalized);
+                      final isPlaceholder = Kiri3DModelUtils.isPlaceholderDemoUrl(normalized);
+                      final isValid = !isPlaceholder &&
+                          (sourceType == Kiri3dSourceType.kiriShareOrWebViewer ||
+                              sourceType == Kiri3dSourceType.directGlbModel);
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isValid ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                                  size: 16,
+                                  color: isValid ? Colors.green : Colors.orange,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    isPlaceholder
+                                        ? 'Placeholder sample link detected. Paste a real KIRI Engine link.'
+                                        : sourceType == Kiri3dSourceType.directGlbModel
+                                            ? 'Direct .GLB / .GLTF 3D model detected'
+                                            : sourceType == Kiri3dSourceType.kiriShareOrWebViewer
+                                                ? (Kiri3DModelUtils.isKiriEngineUrl(normalized)
+                                                    ? 'KIRI Engine 3D scene link detected'
+                                                    : 'Interactive 3D viewer link detected')
+                                                : 'Enter a valid https:// KIRI Engine or .glb link',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isValid ? Colors.green.shade700 : Colors.orange.shade800,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isValid)
+                            TextButton.icon(
+                              onPressed: () {
+                                final previewLm = Landmark(
+                                  id: widget.id ?? 'preview',
+                                  name: _nameController.text.trim().isNotEmpty
+                                      ? _nameController.text.trim()
+                                      : 'Landmark 3D Preview',
+                                  description: _descriptionController.text.trim(),
+                                  latitude: double.tryParse(_latitudeController.text.trim()) ?? 0,
+                                  longitude: double.tryParse(_longitudeController.text.trim()) ?? 0,
+                                  city: _cityController.text.trim(),
+                                  category: _categoryController.text.trim(),
+                                  imageUrl: _imageUrlController.text.trim(),
+                                  site3dModelUrl: normalized,
+                                );
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => Heritage3DExplorerPage(landmark: previewLm),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.visibility_outlined, size: 16),
+                              label: const Text('Preview 3D', style: TextStyle(fontSize: 12)),
+                            ),
+                        ],
                       );
-                    }).toList(),
+                    },
                   ),
-                ),
+                ],
 
                 SizedBox(height: isMobile ? 16 : 20),
                 // ── Cultural Clothes & Attire Section ────────────────────────

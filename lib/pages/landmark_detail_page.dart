@@ -16,7 +16,7 @@ import '../widgets/rating_review_section.dart';
 import 'guides/guides_list_page.dart';
 import 'navigation/ar_attraction_experience_page.dart';
 import 'navigation/route_preview_page.dart';
-import '../models/heritage_3d_landmark.dart';
+import '../utils/kiri_3d_model_utils.dart';
 import 'ar/heritage_3d_explorer_page.dart';
 
 class LandmarkDetailModeConfig {
@@ -277,21 +277,19 @@ class LandmarkDetailPage extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () {
-                  final match = Heritage3DLandmark.sampleHeritageModels.firstWhere(
-                    (m) =>
-                        m.name.toLowerCase().contains(landmark.name.toLowerCase()) ||
-                        landmark.name.toLowerCase().contains(m.name.toLowerCase()) ||
-                        (landmark.city.isNotEmpty && m.location.toLowerCase().contains(landmark.city.toLowerCase())),
-                    orElse: () => Heritage3DLandmark.sampleHeritageModels.first,
-                  );
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => Heritage3DExplorerPage(initialLandmark: match),
+                      builder: (_) => Heritage3DExplorerPage(landmark: landmark),
                     ),
                   );
                 },
                 icon: const Icon(Icons.view_in_ar_rounded),
-                label: const Text('Explore in 3D & AR Time-Machine', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(
+                  Kiri3DModelUtils.resolveRealModelUrl(landmark.site3dModelUrl).isNotEmpty
+                      ? 'Explore Real 3D View (KIRI Engine)'
+                      : 'Explore 3D View (KIRI Engine)',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               )
             else
               ElevatedButton.icon(

@@ -94,8 +94,17 @@ class _ARGuidePageState extends State<ARGuidePage> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('${lm.latitude.toStringAsFixed(3)}, ${lm.longitude.toStringAsFixed(3)}'),
-                                const SizedBox(width: 8),
+                                IconButton(
+                                  tooltip: 'Open KIRI Engine 3D View',
+                                  icon: const Icon(Icons.view_in_ar_rounded, color: Color(0xFFC76D52)),
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => Heritage3DExplorerPage(landmark: lm),
+                                      ),
+                                    );
+                                  },
+                                ),
                                 IconButton(
                                   icon: const Icon(Icons.map),
                                   onPressed: () {

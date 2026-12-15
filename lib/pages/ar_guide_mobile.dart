@@ -9,7 +9,7 @@ import 'package:ar_flutter_plugin/managers/ar_location_manager.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 import '../services/firestore_service.dart';
 import '../models/landmark.dart';
-import '../models/heritage_3d_landmark.dart';
+import '../utils/kiri_3d_model_utils.dart';
 import 'ar/heritage_3d_explorer_page.dart';
 
 class ARGuidePage extends StatefulWidget {
@@ -73,9 +73,13 @@ class _ARGuidePageState extends State<ARGuidePage> {
 
       for (var i = 0; i < _landmarks.length; i++) {
         final lm = _landmarks[i];
+        final realUrl = Kiri3DModelUtils.resolveRealModelUrl(lm.site3dModelUrl);
+        if (Kiri3DModelUtils.classifySource(realUrl) != Kiri3dSourceType.directGlbModel) {
+          continue;
+        }
         final node = ARNode(
           type: NodeType.webGLB,
-          uri: "https://modelviewer.dev/shared-assets/models/Astronaut.glb",
+          uri: realUrl,
           scale: vm.Vector3(0.2, 0.2, 0.2),
           position: vm.Vector3(0.0, 0.0, -1.5 - i * 1.5),
           rotation: vm.Vector4(1, 0, 0, 0),
@@ -90,12 +94,6 @@ class _ARGuidePageState extends State<ARGuidePage> {
         final tappedName = nodeNames.first;
         final lm = nodeLandmark[tappedName];
         if (lm != null && mounted) {
-          final match = Heritage3DLandmark.sampleHeritageModels.firstWhere(
-            (m) =>
-                m.name.toLowerCase().contains(lm.name.toLowerCase()) ||
-                lm.name.toLowerCase().contains(m.name.toLowerCase()),
-            orElse: () => Heritage3DLandmark.sampleHeritageModels.first,
-          );
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('${lm.name}: ${lm.description}'),
@@ -104,7 +102,7 @@ class _ARGuidePageState extends State<ARGuidePage> {
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => Heritage3DExplorerPage(initialLandmark: match),
+                      builder: (_) => Heritage3DExplorerPage(landmark: lm),
                     ),
                   );
                 },
@@ -228,6 +226,14 @@ class _ARGuidePageState extends State<ARGuidePage> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
+                    trailing: const Icon(Icons.view_in_ar_rounded, color: Colors.amberAccent),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => Heritage3DExplorerPage(landmark: lm),
+                        ),
+                      );
+                    },
                   ),
                 );
               },
