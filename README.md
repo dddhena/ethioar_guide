@@ -1,17 +1,26 @@
-# ethioar_guide
+# EthioAR Guide 🇪🇹
 
-A new Flutter project.
+An augmented reality (AR) tourism and landmark guide built with **Flutter** and **Firebase**. EthioAR Guide helps users explore Ethiopian landmarks with 3D models, discover nearby services, and manage content through a responsive admin dashboard.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## ✨ Features
 
-A few resources to get you started if this is your first Flutter project:
+- **Augmented Reality (AR) Landmark Viewing:** Explore interactive 3D models of landmarks rendered directly in your environment (including 3D modeling created with Kiri).
+- **Nearby Services Discovery:** Find useful nearby services around landmarks to help visitors navigate and plan their trip.
+- **Responsive Admin Dashboard:** Manage landmarks, models, and app content through a responsive admin interface.
+- **Cross-Platform Support:** Built on Flutter with targets configured for Android, iOS, Web, Windows, macOS, and Linux.
+- **Firebase Backend:** Cloud-backed data and app services integrated via Firebase.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🛠️ Tech Stack
+
+- **Framework:** [Flutter](https://flutter.dev/) (Dart)
+- **Backend:** [Firebase](https://firebase.google.com/)
+- **AR & 3D:** Flutter AR plugin *(replace with your specific package, e.g., `ar_flutter_plugin`)* + 3D models (Kiri)
+- **Languages:** Dart (92.3%), HTML (5.6%), C++ (1.1%), CMake (0.8%), Swift (0.1%), C (0.1%)
+
+---
+
+
