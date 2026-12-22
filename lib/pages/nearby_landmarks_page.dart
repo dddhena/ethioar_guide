@@ -383,151 +383,203 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
     );
   }
 
+  void _openRoutePreview(Landmark lm) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RoutePreviewPage(
+          destinationLandmark: lm,
+          destinationTitle: lm.name,
+          customStartLocation: LatLng(_currentLat, _currentLon),
+          contextMode: JourneyPreferenceService.instance.isGuidedMode
+              ? JourneyContext.guidedJourney
+              : JourneyContext.arDiscovery,
+        ),
+      ),
+    );
+  }
+
   Widget _buildNearbyLandmarkCard(NearbyLandmark item) {
     final lm = item.landmark;
+    final hasVideo = lm.videoUrl.trim().isNotEmpty;
+    final has3d = lm.site3dModelUrl.trim().isNotEmpty;
+    final photoCount = (lm.imageUrl.trim().isNotEmpty ? 1 : 0) + lm.galleryUrls.length;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6.0),
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lm.name,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: InkWell(
+        onTap: () => _openRoutePreview(lm),
+        child: Padding(
+          padding: const EdgeInsets.all(14.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (lm.imageUrl.trim().isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        lm.imageUrl.trim(),
+                        width: 64,
+                        height: 64,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 64,
+                          height: 64,
+                          color: Colors.teal.shade50,
+                          child: const Icon(Icons.place, color: Colors.teal),
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        lm.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lm.name,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          lm.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.teal.shade100,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.teal.shade300),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.place, size: 14, color: Colors.teal),
+                        const SizedBox(width: 4),
+                        Text(
+                          item.formattedDistance,
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal.shade900),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'Direction: ${item.direction}',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Colors.grey.shade800),
+                    ),
+                  ),
+                  if (photoCount > 0)
+                    _mediaBadge(Icons.photo_library_outlined, '$photoCount Photo${photoCount == 1 ? '' : 's'}', Colors.teal),
+                  if (hasVideo)
+                    _mediaBadge(Icons.play_circle_outline, 'Video', Colors.deepPurple),
+                  if (has3d)
+                    _mediaBadge(Icons.view_in_ar_rounded, '3D', Colors.amber.shade800),
+                ],
+              ),
+              const Divider(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (!JourneyPreferenceService.instance.isGuidedMode) ...[
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        visualDensity: VisualDensity.compact,
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.teal.shade100,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.teal.shade300),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.place, size: 14, color: Colors.teal),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.formattedDistance,
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal.shade900),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'Direction: ${item.direction}',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.grey.shade800),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${lm.latitude.toStringAsFixed(3)}, ${lm.longitude.toStringAsFixed(3)}',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
-                ),
-              ],
-            ),
-            const Divider(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (!JourneyPreferenceService.instance.isGuidedMode) ...[
+                      icon: const Icon(Icons.explore, size: 14),
+                      label: const Text('AR View', style: TextStyle(fontSize: 11)),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CameraPreviewPage(initialLandmark: lm),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       visualDensity: VisualDensity.compact,
                     ),
-                    icon: const Icon(Icons.explore, size: 14),
-                    label: const Text('AR View', style: TextStyle(fontSize: 11)),
+                    icon: const Icon(Icons.map, size: 14),
+                    label: const Text('Map', style: TextStyle(fontSize: 11)),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => CameraPreviewPage(initialLandmark: lm),
+                          builder: (_) => MapPickerPage(
+                            initialPosition: LatLng(lm.latitude, lm.longitude),
+                            readOnly: true,
+                          ),
                         ),
                       );
                     },
                   ),
                   const SizedBox(width: 6),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.route_rounded, size: 14),
+                    label: const Text('Preview & AR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    onPressed: () => _openRoutePreview(lm),
+                  ),
                 ],
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.map, size: 14),
-                  label: const Text('Map', style: TextStyle(fontSize: 11)),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => MapPickerPage(
-                          initialPosition: LatLng(lm.latitude, lm.longitude),
-                          readOnly: true,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 6),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.route_rounded, size: 14),
-                  label: const Text('Route Preview', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => RoutePreviewPage(
-                          destinationLandmark: lm,
-                          destinationTitle: lm.name,
-                          customStartLocation: LatLng(_currentLat, _currentLon),
-                          contextMode: JourneyPreferenceService.instance.isGuidedMode
-                              ? JourneyContext.guidedJourney
-                              : JourneyContext.arDiscovery,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _mediaBadge(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: color),
+          ),
+        ],
       ),
     );
   }

@@ -197,6 +197,8 @@ class FirestoreService {
     String imageUrl = '',
     double entranceFee = 0.0,
     String site3dModelUrl = '',
+    String videoUrl = '',
+    List<String> galleryUrls = const [],
     List<CulturalAttire> culturalAttires = const [],
     List<NativeAnimal> nativeAnimals = const [],
   }) async {
@@ -210,6 +212,8 @@ class FirestoreService {
       'imageUrl': imageUrl,
       'entranceFee': entranceFee,
       'site3dModelUrl': site3dModelUrl.trim(),
+      'videoUrl': videoUrl.trim(),
+      'galleryUrls': galleryUrls.map((u) => u.trim()).where((u) => u.isNotEmpty).toList(),
       'culturalAttires': culturalAttires.map((a) => a.toMap()).toList(),
       'nativeAnimals': nativeAnimals.map((a) => a.toMap()).toList(),
       'rating': 4.0,
@@ -238,6 +242,8 @@ class FirestoreService {
     double? popularityScore,
     double? entranceFee,
     String? site3dModelUrl,
+    String? videoUrl,
+    List<String>? galleryUrls,
     List<CulturalAttire>? culturalAttires,
     List<NativeAnimal>? nativeAnimals,
   }) async {
@@ -256,6 +262,10 @@ class FirestoreService {
     if (popularityScore != null) data['popularityScore'] = popularityScore;
     if (entranceFee != null) data['entranceFee'] = entranceFee;
     if (site3dModelUrl != null) data['site3dModelUrl'] = site3dModelUrl.trim();
+    if (videoUrl != null) data['videoUrl'] = videoUrl.trim();
+    if (galleryUrls != null) {
+      data['galleryUrls'] = galleryUrls.map((u) => u.trim()).where((u) => u.isNotEmpty).toList();
+    }
     if (culturalAttires != null) {
       data['culturalAttires'] = culturalAttires.map((a) => a.toMap()).toList();
     }

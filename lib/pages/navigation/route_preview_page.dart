@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../models/landmark.dart';
 import '../../models/tour_package.dart';
 import '../../services/location_service.dart';
 import '../../services/routing_service.dart';
+import '../../services/theme_service.dart';
 import '../../theme/ethio_theme.dart';
+import '../../widgets/navigation/destination_preview_showcase.dart';
 import '../../widgets/navigation/route_map_viewer.dart';
 import 'ar_realtime_navigation_page.dart';
 import '../guides/guides_list_page.dart';
@@ -41,7 +44,10 @@ class RoutePreviewPage extends StatefulWidget {
 
 class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerProviderStateMixin {
   final RoutingService _routingService = RoutingService();
-  
+  final ThemeService _themeService = ThemeService();
+  final DraggableScrollableController _sheetController = DraggableScrollableController();
+
+  late bool _isMoodfulMode;
   TravelMode _travelMode = TravelMode.driving;
   bool _isLoadingRoute = true;
   bool _isLocatingUser = false;
@@ -67,12 +73,15 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   @override
   void initState() {
     super.initState();
+    _isMoodfulMode = _themeService.isDarkMode ||
+        widget.contextMode == JourneyContext.arDiscovery;
     _initializeLocationsAndRoute();
   }
 
   @override
   void dispose() {
     _animationTimer?.cancel();
+    _sheetController.dispose();
     super.dispose();
   }
 
@@ -642,17 +651,58 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     );
   }
 
+  void _toggleMoodfulMode() {
+    setState(() => _isMoodfulMode = !_isMoodfulMode);
+  }
+
+  void _expandDestinationSheet() {
+    if (_sheetController.isAttached) {
+      _sheetController.animateTo(
+        0.78,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
+    final mood = _isMoodfulMode;
 
     return Scaffold(
-      backgroundColor: EthioColors.cream,
+      backgroundColor: mood ? const Color(0xFF0A0F14) : EthioColors.cream,
       appBar: AppBar(
         title: const Text('Preview Your Journey'),
-        backgroundColor: Colors.white,
-        elevation: 1,
+        backgroundColor: mood ? const Color(0xFF0E151E) : Colors.white,
+        foregroundColor: mood ? Colors.white : EthioColors.charcoal,
+        elevation: mood ? 0 : 1,
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: ActionChip(
+              avatar: Icon(
+                mood ? Icons.nights_stay_rounded : Icons.wb_sunny_rounded,
+                size: 16,
+                color: mood ? Colors.amberAccent : EthioColors.earth,
+              ),
+              label: Text(
+                mood ? 'Moodful' : 'Day',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: mood ? Colors.white : EthioColors.charcoal,
+                ),
+              ),
+              backgroundColor: mood
+                  ? Colors.white.withValues(alpha: 0.1)
+                  : EthioColors.sand,
+              side: BorderSide(
+                color: mood ? Colors.white24 : EthioColors.divider,
+              ),
+              onPressed: _toggleMoodfulMode,
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh Route',
@@ -665,78 +715,242 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildSplitDesktopLayout() {
-    return Row(
-      children: [
-        // Left Sidebar: Route Information, Controls & Maneuvers
-        SizedBox(
-          width: 440,
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: SingleChildScrollView(
-              child: _buildRouteControlDetails(isDesktop: true),
+    final mood = _isMoodfulMode;
+    return Container(
+      decoration: mood
+          ? const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF090E14), Color(0xFF0E1A20)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            )
+          : null,
+      child: Row(
+        children: [
+          // Left Sidebar: Google-Maps-style Place Preview + Route Controls
+          SizedBox(
+            width: 470,
+            child: Container(
+              color: mood ? const Color(0xFF0E151E) : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+              child: SingleChildScrollView(
+                child: _buildRouteControlDetails(isDesktop: true),
+              ),
             ),
           ),
-        ),
-        const VerticalDivider(width: 1, color: EthioColors.divider),
-        // Right Side: Interactive Map with Style Options
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: _buildMapSection(),
+          VerticalDivider(
+            width: 1,
+            color: mood ? Colors.white12 : EthioColors.divider,
           ),
-        ),
-      ],
+          // Right Side: Interactive Map
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: _buildMapSection(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildMobileLayout() {
-    return Column(
+    final mood = _isMoodfulMode;
+    final summaryText = _routeResult != null
+        ? _routeResult!.formattedSummary
+        : (_isLoadingRoute ? 'Calculating precise route...' : 'Route preview ready');
+
+    return Stack(
       children: [
-        // Top Header Summary
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: _buildHeaderSummary(),
+        // 1. Full-Bleed Interactive Map (Google Maps style)
+        Positioned.fill(
+          bottom: MediaQuery.of(context).size.height * 0.16,
+          child: _buildMapSection(),
         ),
-        // Full Interactive Map
-        Expanded(
-          flex: 5,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: _buildMapSection(),
-          ),
-        ),
-        // Bottom Controls Sheet
-        Expanded(
-          flex: 4,
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              boxShadow: [
-                BoxShadow(
-                  color: EthioColors.cardShadow,
-                  blurRadius: 10,
-                  offset: Offset(0, -3),
+
+        // 2. Floating Top Glass Destination & Distance Pill
+        Positioned(
+          top: 10,
+          left: 12,
+          right: 12,
+          child: GestureDetector(
+            onTap: _expandDestinationSheet,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: mood
+                        ? const Color(0xFF0E1620).withValues(alpha: 0.84)
+                        : Colors.white.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: mood
+                          ? Colors.greenAccent.withValues(alpha: 0.28)
+                          : EthioColors.divider,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: mood ? 0.35 : 0.12),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: (widget.contextMode == JourneyContext.arDiscovery
+                                  ? EthioColors.forestLight
+                                  : EthioColors.terracotta)
+                              .withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          widget.contextMode == JourneyContext.arDiscovery
+                              ? Icons.view_in_ar_rounded
+                              : Icons.route_rounded,
+                          size: 18,
+                          color: mood ? Colors.greenAccent : EthioColors.forest,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _getDestinationName(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: mood ? Colors.white : EthioColors.charcoal,
+                              ),
+                            ),
+                            Text(
+                              summaryText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: mood ? Colors.cyanAccent : EthioColors.forest,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: mood
+                              ? Colors.white.withValues(alpha: 0.1)
+                              : EthioColors.sand,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.keyboard_arrow_up_rounded,
+                              size: 16,
+                              color: mood ? Colors.white : EthioColors.charcoal,
+                            ),
+                            Text(
+                              'Info',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: mood ? Colors.white : EthioColors.charcoal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: _buildRouteControlDetails(isDesktop: false),
+              ),
             ),
           ),
+        ),
+
+        // 3. Google Maps-style Draggable Bottom Sheet (Media + AR + Route Controls)
+        DraggableScrollableSheet(
+          controller: _sheetController,
+          initialChildSize: 0.48,
+          minChildSize: 0.22,
+          maxChildSize: 0.92,
+          snap: true,
+          snapSizes: const [0.22, 0.48, 0.90],
+          builder: (context, scrollController) {
+            return ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: mood
+                        ? const Color(0xFF0D141C).withValues(alpha: 0.94)
+                        : Colors.white.withValues(alpha: 0.98),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                    border: Border(
+                      top: BorderSide(
+                        color: mood
+                            ? Colors.greenAccent.withValues(alpha: 0.28)
+                            : EthioColors.divider,
+                        width: 1.2,
+                      ),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: mood ? 0.55 : 0.16),
+                        blurRadius: 20,
+                        offset: const Offset(0, -6),
+                      ),
+                    ],
+                  ),
+                  child: ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 44,
+                          height: 4.5,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: mood ? Colors.white24 : Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                      _buildRouteControlDetails(isDesktop: false),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ],
     );
   }
 
   Widget _buildHeaderSummary() {
+    final mood = _isMoodfulMode;
     final destName = _getDestinationName();
     final summaryText = _routeResult != null
         ? _routeResult!.formattedSummary
-        : (_isLoadingRoute ? 'Calculating precise route...' : '2.4 km • approximately 8 min');
+        : (_isLoadingRoute ? 'Calculating precise route...' : 'Route preview ready');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -747,8 +961,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: widget.contextMode == JourneyContext.arDiscovery
-                    ? EthioColors.forest.withValues(alpha: 0.12)
-                    : EthioColors.terracotta.withValues(alpha: 0.12),
+                    ? EthioColors.forestLight.withValues(alpha: mood ? 0.22 : 0.12)
+                    : EthioColors.terracotta.withValues(alpha: mood ? 0.22 : 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -760,7 +974,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                         : Icons.groups_rounded,
                     size: 14,
                     color: widget.contextMode == JourneyContext.arDiscovery
-                        ? EthioColors.forest
+                        ? (mood ? Colors.greenAccent : EthioColors.forest)
                         : EthioColors.terracotta,
                   ),
                   const SizedBox(width: 4),
@@ -772,7 +986,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: widget.contextMode == JourneyContext.arDiscovery
-                          ? EthioColors.forest
+                          ? (mood ? Colors.greenAccent : EthioColors.forest)
                           : EthioColors.terracotta,
                     ),
                   ),
@@ -780,34 +994,46 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               ),
             ),
             const Spacer(),
-            const Icon(Icons.verified_rounded, size: 16, color: EthioColors.forest),
+            Icon(
+              Icons.verified_rounded,
+              size: 16,
+              color: mood ? Colors.greenAccent : EthioColors.forest,
+            ),
             const SizedBox(width: 4),
-            const Text(
-              'OpenStreetMap Road Network',
-              style: TextStyle(fontSize: 11, color: EthioColors.muted, fontWeight: FontWeight.w500),
+            Text(
+              'OpenStreetMap Network',
+              style: TextStyle(
+                fontSize: 11,
+                color: mood ? Colors.white60 : EthioColors.muted,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
           destName,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: EthioColors.charcoal,
+            color: mood ? Colors.white : EthioColors.charcoal,
           ),
         ),
         const SizedBox(height: 4),
         Row(
           children: [
-            const Icon(Icons.route_rounded, size: 16, color: EthioColors.forest),
+            Icon(
+              Icons.route_rounded,
+              size: 16,
+              color: mood ? Colors.cyanAccent : EthioColors.forest,
+            ),
             const SizedBox(width: 6),
             Text(
               summaryText,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: EthioColors.charcoal,
+                color: mood ? Colors.cyanAccent : EthioColors.charcoal,
               ),
             ),
           ],
@@ -817,21 +1043,27 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildMapSection() {
+    final mood = _isMoodfulMode;
     if (_isLoadingRoute) {
       return Container(
         decoration: BoxDecoration(
-          color: EthioColors.sand,
+          color: mood ? const Color(0xFF0E1620) : EthioColors.sand,
           borderRadius: BorderRadius.circular(24),
         ),
-        child: const Center(
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: EthioColors.forest),
-              SizedBox(height: 16),
+              CircularProgressIndicator(
+                color: mood ? Colors.greenAccent : EthioColors.forest,
+              ),
+              const SizedBox(height: 16),
               Text(
                 'Calculating Road Geometry & Distance...',
-                style: TextStyle(fontWeight: FontWeight.w600, color: EthioColors.earth),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: mood ? Colors.white70 : EthioColors.earth,
+                ),
               ),
             ],
           ),
@@ -858,12 +1090,21 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildOriginDestinationCard() {
+    final mood = _isMoodfulMode;
+    final cardBg = mood
+        ? Colors.white.withValues(alpha: 0.05)
+        : const Color(0xFFFBF8F2);
+    final border = mood ? Colors.white12 : EthioColors.divider;
+    final titleColor = mood ? Colors.white : EthioColors.charcoal;
+    final labelColor = mood ? Colors.white54 : EthioColors.muted;
+    final accent = mood ? Colors.greenAccent : EthioColors.forest;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF8F2),
+        color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: EthioColors.divider),
+        border: Border.all(color: border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -873,13 +1114,15 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: _isUsingCurrentLocation ? EthioColors.forest.withValues(alpha: 0.15) : EthioColors.sand,
+                  color: _isUsingCurrentLocation
+                      ? accent.withValues(alpha: 0.16)
+                      : (mood ? Colors.white10 : EthioColors.sand),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   _isUsingCurrentLocation ? Icons.my_location_rounded : Icons.place_outlined,
                   size: 16,
-                  color: _isUsingCurrentLocation ? EthioColors.forest : EthioColors.charcoal,
+                  color: _isUsingCurrentLocation ? accent : titleColor,
                 ),
               ),
               const SizedBox(width: 8),
@@ -889,32 +1132,32 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   children: [
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           'STARTING POINT',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.5,
-                            color: EthioColors.muted,
+                            color: labelColor,
                           ),
                         ),
                         const SizedBox(width: 6),
                         if (_isLocatingUser) ...[
-                          const SizedBox(
+                          SizedBox(
                             width: 10,
                             height: 10,
-                            child: CircularProgressIndicator(strokeWidth: 1.5, color: EthioColors.forest),
+                            child: CircularProgressIndicator(strokeWidth: 1.5, color: accent),
                           ),
                         ] else if (_isUsingCurrentLocation) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: EthioColors.forest.withValues(alpha: 0.15),
+                              color: accent.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Live GPS',
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: EthioColors.forest),
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: accent),
                             ),
                           ),
                         ],
@@ -923,10 +1166,10 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                     const SizedBox(height: 2),
                     Text(
                       _startLocationName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: EthioColors.charcoal,
+                        color: titleColor,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -941,7 +1184,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       visualDensity: VisualDensity.compact,
-                      foregroundColor: EthioColors.forest,
+                      foregroundColor: accent,
                     ),
                     icon: const Icon(Icons.edit_location_alt_rounded, size: 16),
                     label: const Text('Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
@@ -949,12 +1192,12 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   ),
                   IconButton(
                     icon: _isLocatingUser
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: EthioColors.forest),
+                            child: CircularProgressIndicator(strokeWidth: 2, color: accent),
                           )
-                        : const Icon(Icons.gps_fixed_rounded, size: 18, color: EthioColors.forest),
+                        : Icon(Icons.gps_fixed_rounded, size: 18, color: accent),
                     tooltip: 'Reset to Live GPS',
                     onPressed: _isLocatingUser ? null : _refreshCurrentLocation,
                   ),
@@ -969,7 +1212,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                 Container(
                   width: 2,
                   height: 18,
-                  color: EthioColors.divider,
+                  color: border,
                 ),
                 const SizedBox(width: 10),
                 InkWell(
@@ -978,18 +1221,18 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: mood ? Colors.white10 : Colors.white,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: EthioColors.divider),
+                      border: Border.all(color: border),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.swap_vert_rounded, size: 14, color: EthioColors.forest),
-                        SizedBox(width: 4),
+                        Icon(Icons.swap_vert_rounded, size: 14, color: accent),
+                        const SizedBox(width: 4),
                         Text(
                           'Swap Direction',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: EthioColors.charcoal),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: titleColor),
                         ),
                       ],
                     ),
@@ -1003,13 +1246,13 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.12),
+                  color: Colors.redAccent.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.location_on_rounded,
                   size: 16,
-                  color: Colors.red,
+                  color: Colors.redAccent,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1017,22 +1260,22 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'DESTINATION',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
-                        color: EthioColors.muted,
+                        color: labelColor,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _getDestinationName(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: EthioColors.charcoal,
+                        color: titleColor,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1048,13 +1291,29 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildRouteControlDetails({required bool isDesktop}) {
+    final mood = _isMoodfulMode;
+    final routeSummary = _routeResult != null
+        ? _routeResult!.formattedSummary
+        : (_isLoadingRoute ? 'Calculating route...' : '');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (isDesktop) ...[
           _buildHeaderSummary(),
-          const Divider(height: 32, color: EthioColors.divider),
+          Divider(height: 26, color: mood ? Colors.white12 : EthioColors.divider),
         ],
+
+        // 0. Google Maps-style Destination Rich Media & AR Showcase
+        DestinationPreviewShowcase(
+          landmark: widget.destinationLandmark,
+          destinationTitle: _getDestinationName(),
+          routeSummary: routeSummary,
+          isMoodful: mood,
+          showArActions: widget.contextMode == JourneyContext.arDiscovery,
+        ),
+
+        Divider(height: 28, color: mood ? Colors.white12 : EthioColors.divider),
 
         // 1. Origin & Destination Summary Card
         _buildOriginDestinationCard(),
@@ -1062,13 +1321,13 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         const SizedBox(height: 16),
 
         // 2. Transportation Mode Selector
-        const Text(
+        Text(
           'TRANSPORTATION MODE',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.8,
-            color: EthioColors.muted,
+            color: mood ? Colors.white60 : EthioColors.muted,
           ),
         ),
         const SizedBox(height: 10),
@@ -1100,11 +1359,13 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildTransportationSelector() {
+    final mood = _isMoodfulMode;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: EthioColors.sand,
+        color: mood ? Colors.white.withValues(alpha: 0.06) : EthioColors.sand,
         borderRadius: BorderRadius.circular(16),
+        border: mood ? Border.all(color: Colors.white12) : null,
       ),
       child: Row(
         children: [
@@ -1136,6 +1397,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     required String label,
     required bool isSelected,
   }) {
+    final mood = _isMoodfulMode;
+    final unselectedColor = mood ? Colors.white70 : EthioColors.charcoal;
     return InkWell(
       onTap: () => _onModeChanged(mode),
       borderRadius: BorderRadius.circular(12),
@@ -1143,7 +1406,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? EthioColors.forest : Colors.transparent,
+          color: isSelected
+              ? (mood ? EthioColors.forestLight : EthioColors.forest)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           boxShadow: isSelected
               ? [
@@ -1161,7 +1426,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             Icon(
               icon,
               size: 20,
-              color: isSelected ? Colors.white : EthioColors.charcoal,
+              color: isSelected ? Colors.white : unselectedColor,
             ),
             const SizedBox(width: 8),
             Text(
@@ -1169,7 +1434,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: isSelected ? Colors.white : EthioColors.charcoal,
+                color: isSelected ? Colors.white : unselectedColor,
               ),
             ),
           ],
@@ -1179,12 +1444,14 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildAnimationControlsCard() {
+    final mood = _isMoodfulMode;
+    final accent = mood ? Colors.greenAccent : EthioColors.forest;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF8F2),
+        color: mood ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFFBF8F2),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: EthioColors.divider),
+        border: Border.all(color: mood ? Colors.white12 : EthioColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1194,13 +1461,13 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: EthioColors.forestLight.withValues(alpha: 0.15),
+                  color: accent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.smart_display_rounded, color: EthioColors.forest, size: 18),
+                child: Icon(Icons.smart_display_rounded, color: accent, size: 18),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1210,12 +1477,15 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
-                        color: EthioColors.forest,
+                        color: accent,
                       ),
                     ),
                     Text(
                       'Watch how the journey will look before you start.',
-                      style: TextStyle(fontSize: 11, color: EthioColors.muted),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: mood ? Colors.white60 : EthioColors.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -1229,8 +1499,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             child: LinearProgressIndicator(
               value: _animationProgress,
               minHeight: 6,
-              backgroundColor: EthioColors.divider,
-              valueColor: const AlwaysStoppedAnimation<Color>(EthioColors.forest),
+              backgroundColor: mood ? Colors.white12 : EthioColors.divider,
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),
           const SizedBox(height: 12),
@@ -1239,7 +1509,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             children: [
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: EthioColors.forest,
+                  backgroundColor: mood ? EthioColors.forestLight : EthioColors.forest,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1257,10 +1527,10 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               const SizedBox(width: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: EthioColors.charcoal,
+                  foregroundColor: mood ? Colors.white : EthioColors.charcoal,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  side: const BorderSide(color: EthioColors.divider),
+                  side: BorderSide(color: mood ? Colors.white24 : EthioColors.divider),
                 ),
                 onPressed: _restartAnimation,
                 child: const Row(
@@ -1286,6 +1556,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildSpeedChip(double speed) {
+    final mood = _isMoodfulMode;
     final isSelected = _playbackSpeed == speed;
     return InkWell(
       onTap: () => _setSpeed(speed),
@@ -1293,7 +1564,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? EthioColors.charcoal : EthioColors.sand,
+          color: isSelected
+              ? (mood ? Colors.greenAccent : EthioColors.charcoal)
+              : (mood ? Colors.white10 : EthioColors.sand),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
@@ -1301,7 +1574,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: isSelected ? Colors.white : EthioColors.charcoal,
+            color: isSelected
+                ? (mood ? const Color(0xFF0A141C) : Colors.white)
+                : (mood ? Colors.white70 : EthioColors.charcoal),
           ),
         ),
       ),
@@ -1309,12 +1584,13 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildGuidedTourSequenceCard() {
+    final mood = _isMoodfulMode;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: mood ? Colors.white.withValues(alpha: 0.05) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: EthioColors.divider),
+        border: Border.all(color: mood ? Colors.white12 : EthioColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1358,11 +1634,18 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     bool isFirst = false,
     bool isLast = false,
   }) {
+    final mood = _isMoodfulMode;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: isLast ? EthioColors.forest : EthioColors.stone),
+          Icon(
+            icon,
+            size: 16,
+            color: isLast
+                ? (mood ? Colors.greenAccent : EthioColors.forest)
+                : (mood ? Colors.white60 : EthioColors.stone),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1370,7 +1653,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: isLast ? FontWeight.bold : FontWeight.w500,
-                color: isLast ? EthioColors.forest : EthioColors.charcoal,
+                color: isLast
+                    ? (mood ? Colors.greenAccent : EthioColors.forest)
+                    : (mood ? Colors.white70 : EthioColors.charcoal),
               ),
             ),
           ),
@@ -1380,29 +1665,59 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   }
 
   Widget _buildTurnByTurnPreview() {
+    final mood = _isMoodfulMode;
     final steps = _routeResult?.steps ?? [];
+    final borderColor = mood ? Colors.white12 : EthioColors.divider;
     return ExpansionTile(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      iconColor: mood ? Colors.white70 : EthioColors.charcoal,
+      collapsedIconColor: mood ? Colors.white60 : EthioColors.charcoal,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: borderColor),
+      ),
       collapsedShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: EthioColors.divider),
+        side: BorderSide(color: borderColor),
       ),
       tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      leading: const Icon(Icons.turn_right_rounded, color: EthioColors.forest),
+      leading: Icon(
+        Icons.turn_right_rounded,
+        color: mood ? Colors.greenAccent : EthioColors.forest,
+      ),
       title: Text(
         'Turn-by-Turn Steps (${steps.length})',
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+          color: mood ? Colors.white : EthioColors.charcoal,
+        ),
       ),
-      subtitle: const Text(
+      subtitle: Text(
         'Road maneuvers & navigation guidance',
-        style: TextStyle(fontSize: 11, color: EthioColors.muted),
+        style: TextStyle(
+          fontSize: 11,
+          color: mood ? Colors.white60 : EthioColors.muted,
+        ),
       ),
       children: steps.map((step) {
         return ListTile(
           dense: true,
           leading: _getManeuverIcon(step.maneuverType),
-          title: Text(step.instruction, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          trailing: Text(step.formattedDistance, style: const TextStyle(fontSize: 12, color: EthioColors.muted)),
+          title: Text(
+            step.instruction,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: mood ? Colors.white : EthioColors.charcoal,
+            ),
+          ),
+          trailing: Text(
+            step.formattedDistance,
+            style: TextStyle(
+              fontSize: 12,
+              color: mood ? Colors.white60 : EthioColors.muted,
+            ),
+          ),
         );
       }).toList(),
     );

@@ -3,6 +3,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/landmark.dart';
 import '../services/firestore_service.dart';
+import '../utils/destination_video_utils.dart';
 import '../utils/kiri_3d_model_utils.dart';
 import '../widgets/app_scaffold.dart';
 import 'ar/heritage_3d_explorer_page.dart';
@@ -25,12 +26,15 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
   final _cityController = TextEditingController();
   final _categoryController = TextEditingController(text: 'heritage');
   final _imageUrlController = TextEditingController();
+  final _galleryUrlInputController = TextEditingController();
+  final _videoUrlController = TextEditingController();
   final _site3dModelUrlController = TextEditingController();
   final _entranceFeeController = TextEditingController(text: '0');
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
   bool _saving = false;
   bool _locationPicked = false;
+  List<String> _galleryUrls = [];
   List<CulturalAttire> _selectedAttires = [];
   List<NativeAnimal> _selectedAnimals = [];
 
@@ -67,6 +71,8 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
       _cityController.text = lm.city;
       _categoryController.text = lm.category;
       _imageUrlController.text = lm.imageUrl;
+      _videoUrlController.text = lm.videoUrl;
+      _galleryUrls = List.from(lm.galleryUrls);
       _site3dModelUrlController.text = lm.site3dModelUrl;
       _entranceFeeController.text = lm.entranceFee > 0 ? lm.entranceFee.toStringAsFixed(0) : '0';
       _latitudeController.text = lm.latitude.toString();
@@ -106,6 +112,8 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
       final city = _cityController.text;
       final category = _categoryController.text;
       final imageUrl = _imageUrlController.text.trim();
+      final videoUrl = DestinationVideoUtils.extractUrlFromInput(_videoUrlController.text);
+      final galleryUrls = List<String>.from(_galleryUrls);
       final site3dModelUrl = Kiri3DModelUtils.extractUrlFromInput(_site3dModelUrlController.text);
       final entranceFee = double.tryParse(_entranceFeeController.text.trim()) ?? 0.0;
 
@@ -121,6 +129,8 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
           imageUrl: imageUrl,
           entranceFee: entranceFee,
           site3dModelUrl: site3dModelUrl,
+          videoUrl: videoUrl,
+          galleryUrls: galleryUrls,
           culturalAttires: _selectedAttires,
           nativeAnimals: _selectedAnimals,
         );
@@ -135,6 +145,8 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
           imageUrl: imageUrl,
           entranceFee: entranceFee,
           site3dModelUrl: site3dModelUrl,
+          videoUrl: videoUrl,
+          galleryUrls: galleryUrls,
           culturalAttires: _selectedAttires,
           nativeAnimals: _selectedAnimals,
         );
@@ -162,6 +174,8 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
     _cityController.dispose();
     _categoryController.dispose();
     _imageUrlController.dispose();
+    _galleryUrlInputController.dispose();
+    _videoUrlController.dispose();
     _site3dModelUrlController.dispose();
     _entranceFeeController.dispose();
     _latitudeController.dispose();
@@ -765,6 +779,180 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                     }).toList(),
                   ),
                 ),
+                SizedBox(height: isMobile ? 14 : 16),
+                // ── Additional Gallery Photos Section ─────────────────────
+                Row(
+                  children: [
+                    const Icon(Icons.collections_rounded, color: Colors.teal, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Additional Place Photos (Carousel)',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Add extra image URLs so tourists can swipe through multiple angles before arriving.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                SizedBox(height: isMobile ? 6 : 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _galleryUrlInputController,
+                        decoration: const InputDecoration(
+                          labelText: 'Gallery Image URL (https://...)',
+                          prefixIcon: Icon(Icons.add_photo_alternate_outlined),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        final url = _galleryUrlInputController.text.trim();
+                        if (url.isEmpty) return;
+                        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please enter a valid http(s):// image URL.')),
+                          );
+                          return;
+                        }
+                        if (!_galleryUrls.contains(url)) {
+                          setState(() {
+                            _galleryUrls.add(url);
+                            _galleryUrlInputController.clear();
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add'),
+                    ),
+                  ],
+                ),
+                if (_galleryUrls.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 76,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _galleryUrls.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, idx) {
+                        final url = _galleryUrls[idx];
+                        return Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                url,
+                                width: 96,
+                                height: 76,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  width: 96,
+                                  height: 76,
+                                  color: Colors.grey.shade200,
+                                  child: const Icon(Icons.broken_image_outlined),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _galleryUrls.removeAt(idx)),
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black87,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.close, size: 12, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                SizedBox(height: isMobile ? 14 : 16),
+                // ── Destination Preview Video Section ──────────────────────
+                Row(
+                  children: [
+                    const Icon(Icons.ondemand_video_rounded, color: Colors.deepPurple, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Place Preview Video (MP4 / YouTube / Vimeo)',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Optional walkthrough video URL shown inside the Google Maps-style destination sheet.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                SizedBox(height: isMobile ? 6 : 8),
+                TextFormField(
+                  controller: _videoUrlController,
+                  validator: DestinationVideoUtils.validateAdminInput,
+                  decoration: InputDecoration(
+                    labelText: 'Video URL (YouTube, Vimeo, or .mp4/.webm)',
+                    hintText: 'https://www.youtube.com/watch?v=... or https://.../tour.mp4',
+                    prefixIcon: const Icon(Icons.play_circle_outline_rounded),
+                    suffixIcon: _videoUrlController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => setState(() => _videoUrlController.clear()),
+                          )
+                        : null,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (_videoUrlController.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Builder(
+                    builder: (context) {
+                      final type = DestinationVideoUtils.classifySource(_videoUrlController.text);
+                      final isOk = type != DestinationVideoSourceType.invalid &&
+                          type != DestinationVideoSourceType.none;
+                      final label = switch (type) {
+                        DestinationVideoSourceType.youtube => 'YouTube video detected (embed ready)',
+                        DestinationVideoSourceType.vimeo => 'Vimeo video detected (embed ready)',
+                        DestinationVideoSourceType.directVideo => 'Direct MP4/WebM video stream detected',
+                        DestinationVideoSourceType.webEmbed => 'Web video link detected',
+                        DestinationVideoSourceType.invalid => 'Enter a valid https:// video URL',
+                        DestinationVideoSourceType.none => '',
+                      };
+                      return Row(
+                        children: [
+                          Icon(
+                            isOk ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                            size: 16,
+                            color: isOk ? Colors.green : Colors.orange,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: isOk ? Colors.green.shade700 : Colors.orange.shade800,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
                 SizedBox(height: isMobile ? 14 : 16),
                 // ── 3D View of the Site Section ─────────────────────────────
                 Row(

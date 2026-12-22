@@ -200,6 +200,8 @@ class Landmark {
   final double popularityScore;
   final double entranceFee; // in ETB
   final String site3dModelUrl; // 3D View model (.glb/.gltf)
+  final String videoUrl; // Optional destination preview video (MP4 / YouTube / Vimeo)
+  final List<String> galleryUrls; // Additional curated destination photos
   final List<CulturalAttire> culturalAttires; // Cultural clothes available at site
   final List<NativeAnimal> nativeAnimals; // Animals known to this site
 
@@ -219,6 +221,8 @@ class Landmark {
     this.popularityScore = 0.0,
     this.entranceFee = 0.0,
     this.site3dModelUrl = '',
+    this.videoUrl = '',
+    this.galleryUrls = const [],
     this.culturalAttires = const [],
     this.nativeAnimals = const [],
   });
@@ -245,6 +249,13 @@ class Landmark {
           .toList();
     }
 
+    final List<String> parsedGalleryUrls = data['galleryUrls'] is List
+        ? (data['galleryUrls'] as List)
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const [];
+
     return Landmark(
       id: id,
       name: data['name'] ?? '',
@@ -263,6 +274,8 @@ class Landmark {
       popularityScore: (data['popularityScore'] ?? 0.0).toDouble(),
       entranceFee: ((data['entranceFee'] ?? data['entryFee'] ?? 0) as num).toDouble(),
       site3dModelUrl: data['site3dModelUrl'] ?? '',
+      videoUrl: data['videoUrl'] ?? '',
+      galleryUrls: parsedGalleryUrls,
       culturalAttires: parsedAttires,
       nativeAnimals: parsedAnimals,
     );
@@ -284,6 +297,8 @@ class Landmark {
       'popularityScore': popularityScore,
       'entranceFee': entranceFee,
       'site3dModelUrl': site3dModelUrl,
+      'videoUrl': videoUrl,
+      'galleryUrls': galleryUrls,
       'culturalAttires': culturalAttires.map((a) => a.toMap()).toList(),
       'nativeAnimals': nativeAnimals.map((a) => a.toMap()).toList(),
     };
@@ -301,6 +316,8 @@ class Landmark {
       category: data['category'] ?? 'heritage',
       entranceFee: ((data['entranceFee'] ?? data['entryFee'] ?? 0) as num).toDouble(),
       site3dModelUrl: data['site3dModelUrl'] ?? '',
+      videoUrl: data['videoUrl'] ?? '',
+      galleryUrls: const [],
       culturalAttires: const [],
       nativeAnimals: const [],
     );
@@ -321,6 +338,8 @@ class Landmark {
     double? popularityScore,
     double? entranceFee,
     String? site3dModelUrl,
+    String? videoUrl,
+    List<String>? galleryUrls,
     List<CulturalAttire>? culturalAttires,
     List<NativeAnimal>? nativeAnimals,
   }) {
@@ -340,6 +359,8 @@ class Landmark {
       popularityScore: popularityScore ?? this.popularityScore,
       entranceFee: entranceFee ?? this.entranceFee,
       site3dModelUrl: site3dModelUrl ?? this.site3dModelUrl,
+      videoUrl: videoUrl ?? this.videoUrl,
+      galleryUrls: galleryUrls ?? this.galleryUrls,
       culturalAttires: culturalAttires ?? this.culturalAttires,
       nativeAnimals: nativeAnimals ?? this.nativeAnimals,
     );

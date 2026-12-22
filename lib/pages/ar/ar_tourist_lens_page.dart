@@ -19,6 +19,7 @@ import '../emergency/emergency_sos_dialog.dart';
 import '../landmark_detail_page.dart';
 import '../navigation/route_preview_page.dart';
 import '../nearby_landmarks_page.dart';
+import 'ar_destination_preview_page.dart';
 import 'ar_marker_scanner_sheet.dart';
 import 'cultural_ar_camera_page.dart';
 import 'heritage_3d_explorer_page.dart';
@@ -336,6 +337,52 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                 ),
               ),
               const SizedBox(height: 14),
+              if (lm.imageUrl.trim().isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    height: 130,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(
+                          lm.imageUrl.trim(),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.6),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 8,
+                          left: 10,
+                          child: Wrap(
+                            spacing: 6,
+                            children: [
+                              if (lm.videoUrl.trim().isNotEmpty)
+                                _quickMediaTag(Icons.play_circle_fill, 'Video'),
+                              if (lm.site3dModelUrl.trim().isNotEmpty)
+                                _quickMediaTag(Icons.view_in_ar_rounded, '3D Scan'),
+                              _quickMediaTag(Icons.auto_awesome, 'AR Portal'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 children: [
                   Container(
@@ -423,28 +470,54 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                           ),
                         );
                       },
-                      icon: const Icon(Icons.directions_walk_rounded, size: 18),
-                      label: const Text('AR Navigate', style: TextStyle(fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.route_rounded, size: 18),
+                      label: const Text('Preview Journey', style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.greenAccent,
-                        side: const BorderSide(color: Colors.greenAccent),
+                        foregroundColor: Colors.cyanAccent,
+                        side: const BorderSide(color: Colors.cyanAccent),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () {
-                        final info = LandmarkNarrationBuilder.build(lm.name, lm);
-                        _audioService.speakStory(info.fullAudioScript);
+                        Navigator.pop(ctx);
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ArDestinationPreviewPage(
+                              landmark: lm,
+                              distanceLabel: item.formattedDistance,
+                              directionLabel: item.direction,
+                            ),
+                          ),
+                        );
                       },
-                      icon: const Icon(Icons.volume_up_rounded, size: 18),
-                      label: const Text('Audio Story', style: TextStyle(fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.view_in_ar_rounded, size: 18),
+                      label: const Text('AR Hologram', style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.greenAccent,
+                    side: BorderSide(color: Colors.greenAccent.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () {
+                    final info = LandmarkNarrationBuilder.build(lm.name, lm);
+                    _audioService.speakStory(info.fullAudioScript);
+                  },
+                  icon: const Icon(Icons.volume_up_rounded, size: 18),
+                  label: const Text('Listen to Audio Story', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
               ),
               const SizedBox(height: 10),
 
@@ -509,6 +582,28 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
           ),
         );
       },
+    );
+  }
+
+  Widget _quickMediaTag(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.greenAccent, size: 12),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 
