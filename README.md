@@ -18,7 +18,7 @@ An augmented reality (AR) tourism and landmark guide built with **Flutter** and 
 
 - **Framework:** [Flutter](https://flutter.dev/) (Dart)
 - **Backend:** [Firebase](https://firebase.google.com/)
-- **AR & 3D:** Flutter AR plugin *(replace with your specific package, e.g., `ar_flutter_plugin`)* + 3D models (Kiri)
+- **AR & 3D:** Flutter AR plugin Ar_flutter_plugins + 3D models (Kiri)
 - **Languages:** Dart (92.3%), HTML (5.6%), C++ (1.1%), CMake (0.8%), Swift (0.1%), C (0.1%)
 
 ---
