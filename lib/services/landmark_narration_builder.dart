@@ -202,29 +202,8 @@ class LandmarkNarrationBuilder {
       );
     }
 
-    final attires = landmark?.culturalAttires ?? const <CulturalAttire>[];
-    for (final a in attires.take(2)) {
-      highlights.add(
-        LandmarkHighlight(
-          title: 'Traditional Attire: ${a.name}',
-          badge: a.region,
-          detail: a.description,
-          distanceHint: 'AR Cultural Lens',
-        ),
-      );
-    }
-
-    final animals = landmark?.nativeAnimals ?? const <NativeAnimal>[];
-    for (final ani in animals.take(2)) {
-      highlights.add(
-        LandmarkHighlight(
-          title: 'Native Wildlife: ${ani.name}',
-          badge: ani.species,
-          detail: ani.behaviorDescription,
-          distanceHint: 'On Site',
-        ),
-      );
-    }
+    const attires = <CulturalAttire>[];
+    const animals = <NativeAnimal>[];
 
     final gallery = <Map<String, String>>[];
     if (landmark != null && landmark.imageUrl.trim().isNotEmpty) {

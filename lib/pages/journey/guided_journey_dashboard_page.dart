@@ -13,7 +13,6 @@ import '../../widgets/notification_bell_button.dart';
 import '../../widgets/root_back_guard.dart';
 import '../ai_guide_page.dart';
 import '../chat/conversations_list_page.dart';
-import '../dashboard_page.dart';
 import '../emergency/emergency_sos_dialog.dart';
 import '../explore_page.dart';
 import '../guides/guides_list_page.dart';
@@ -265,11 +264,6 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
               const EmergencySosButton(),
               ChatIconButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
               NotificationBellButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
-              IconButton(
-                icon: const Icon(Icons.person_outline),
-                tooltip: 'Profile',
-                onPressed: () => _push(const ProfilePage()),
-              ),
             ],
           ),
           body: SafeArea(
@@ -345,14 +339,6 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
               onTap: () {
                 Navigator.pop(context);
                 EmergencySosDialog.show(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.dashboard_outlined),
-              title: const Text('Classic Dashboard'),
-              onTap: () {
-                Navigator.pop(context);
-                _push(const DashboardPage());
               },
             ),
             ListTile(

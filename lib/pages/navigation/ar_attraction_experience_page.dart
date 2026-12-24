@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,6 +12,7 @@ import '../../services/audio_narration_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
 import '../../services/gemini_service.dart';
+import '../../services/history_video_service.dart';
 import '../../services/journey_preference_service.dart';
 import '../../services/landmark_narration_builder.dart';
 import '../../services/location_service.dart';
@@ -17,8 +20,10 @@ import '../../services/service_provider_service.dart';
 import '../../services/storage_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
+import '../../widgets/navigation/history_video_player.dart';
 import '../../widgets/place_image.dart';
 import '../../widgets/rating_review_section.dart';
+import '../../widgets/smart_image.dart';
 import '../../widgets/snackbar_helper.dart';
 import '../ar/cultural_ar_camera_page.dart';
 import '../ar/heritage_3d_explorer_page.dart';
@@ -90,6 +95,16 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
   int _selectedArTagIndex = 0;
 
+  // Guided History Tour (chaptered narration synced with visuals)
+  int _activeChapterIndex = -1;
+  bool _tourPlaying = false;
+  Timer? _tourAdvanceTimer;
+
+  // AI-generated history video state
+  bool _generatingHistoryVideo = false;
+  File? _historyVideoFile;
+  String? _historyVideoError;
+
   bool get _showArFeatures =>
       widget.showArFeatures ?? !JourneyPreferenceService.instance.isGuidedMode;
 
@@ -123,6 +138,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     _rebuildLandmarkInfo();
     _resolveRealLandmarkFromFirestore();
     _loadNearbyServices();
+    _checkCachedHistoryVideo();
 
     _voiceStateSub = _audioService.stateStream.listen((state) {
       if (!mounted) return;
@@ -150,6 +166,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             _syncClockState();
           }
           _clockTimer?.cancel();
+          // A chapter finished naturally → advance the guided history tour.
+          if (_tourPlaying && _activeChapterIndex >= 0) {
+            _scheduleTourAdvance();
+          }
         }
       });
     });
@@ -274,6 +294,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _tourAdvanceTimer?.cancel();
     _clockStopwatch.stop();
     _voiceStateSub?.cancel();
     _voiceProgressSub?.cancel();
@@ -289,7 +310,187 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     }
   }
 
+  void _cancelTour() {
+    _tourAdvanceTimer?.cancel();
+    _tourPlaying = false;
+  }
+
+  /// Builds chaptered history-tour segments: a visual (image) + narration script
+  /// per chapter, derived from the resolved [LandmarkNarrationInfo].
+  List<({String title, String badge, String script, String? imageUrl})>
+      get _historyChapters {
+    final chapters =
+        <({String title, String badge, String script, String? imageUrl})>[];
+    final hero = _info.heroImageUrl;
+    String? imgAt(int i) {
+      if (_info.gallery.isNotEmpty) {
+        return _info.gallery[i % _info.gallery.length]['url'];
+      }
+      return hero;
+    }
+
+    // Admin-verified history takes priority — it is the correct information
+    // the site admin wrote when uploading/editing the landmark.
+    final adminHistory = _resolvedLandmark?.history.trim() ?? '';
+    if (adminHistory.isNotEmpty) {
+      chapters.add((
+        title: 'The History of ${_info.name}',
+        badge: 'Verified by site admin',
+        script: adminHistory.length > 3000
+            ? '${adminHistory.substring(0, 3000)}…'
+            : adminHistory,
+        imageUrl: imgAt(0),
+      ));
+    }
+
+    chapters.add((
+      title: 'Welcome & Overview',
+      badge: '${_info.eraLabel} • ${_info.locationLabel}',
+      script:
+          'Welcome to ${_info.name}${_info.amharicName.isNotEmpty ? ', known locally as ${_info.amharicName},' : ','} '
+          'located in ${_info.locationLabel}. ${_info.description} '
+          'This is a ${_info.categoryLabel} destination, ${_info.eraLabel}, '
+          'known for ${_info.significanceLabel}.',
+      imageUrl: imgAt(0),
+    ));
+
+    final highlights = _info.highlights.take(6).toList();
+    for (var i = 0; i < highlights.length; i++) {
+      final h = highlights[i];
+      chapters.add((
+        title: h.title,
+        badge: h.badge,
+        script:
+            'Now observing ${h.title}. ${h.detail} '
+            'This is ${h.badge}.${h.distanceHint.isNotEmpty ? ' Located ${h.distanceHint}.' : ''}',
+        imageUrl: imgAt(i + 1),
+      ));
+    }
+
+    chapters.add((
+      title: 'Plan Your Visit',
+      badge: 'Practical Info',
+      script:
+          'Before you leave, here is what you need to know. '
+          'Entry is ${_info.entranceFeeLabel}. ${_info.weatherSettingLabel}. '
+          'Visitor rating is ${_info.ratingLabel}. '
+          'Coordinates: ${_info.coordinatesLabel}. ${_info.preservationNote}',
+      imageUrl: imgAt(highlights.length + 1),
+    ));
+
+    return chapters;
+  }
+
+  /// Plays one history-tour chapter. When [autoAdvance] is true, playback
+  /// continues automatically into the next chapter until the tour ends.
+  Future<void> _playChapter(int index, {bool autoAdvance = false}) async {
+    final chapters = _historyChapters;
+    if (index < 0 || index >= chapters.length) {
+      _cancelTour();
+      if (mounted) setState(() => _activeChapterIndex = -1);
+      return;
+    }
+    _tourAdvanceTimer?.cancel();
+    setState(() {
+      _activeChapterIndex = index;
+      _tourPlaying = autoAdvance;
+      _isPlayingAudio = true;
+      _isPausedAudio = false;
+    });
+    final ch = chapters[index];
+    await _speakWithFeedback(() => _audioService.speakStory(ch.script));
+  }
+
+  /// Called when narration stops; if a tour is active, move to the next
+  /// chapter after a short delay (cancels itself if playback restarted).
+  void _scheduleTourAdvance() {
+    _tourAdvanceTimer?.cancel();
+    _tourAdvanceTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || !_tourPlaying) return;
+      if (_audioService.state == NarrationVoiceState.playing ||
+          _audioService.state == NarrationVoiceState.paused) {
+        return;
+      }
+      _playChapter(_activeChapterIndex + 1, autoAdvance: true);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // AI-generated history video (Gemini Omni Flash)
+  // -------------------------------------------------------------------------
+
+  Future<void> _checkCachedHistoryVideo() async {
+    if (kIsWeb) return;
+    try {
+      final key = _resolvedLandmark?.id.isNotEmpty == true
+          ? _resolvedLandmark!.id
+          : widget.attractionName;
+      final file = await HistoryVideoService.peekCachedVideo(landmarkKey: key);
+      if (mounted && file != null) {
+        setState(() => _historyVideoFile = file);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _generateOrPlayHistoryVideo() async {
+    if (kIsWeb) {
+      SnackbarHelper.show(context,
+          'AI history videos require the Android/iOS app (not supported on web).');
+      return;
+    }
+    if (_generatingHistoryVideo) return;
+
+    // Already generated → just play.
+    if (_historyVideoFile != null) {
+      _openHistoryVideo();
+      return;
+    }
+
+    setState(() {
+      _generatingHistoryVideo = true;
+      _historyVideoError = null;
+    });
+
+    final result = await HistoryVideoService.generateHistoryVideo(
+      attractionName: widget.attractionName,
+      landmark: _resolvedLandmark,
+      info: _info,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _generatingHistoryVideo = false;
+      if (result.isSuccess) {
+        _historyVideoFile = result.file;
+        _historyVideoError = null;
+      } else {
+        _historyVideoError = result.error;
+      }
+    });
+
+    if (result.isSuccess) {
+      _openHistoryVideo();
+    } else if (result.error != null) {
+      SnackbarHelper.show(context, result.error!);
+    }
+  }
+
+  void _openHistoryVideo() {
+    final file = _historyVideoFile;
+    if (file == null) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => HistoryVideoPlayerPage(
+          videoFile: file,
+          title: _info.name,
+        ),
+      ),
+    );
+  }
+
   void _toggleAudio() async {
+    _cancelTour();
     if (_isPlayingAudio) {
       await _audioService.pause();
     } else if (_isPausedAudio) {
@@ -309,6 +510,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
   }
 
   void _restartAudio() async {
+    _cancelTour();
     await _audioService.stop();
     if (!mounted) return;
     setState(() {
@@ -325,6 +527,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
   }
 
   Future<void> _seekToFraction(double fraction) async {
+    _cancelTour();
     final clamped = fraction.clamp(0.0, 0.98);
     final newOffset = Duration(
       milliseconds: (_estimatedDuration.inMilliseconds * clamped).round(),
@@ -657,8 +860,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           ] else if (_info.heroImageUrl != null && _info.heroImageUrl!.isNotEmpty) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: Image.network(
-                _info.heroImageUrl!,
+              child: SmartImage(
+                url: _info.heroImageUrl!,
                 height: 190,
                 width: double.infinity,
                 fit: BoxFit.cover,
@@ -844,36 +1047,6 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           _buildMetaRow(Icons.wb_sunny_outlined, 'Environment', _info.weatherSettingLabel),
           _buildMetaRow(Icons.my_location_rounded, 'GPS Coordinates', _info.coordinatesLabel),
           _buildMetaRow(Icons.shield_outlined, 'Preservation', _info.preservationNote),
-          if (_info.culturalAttires.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Text('Cultural Attire at Site:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _info.culturalAttires
-                  .map((a) => Chip(
-                        label: Text(a.name, style: const TextStyle(fontSize: 11)),
-                        backgroundColor: EthioColors.cream,
-                      ))
-                  .toList(),
-            ),
-          ],
-          if (_info.nativeAnimals.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Text('Native Wildlife:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _info.nativeAnimals
-                  .map((ani) => Chip(
-                        label: Text('${ani.name} (${ani.species})', style: const TextStyle(fontSize: 11)),
-                        backgroundColor: Colors.teal.shade50,
-                      ))
-                  .toList(),
-            ),
-          ],
         ],
       ),
     );
@@ -1025,8 +1198,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     ] else if (_info.heroImageUrl != null && _info.heroImageUrl!.isNotEmpty) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          _info.heroImageUrl!,
+                        child: SmartImage(
+                          url: _info.heroImageUrl!,
                           height: 160,
                           width: double.infinity,
                           fit: BoxFit.cover,
@@ -1228,6 +1401,12 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               ),
               const SizedBox(height: 16),
 
+              _buildHistoryTourSection(),
+              const SizedBox(height: 16),
+
+              _buildAiHistoryVideoCard(),
+              const SizedBox(height: 16),
+
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -1272,6 +1451,274 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Guided History Tour: chaptered narration where each chapter pairs a
+  /// visual (site photo / gallery image) with its spoken history segment.
+  Widget _buildHistoryTourSection() {
+    final chapters = _historyChapters;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: EthioColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_stories_rounded,
+                  size: 16, color: EthioColors.forest),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'GUIDED HISTORY TOUR',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: EthioColors.muted,
+                      letterSpacing: 0.8),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: EthioColors.forest,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => _playChapter(0, autoAdvance: true),
+                icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
+                label: const Text('Play All',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Visualized chapters — tap any chapter to hear its story.',
+            style: TextStyle(fontSize: 11.5, color: EthioColors.muted),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 148,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: chapters.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, i) =>
+                  _buildChapterCard(chapters[i], i),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChapterCard(
+      ({String title, String badge, String script, String? imageUrl}) ch, int index) {
+    final isActive = _activeChapterIndex == index;
+    return GestureDetector(
+      onTap: () => _playChapter(index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 150,
+        decoration: BoxDecoration(
+          color: isActive ? EthioColors.forest.withValues(alpha: 0.08) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isActive ? EthioColors.forest : EthioColors.divider,
+            width: isActive ? 1.6 : 1.0,
+          ),
+          boxShadow: const [
+            BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(13)),
+              child: SizedBox(
+                height: 74,
+                width: double.infinity,
+                child: (ch.imageUrl != null && ch.imageUrl!.isNotEmpty)
+                    ? SmartImage(
+                        url: ch.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _chapterPlaceholder(),
+                      )
+                    : _chapterPlaceholder(),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '${index + 1}.',
+                          style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: EthioColors.forest),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            ch.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: isActive
+                                  ? EthioColors.forest
+                                  : EthioColors.charcoal,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          isActive && _isPlayingAudio
+                              ? Icons.graphic_eq_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 15,
+                          color: isActive
+                              ? EthioColors.forest
+                              : EthioColors.muted,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      ch.badge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 9.5, color: EthioColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// AI-generated cinematic history video card (Gemini Omni Flash).
+  Widget _buildAiHistoryVideoCard() {
+    final hasVideo = _historyVideoFile != null;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1B2A3A), Color(0xFF101820)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.amberAccent.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.movie_creation_rounded,
+                    color: Colors.amberAccent, size: 20),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AI HISTORY VIDEO',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.amberAccent,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    Text(
+                      'Computer-generated cinematic reconstruction of this site',
+                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_historyVideoError != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _historyVideoError!,
+              style: const TextStyle(fontSize: 11.5, color: Colors.orangeAccent),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: hasVideo
+                    ? EthioColors.forest
+                    : Colors.amberAccent,
+                foregroundColor: hasVideo ? Colors.white : Colors.black,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: _generatingHistoryVideo
+                  ? null
+                  : _generateOrPlayHistoryVideo,
+              icon: _generatingHistoryVideo
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.black54),
+                    )
+                  : Icon(hasVideo ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
+                      size: 20),
+              label: Text(
+                _generatingHistoryVideo
+                    ? 'AI is visualizing history… (can take a few minutes)'
+                    : hasVideo
+                        ? 'Watch AI History Video'
+                        : 'Generate AI History Video',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chapterPlaceholder() {
+    return Container(
+      color: EthioColors.cream,
+      child: const Center(
+        child: Icon(Icons.account_balance_rounded,
+            color: EthioColors.forest, size: 26),
       ),
     );
   }

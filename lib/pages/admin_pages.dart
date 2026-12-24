@@ -3,6 +3,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/landmark.dart';
 import '../services/firestore_service.dart';
+import '../services/storage_service.dart';
 import '../utils/destination_video_utils.dart';
 import '../utils/kiri_3d_model_utils.dart';
 import '../widgets/app_scaffold.dart';
@@ -23,6 +24,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _historyController = TextEditingController();
   final _cityController = TextEditingController();
   final _categoryController = TextEditingController(text: 'heritage');
   final _imageUrlController = TextEditingController();
@@ -34,9 +36,9 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
   final _longitudeController = TextEditingController();
   bool _saving = false;
   bool _locationPicked = false;
+  bool _uploadingPhoto = false;
+  final StorageService _storage = StorageService();
   List<String> _galleryUrls = [];
-  List<CulturalAttire> _selectedAttires = [];
-  List<NativeAnimal> _selectedAnimals = [];
 
   static const List<Map<String, String>> _sampleImages = [
     {
@@ -68,6 +70,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
       final lm = widget.landmark!;
       _nameController.text = lm.name;
       _descriptionController.text = lm.description;
+      _historyController.text = lm.history;
       _cityController.text = lm.city;
       _categoryController.text = lm.category;
       _imageUrlController.text = lm.imageUrl;
@@ -78,18 +81,6 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
       _latitudeController.text = lm.latitude.toString();
       _longitudeController.text = lm.longitude.toString();
       _locationPicked = true;
-      _selectedAttires = List.from(lm.culturalAttires);
-      _selectedAnimals = List.from(lm.nativeAnimals);
-    } else {
-      // Default initial templates for convenient admin workflow
-      _selectedAttires = [
-        CulturalAttire.defaultPresets[0],
-        CulturalAttire.defaultPresets[1],
-      ];
-      _selectedAnimals = [
-        NativeAnimal.defaultPresets[0],
-        NativeAnimal.defaultPresets[1],
-      ];
     }
   }
 
@@ -116,6 +107,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
       final galleryUrls = List<String>.from(_galleryUrls);
       final site3dModelUrl = Kiri3DModelUtils.extractUrlFromInput(_site3dModelUrlController.text);
       final entranceFee = double.tryParse(_entranceFeeController.text.trim()) ?? 0.0;
+      final history = _historyController.text.trim();
 
       if (widget.id != null) {
         await FirestoreService().updateLandmark(
@@ -131,8 +123,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
           site3dModelUrl: site3dModelUrl,
           videoUrl: videoUrl,
           galleryUrls: galleryUrls,
-          culturalAttires: _selectedAttires,
-          nativeAnimals: _selectedAnimals,
+          history: history,
         );
       } else {
         await FirestoreService().addLandmark(
@@ -147,8 +138,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
           site3dModelUrl: site3dModelUrl,
           videoUrl: videoUrl,
           galleryUrls: galleryUrls,
-          culturalAttires: _selectedAttires,
-          nativeAnimals: _selectedAnimals,
+          history: history,
         );
       }
 
@@ -171,6 +161,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
   void dispose() {
     _nameController.dispose();
     _descriptionController.dispose();
+    _historyController.dispose();
     _cityController.dispose();
     _categoryController.dispose();
     _imageUrlController.dispose();
@@ -183,447 +174,99 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
     super.dispose();
   }
 
-  void _showAddAttireDialog() {
-    final nameCtrl = TextEditingController();
-    final regionCtrl = TextEditingController(text: 'Ethiopia');
-    final photoUrlCtrl = TextEditingController();
-    String wearType = 'cape_kaba';
-
-    showModalBottomSheet(
+  /// Lets the admin pick a photo from the device (camera or gallery), uploads
+  /// it to Firebase Storage, and returns the download URL — or null on cancel.
+  Future<String?> _pickAndUploadDevicePhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from Gallery'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a Photo'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
+        ),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return DefaultTabController(
-              length: 2,
-              child: Container(
-                padding: EdgeInsets.only(
-                  left: 20,
-                  right: 20,
-                  top: 20,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-                ),
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.85,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.checkroom_rounded, color: Colors.deepOrange),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Add Cultural Clothes (Real-Life Photo)',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const TabBar(
-                      labelColor: Colors.deepOrange,
-                      unselectedLabelColor: Colors.grey,
-                      indicatorColor: Colors.deepOrange,
-                      tabs: [
-                        Tab(icon: Icon(Icons.photo_camera, size: 18), text: 'Real Photo Upload'),
-                        Tab(icon: Icon(Icons.history_edu, size: 18), text: 'Authentic Presets'),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          // Tab 1: Custom Real-Life Photo Upload
-                          SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                TextFormField(
-                                  controller: nameCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Attire Name (e.g. Royal Gold Kaba, Habesha Kemis)',
-                                    prefixIcon: Icon(Icons.title),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                TextFormField(
-                                  controller: regionCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Region / Cultural Origin (e.g. Gondar, Oromia, Tigray)',
-                                    prefixIcon: Icon(Icons.place),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                TextFormField(
-                                  controller: photoUrlCtrl,
-                                  decoration: InputDecoration(
-                                    labelText: 'Real Photo URL (http:// or https://)',
-                                    hintText: 'https://.../real_clothes_cutout.png',
-                                    prefixIcon: const Icon(Icons.image),
-                                    suffixIcon: IconButton(
-                                      icon: const Icon(Icons.photo_library),
-                                      tooltip: 'Pick from Gallery',
-                                      onPressed: () async {
-                                        final picker = ImagePicker();
-                                        final picked = await picker.pickImage(source: ImageSource.gallery);
-                                        if (picked != null) {
-                                          photoUrlCtrl.text = picked.path;
-                                          setModalState(() {});
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                  onChanged: (_) => setModalState(() {}),
-                                ),
-                                const SizedBox(height: 8),
-                                if (photoUrlCtrl.text.isNotEmpty)
-                                  Container(
-                                    height: 120,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.deepOrange.shade200),
-                                      color: Colors.grey.shade100,
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: photoUrlCtrl.text.startsWith('http')
-                                        ? Image.network(photoUrlCtrl.text, fit: BoxFit.contain)
-                                        : const Center(child: Icon(Icons.photo, size: 48, color: Colors.deepOrange)),
-                                  ),
-                                const SizedBox(height: 10),
-                                DropdownButtonFormField<String>(
-                                  value: wearType,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Wear Placement Type',
-                                    prefixIcon: Icon(Icons.accessibility_new),
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(value: 'cape_kaba', child: Text('Imperial Cape / Kaba')),
-                                    DropdownMenuItem(value: 'full_body', child: Text('Full Body Dress / Kemis')),
-                                    DropdownMenuItem(value: 'shawl_netela', child: Text('Shoulder Shawl / Netela')),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null) setModalState(() => wearType = val);
-                                  },
-                                ),
-                                const SizedBox(height: 16),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.deepOrange,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  onPressed: () {
-                                    final name = nameCtrl.text.trim();
-                                    final photo = photoUrlCtrl.text.trim();
-                                    if (name.isEmpty) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Please enter an attire name.')),
-                                      );
-                                      return;
-                                    }
-                                    final customAttire = CulturalAttire(
-                                      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-                                      name: name,
-                                      description: 'Authentic cultural attire added by admin from real-life photo.',
-                                      region: regionCtrl.text.trim().isNotEmpty ? regionCtrl.text.trim() : 'Ethiopia',
-                                      previewUrl: photo.isNotEmpty ? photo : CulturalAttire.defaultPresets.first.previewUrl,
-                                      overlayUrl: photo,
-                                      wearType: wearType,
-                                      gender: 'unisex',
-                                    );
-                                    setState(() {
-                                      _selectedAttires.add(customAttire);
-                                    });
-                                    Navigator.pop(ctx);
-                                  },
-                                  icon: const Icon(Icons.add_photo_alternate),
-                                  label: const Text('Add Real-Life Photo Attire'),
-                                ),
-                              ],
-                            ),
-                          ),
+    );
+    if (source == null) return null;
 
-                          // Tab 2: Authentic Presets
-                          ListView.separated(
-                            itemCount: CulturalAttire.defaultPresets.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (_, index) {
-                              final preset = CulturalAttire.defaultPresets[index];
-                              final isAlreadyAdded = _selectedAttires.any((a) => a.id == preset.id);
-
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(
-                                  backgroundImage: NetworkImage(preset.previewUrl),
-                                ),
-                                title: Text(preset.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                subtitle: Text('${preset.region} • Real photo', style: const TextStyle(fontSize: 11)),
-                                trailing: isAlreadyAdded
-                                    ? const Chip(label: Text('Added', style: TextStyle(fontSize: 10)))
-                                    : ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.deepOrange,
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: () {
-                                          setState(() => _selectedAttires.add(preset));
-                                          Navigator.pop(ctx);
-                                        },
-                                        child: const Text('Add'),
-                                      ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+    setState(() => _uploadingPhoto = true);
+    try {
+      final picked = await _storage.pickImage(source: source);
+      if (picked == null) return null;
+      final url = await _storage.uploadLandmarkImage(picked);
+      return url;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Photo upload failed: $e')),
         );
-      },
+      }
+      return null;
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  Future<void> _uploadMainPhoto() async {
+    final url = await _pickAndUploadDevicePhoto();
+    if (url != null && mounted) {
+      setState(() => _imageUrlController.text = url);
+    }
+  }
+
+  /// Renders an image that may be an http(s) URL or an embedded
+  /// `data:image/...;base64,...` URI (used when Firebase Storage is offline).
+  Widget _buildRemoteOrDataImage(
+    String url, {
+    double? width,
+    double? height,
+    BoxFit fit = BoxFit.cover,
+  }) {
+    final bytes = StorageService.tryDecodeDataUri(url);
+    if (bytes != null) {
+      return Image.memory(
+        bytes,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (_, _, _) => _imageFallback(width, height),
+      );
+    }
+    return Image.network(
+      url,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (_, _, _) => _imageFallback(width, height),
     );
   }
 
-  void _showAddAnimalDialog() {
-    final nameCtrl = TextEditingController();
-    final speciesCtrl = TextEditingController(text: 'Native Fauna');
-    final photoUrlCtrl = TextEditingController();
-    String behaviorType = 'horse_rope';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return DefaultTabController(
-              length: 2,
-              child: Container(
-                padding: EdgeInsets.only(
-                  left: 20,
-                  right: 20,
-                  top: 20,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-                ),
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.85,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.pets_rounded, color: Colors.brown),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Add Native Animal (Real-Life Photo)',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const TabBar(
-                      labelColor: Colors.brown,
-                      unselectedLabelColor: Colors.grey,
-                      indicatorColor: Colors.brown,
-                      tabs: [
-                        Tab(icon: Icon(Icons.photo_camera, size: 18), text: 'Real Photo Upload'),
-                        Tab(icon: Icon(Icons.pets, size: 18), text: 'Fauna Presets'),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          // Tab 1: Real-Life Photo Custom Animal
-                          SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                TextFormField(
-                                  controller: nameCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Animal Name (e.g. Abyssinian Horse, Shepherd Dog)',
-                                    prefixIcon: Icon(Icons.title),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                TextFormField(
-                                  controller: speciesCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Species / Classification',
-                                    prefixIcon: Icon(Icons.science),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                TextFormField(
-                                  controller: photoUrlCtrl,
-                                  decoration: InputDecoration(
-                                    labelText: 'Real Photo URL (http:// or https://)',
-                                    hintText: 'https://.../real_animal_photo.png',
-                                    prefixIcon: const Icon(Icons.image),
-                                    suffixIcon: IconButton(
-                                      icon: const Icon(Icons.photo_library),
-                                      tooltip: 'Pick from Gallery',
-                                      onPressed: () async {
-                                        final picker = ImagePicker();
-                                        final picked = await picker.pickImage(source: ImageSource.gallery);
-                                        if (picked != null) {
-                                          photoUrlCtrl.text = picked.path;
-                                          setModalState(() {});
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                  onChanged: (_) => setModalState(() {}),
-                                ),
-                                const SizedBox(height: 8),
-                                if (photoUrlCtrl.text.isNotEmpty)
-                                  Container(
-                                    height: 120,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.brown.shade200),
-                                      color: Colors.grey.shade100,
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: photoUrlCtrl.text.startsWith('http')
-                                        ? Image.network(photoUrlCtrl.text, fit: BoxFit.contain)
-                                        : const Center(child: Icon(Icons.pets, size: 48, color: Colors.brown)),
-                                  ),
-                                const SizedBox(height: 10),
-                                DropdownButtonFormField<String>(
-                                  value: behaviorType,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Real-Life Character Behavior',
-                                    prefixIcon: Icon(Icons.psychology),
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: 'horse_rope',
-                                      child: Text('🐎 Horse with Reins Rope (Held by User)'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'barking_dog',
-                                      child: Text('🐕 Guard Dog that Barks at Camera'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'ambient_wildlife',
-                                      child: Text('🏔️ Highland Wildlife (Standing/Perched)'),
-                                    ),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null) setModalState(() => behaviorType = val);
-                                  },
-                                ),
-                                const SizedBox(height: 16),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.brown,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  onPressed: () {
-                                    final name = nameCtrl.text.trim();
-                                    final photo = photoUrlCtrl.text.trim();
-                                    if (name.isEmpty) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Please enter an animal name.')),
-                                      );
-                                      return;
-                                    }
-                                    final customAnimal = NativeAnimal(
-                                      id: 'animal_${DateTime.now().millisecondsSinceEpoch}',
-                                      name: name,
-                                      species: speciesCtrl.text.trim().isNotEmpty ? speciesCtrl.text.trim() : 'Fauna',
-                                      previewUrl: photo.isNotEmpty ? photo : NativeAnimal.defaultPresets.first.previewUrl,
-                                      modelUrl: photo,
-                                      behaviorType: behaviorType,
-                                      behaviorDescription: behaviorType == 'horse_rope'
-                                          ? 'Real-life horse with interactive lead rope connected to user in AR'
-                                          : (behaviorType == 'barking_dog'
-                                              ? 'Real-life guard dog barking at camera'
-                                              : 'Highland endemic animal beside tourist'),
-                                      defaultScale: behaviorType == 'horse_rope' ? 1.1 : 0.8,
-                                    );
-                                    setState(() {
-                                      _selectedAnimals.add(customAnimal);
-                                    });
-                                    Navigator.pop(ctx);
-                                  },
-                                  icon: const Icon(Icons.add_photo_alternate),
-                                  label: const Text('Add Real-Life Photo Animal'),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Tab 2: Fauna Presets
-                          ListView.separated(
-                            itemCount: NativeAnimal.defaultPresets.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (_, index) {
-                              final preset = NativeAnimal.defaultPresets[index];
-                              final isAlreadyAdded = _selectedAnimals.any((a) => a.id == preset.id);
-
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(
-                                  backgroundImage: NetworkImage(preset.previewUrl),
-                                ),
-                                title: Text(preset.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                subtitle: Text('${preset.species} • Real photo', style: const TextStyle(fontSize: 11)),
-                                trailing: isAlreadyAdded
-                                    ? const Chip(label: Text('Added', style: TextStyle(fontSize: 10)))
-                                    : ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.brown,
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: () {
-                                          setState(() => _selectedAnimals.add(preset));
-                                          Navigator.pop(ctx);
-                                        },
-                                        child: const Text('Add'),
-                                      ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+  Widget _imageFallback(double? width, double? height) {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.grey.shade200,
+      child: const Center(child: Icon(Icons.broken_image_outlined)),
     );
+  }
+
+  Future<void> _uploadGalleryPhoto() async {
+    final url = await _pickAndUploadDevicePhoto();
+    if (url != null && mounted) {
+      setState(() {
+        if (!_galleryUrls.contains(url)) _galleryUrls.add(url);
+      });
+    }
   }
 
   @override
@@ -656,6 +299,17 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                     prefixIcon: Icon(Icons.description),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                SizedBox(height: isMobile ? 10 : 12),
+                TextFormField(
+                  controller: _historyController,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'History / Story (spoken in AI history tour)',
+                    hintText: 'Write the verified history of this place — it is narrated to tourists in the AI History slideshow and guided tour.',
+                    prefixIcon: Icon(Icons.history_edu),
+                    alignLabelWithHint: true,
+                  ),
                 ),
                 SizedBox(height: isMobile ? 10 : 12),
                 if (isMobile)
@@ -746,17 +400,39 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                       border: Border.all(color: Colors.grey.shade300),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: Image.network(
+                    child: _buildRemoteOrDataImage(
                       _imageUrlController.text.trim(),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: Colors.grey.shade100,
-                        child: const Center(
-                          child: Text('Invalid image URL or cannot load preview', style: TextStyle(color: Colors.red, fontSize: 12)),
-                        ),
-                      ),
                     ),
                   ),
+                SizedBox(height: isMobile ? 8 : 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.teal.shade700,
+                      side: BorderSide(color: Colors.teal.shade300),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _uploadingPhoto ? null : _uploadMainPhoto,
+                    icon: _uploadingPhoto
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload_file_rounded, size: 18),
+                    label: Text(
+                      _uploadingPhoto
+                          ? 'Uploading photo…'
+                          : 'Upload Photo from Device',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
                 SizedBox(height: isMobile ? 6 : 8),
                 const Text('Or pick a sample photo:', style: TextStyle(fontSize: 12, color: Colors.grey)),
                 SizedBox(height: isMobile ? 4 : 6),
@@ -795,7 +471,7 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Add extra image URLs so tourists can swipe through multiple angles before arriving.',
+                  'Tap the upload button to add photos from your device, or paste image URLs — tourists can swipe through them before arriving.',
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 SizedBox(height: isMobile ? 6 : 8),
@@ -811,6 +487,22 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Upload photo from device',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.teal.shade50,
+                        foregroundColor: Colors.teal.shade700,
+                      ),
+                      onPressed: _uploadingPhoto ? null : _uploadGalleryPhoto,
+                      icon: _uploadingPhoto
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.upload_file_rounded),
+                    ),
+                    const SizedBox(width: 4),
                     ElevatedButton.icon(
                       onPressed: () {
                         final url = _galleryUrlInputController.text.trim();
@@ -847,17 +539,11 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
+                              child: _buildRemoteOrDataImage(
                                 url,
                                 width: 96,
                                 height: 76,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  width: 96,
-                                  height: 76,
-                                  color: Colors.grey.shade200,
-                                  child: const Icon(Icons.broken_image_outlined),
-                                ),
                               ),
                             ),
                             Positioned(
@@ -1059,158 +745,6 @@ class _AddLandmarkPageState extends State<AddLandmarkPage> {
                     },
                   ),
                 ],
-
-                SizedBox(height: isMobile ? 16 : 20),
-                // ── Cultural Clothes & Attire Section ────────────────────────
-                Row(
-                  children: [
-                    const Icon(Icons.checkroom_rounded, color: Colors.deepOrange, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Cultural Clothes (AR Dress-Up)',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _showAddAttireDialog,
-                      icon: const Icon(Icons.add_circle_outline, size: 16),
-                      label: const Text('Add Clothes', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-                const Text(
-                  'When tourists take selfies/photos at this site, they can wear these cultural clothes (Snapchat-style AR lenses).',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                const SizedBox(height: 8),
-                if (_selectedAttires.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.shade200),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.info_outline, color: Colors.amber, size: 18),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'No cultural clothes added. Tap "+ Add Clothes" to add regional attires.',
-                            style: TextStyle(fontSize: 12, color: Colors.black87),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _selectedAttires.map((attire) {
-                      return Chip(
-                        avatar: const CircleAvatar(
-                          backgroundColor: Colors.deepOrange,
-                          child: Icon(Icons.checkroom, size: 12, color: Colors.white),
-                        ),
-                        label: Text('${attire.name} (${attire.region})', style: const TextStyle(fontSize: 12)),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                        onDeleted: () {
-                          setState(() {
-                            _selectedAttires.remove(attire);
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-
-                SizedBox(height: isMobile ? 16 : 20),
-                // ── Native Animals & Character Section ───────────────────────
-                Row(
-                  children: [
-                    const Icon(Icons.pets_rounded, color: Colors.brown, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Native Animals & Real-Life AR Companions',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _showAddAnimalDialog,
-                      icon: const Icon(Icons.add_circle_outline, size: 16),
-                      label: const Text('Add Animal', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-                const Text(
-                  'When taking photos/videos, the user can stand beside the animal in AR with its real-life behavior (e.g. horse with lead rope, barking guard dog, mountain ibex).',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                const SizedBox(height: 8),
-                if (_selectedAnimals.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.brown.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.brown.shade200),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.info_outline, color: Colors.brown, size: 18),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'No animals added. Tap "+ Add Animal" to attach native wildlife or companions.',
-                            style: TextStyle(fontSize: 12, color: Colors.black87),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Column(
-                    children: _selectedAnimals.map((animal) {
-                      String behaviorBadge = animal.behaviorType == 'horse_rope'
-                          ? '🐎 Lead Rope Reins'
-                          : (animal.behaviorType == 'barking_dog'
-                              ? '🐕 Guard Dog Bark'
-                              : '🏔️ High Altitude Wildlife');
-
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        elevation: 0.5,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        child: ListTile(
-                          dense: true,
-                          leading: const CircleAvatar(
-                            backgroundColor: Colors.brown,
-                            child: Icon(Icons.pets, size: 14, color: Colors.white),
-                          ),
-                          title: Text(animal.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          subtitle: Text(
-                            '$behaviorBadge • ${animal.species}\n${animal.behaviorDescription}',
-                            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
-                          ),
-                          isThreeLine: true,
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                            onPressed: () {
-                              setState(() {
-                                _selectedAnimals.remove(animal);
-                              });
-                            },
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
 
                 SizedBox(height: isMobile ? 14 : 16),
                 Column(

@@ -1,12 +1,72 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 class StorageService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final ImagePicker _picker = ImagePicker();
+
+  FirebaseStorage? _altStorage;
+  bool _preferAltBucket = false;
+
+  /// The configured `*.firebasestorage.app` bucket 404s on projects that only
+  /// have the legacy `*.appspot.com` bucket — build a fallback instance.
+  FirebaseStorage get _altBucket {
+    return _altStorage ??= FirebaseStorage.instanceFor(
+      app: Firebase.app(),
+      bucket: '${Firebase.app().options.projectId}.appspot.com',
+    );
+  }
+
+  /// Uploads [bytes] to [path], trying the configured bucket first and
+  /// automatically falling back to the legacy `.appspot.com` bucket when the
+  /// server reports the bucket/object location as missing (HTTP 404).
+  /// Remembers which bucket worked so later uploads skip the dead one.
+  Future<String> _uploadBytes({
+    required String path,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final hasAltBucket = Firebase.app().options.projectId.isNotEmpty;
+    final candidates = _preferAltBucket
+        ? <FirebaseStorage>[_altBucket]
+        : <FirebaseStorage>[
+            _storage,
+            if (hasAltBucket) _altBucket,
+          ];
+
+    Object? lastError;
+    for (final st in candidates) {
+      try {
+        final ref = st.ref().child(path);
+        await ref
+            .putData(bytes, SettableMetadata(contentType: contentType))
+            .timeout(const Duration(seconds: 30));
+
+        // getDownloadURL can race object visibility right after putData —
+        // retry briefly before giving up on this bucket.
+        Object? urlError;
+        for (var attempt = 0; attempt < 5; attempt++) {
+          try {
+            final url =
+                await ref.getDownloadURL().timeout(const Duration(seconds: 10));
+            _preferAltBucket = !identical(st, _storage);
+            return url;
+          } catch (e) {
+            urlError = e;
+            await Future.delayed(const Duration(milliseconds: 800));
+          }
+        }
+        lastError = urlError;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError ?? StateError('Storage upload failed for $path.');
+  }
 
   Future<XFile?> pickImage({
     ImageSource source = ImageSource.gallery,
@@ -24,14 +84,25 @@ class StorageService {
 
   Future<String> uploadLandmarkImage(XFile file) async {
     final bytes = await file.readAsBytes();
-    final ext = file.name.split('.').last;
-    final path = 'landmarks/${DateTime.now().millisecondsSinceEpoch}.$ext';
-    final ref = _storage.ref().child(path);
-    await ref.putData(
-      Uint8List.fromList(bytes),
-      SettableMetadata(contentType: 'image/$ext'),
-    );
-    return ref.getDownloadURL();
+    final ext = file.name.split('.').last.toLowerCase();
+    final safeExt = (ext == 'png' || ext == 'webp' || ext == 'jpeg') ? ext : 'jpg';
+    final path =
+        'landmarks/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    try {
+      return await _uploadBytes(
+        path: path,
+        bytes: Uint8List.fromList(bytes),
+        contentType: 'image/$safeExt',
+      );
+    } catch (_) {
+      // Storage unavailable (not provisioned / rules deny) — embed a compact
+      // data URI in the Firestore document instead, like community photos.
+      final compact = await ensureCompactImageBytes(
+        Uint8List.fromList(bytes),
+        ext: safeExt,
+      );
+      return encodeImageDataUri(compact.bytes, ext: compact.ext);
+    }
   }
 
   /// Uploads a tour guide profile photo to `guide_profiles/{userId}/profile.jpg`.
@@ -40,12 +111,11 @@ class StorageService {
     final ext = file.name.split('.').last.toLowerCase();
     final safeExt = (ext == 'png' || ext == 'webp' || ext == 'jpeg') ? ext : 'jpg';
     final path = 'guide_profiles/$userId/profile.$safeExt';
-    final ref = _storage.ref().child(path);
-    await ref.putData(
-      Uint8List.fromList(bytes),
-      SettableMetadata(contentType: 'image/$safeExt'),
+    return _uploadBytes(
+      path: path,
+      bytes: Uint8List.fromList(bytes),
+      contentType: 'image/$safeExt',
     );
-    return ref.getDownloadURL();
   }
 
   /// Uploads a service provider photo (business gallery or service option) to
@@ -55,12 +125,11 @@ class StorageService {
     final ext = file.name.split('.').last.toLowerCase();
     final safeExt = (ext == 'png' || ext == 'webp' || ext == 'jpeg') ? ext : 'jpg';
     final path = 'provider_profiles/$providerId/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
-    final ref = _storage.ref().child(path);
-    await ref.putData(
-      Uint8List.fromList(bytes),
-      SettableMetadata(contentType: 'image/$safeExt'),
+    return _uploadBytes(
+      path: path,
+      bytes: Uint8List.fromList(bytes),
+      contentType: 'image/$safeExt',
     );
-    return ref.getDownloadURL();
   }
 
   /// Encodes image bytes as a data URI fallback (`data:image/<ext>;base64,...`)
@@ -134,14 +203,11 @@ class StorageService {
     final path = 'landmark_gallery/$safeKey/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
     try {
-      final ref = _storage.ref().child(path);
-      await ref
-          .putData(
-            Uint8List.fromList(bytes),
-            SettableMetadata(contentType: 'image/$safeExt'),
-          )
-          .timeout(const Duration(seconds: 8));
-      return await ref.getDownloadURL().timeout(const Duration(seconds: 5));
+      return await _uploadBytes(
+        path: path,
+        bytes: Uint8List.fromList(bytes),
+        contentType: 'image/$safeExt',
+      ).timeout(const Duration(seconds: 20));
     } catch (_) {
       final compact = await ensureCompactImageBytes(
         Uint8List.fromList(bytes),

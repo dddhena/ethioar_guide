@@ -14,6 +14,7 @@ import '../../widgets/ar/kiri_3d_viewer.dart';
 import '../../widgets/explore_categories.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
 import '../../widgets/navigation/destination_video_player.dart';
+import '../../widgets/smart_image.dart';
 import 'cultural_ar_camera_page.dart';
 import 'heritage_3d_explorer_page.dart';
 
@@ -600,8 +601,8 @@ class _ArDestinationPreviewPageState extends State<ArDestinationPreviewPage>
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.network(
-          _photos[_photoIndex % _photos.length],
+        SmartImage(
+          url: _photos[_photoIndex % _photos.length],
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
             color: const Color(0xFF121C26),

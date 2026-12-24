@@ -3,7 +3,6 @@ import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../services/journey_preference_service.dart';
-import 'dashboard_page.dart';
 import 'admin/admin_dashboard.dart';
 import 'providers/provider_navigation_wrapper.dart';
 import 'guides/guide_dashboard_page.dart';
@@ -41,9 +40,9 @@ class TouristHomeRouter {
       return const GuideDashboardPage();
     }
 
-    // Non-tourist users go to general dashboard
+    // Non-tourist users go to the journey picker
     if (!profile.isTourist) {
-      return const DashboardPage();
+      return const ChooseJourneyPage();
     }
 
     // Tourists go to journey picker or their chosen dashboard

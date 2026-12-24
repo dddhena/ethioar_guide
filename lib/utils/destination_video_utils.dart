@@ -127,6 +127,59 @@ class DestinationVideoUtils {
     return extracted;
   }
 
+  /// Wraps a YouTube/Vimeo embed URL in a minimal HTML page so mobile WebViews
+  /// send a valid referrer. Loading the embed URL directly triggers YouTube's
+  /// "video player configuration error" (error 153) because the WebView has no
+  /// HTTP Referer; a same-origin iframe wrapper fixes it.
+  static String buildEmbedIframeHtml({
+    required String embedUrl,
+    required String title,
+  }) {
+    const esc = HtmlEscape();
+    final safeUrl = esc.convert(embedUrl);
+    final safeTitle = esc.convert(title);
+    return '''
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>$safeTitle</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <iframe
+    src="$safeUrl"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+    allowfullscreen>
+  </iframe>
+</body>
+</html>
+''';
+  }
+
+  /// Base URL that must accompany [buildEmbedIframeHtml] so the WebView issues
+  /// subresource requests with a valid referrer for the provider.
+  static String embedIframeBaseUrl(DestinationVideoSourceType sourceType) {
+    switch (sourceType) {
+      case DestinationVideoSourceType.youtube:
+        return 'https://www.youtube.com';
+      case DestinationVideoSourceType.vimeo:
+        return 'https://player.vimeo.com';
+      default:
+        return 'https://ethioar.local';
+    }
+  }
+
   static String? validateAdminInput(String? value) {
     final raw = (value ?? '').trim();
     if (raw.isEmpty) return null;

@@ -9,7 +9,6 @@ import 'services/location_service.dart';
 import 'services/theme_service.dart';
 import 'pages/login_page.dart';
 import 'pages/register_page.dart';
-import 'pages/dashboard_page.dart';
 import 'pages/journey/choose_journey_page.dart';
 import 'pages/journey/guided_journey_dashboard_page.dart';
 import 'pages/journey/ar_discovery_dashboard_page.dart';
@@ -73,7 +72,6 @@ class _MyAppState extends State<MyApp> {
             '/welcome': (_) => const WelcomeLandingPage(),
             '/login': (_) => const LoginPage(),
             '/register': (_) => const RegisterPage(),
-            '/dashboard': (_) => const DashboardPage(),
             '/choose-journey': (_) => const ChooseJourneyPage(),
             '/guided-journey': (_) => const GuidedJourneyDashboardPage(),
             '/ar-discovery': (_) => const ArDiscoveryDashboardPage(),
