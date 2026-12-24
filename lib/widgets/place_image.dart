@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/landmark.dart';
 import '../theme/ethio_theme.dart';
 import 'explore_categories.dart';
+import 'smart_image.dart';
 
 class PlaceImage extends StatelessWidget {
   final Landmark landmark;
@@ -22,8 +23,8 @@ class PlaceImage extends StatelessWidget {
     if (landmark.imageUrl.isNotEmpty) {
       return ClipRRect(
         borderRadius: radius,
-        child: Image.network(
-          landmark.imageUrl,
+        child: SmartImage(
+          url: landmark.imageUrl,
           height: height,
           width: double.infinity,
           fit: BoxFit.cover,

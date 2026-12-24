@@ -204,6 +204,7 @@ class Landmark {
   final List<String> galleryUrls; // Additional curated destination photos
   final List<CulturalAttire> culturalAttires; // Cultural clothes available at site
   final List<NativeAnimal> nativeAnimals; // Animals known to this site
+  final String history; // Admin-written history/story used for narration & AI history tour
 
   Landmark({
     required this.id,
@@ -225,6 +226,7 @@ class Landmark {
     this.galleryUrls = const [],
     this.culturalAttires = const [],
     this.nativeAnimals = const [],
+    this.history = '',
   });
 
   String get formattedEntranceFee {
@@ -278,6 +280,7 @@ class Landmark {
       galleryUrls: parsedGalleryUrls,
       culturalAttires: parsedAttires,
       nativeAnimals: parsedAnimals,
+      history: data['history'] ?? '',
     );
   }
 
@@ -301,6 +304,7 @@ class Landmark {
       'galleryUrls': galleryUrls,
       'culturalAttires': culturalAttires.map((a) => a.toMap()).toList(),
       'nativeAnimals': nativeAnimals.map((a) => a.toMap()).toList(),
+      'history': history,
     };
   }
 
@@ -320,6 +324,7 @@ class Landmark {
       galleryUrls: const [],
       culturalAttires: const [],
       nativeAnimals: const [],
+      history: data['history'] ?? '',
     );
   }
 
@@ -342,6 +347,7 @@ class Landmark {
     List<String>? galleryUrls,
     List<CulturalAttire>? culturalAttires,
     List<NativeAnimal>? nativeAnimals,
+    String? history,
   }) {
     return Landmark(
       id: id,
@@ -363,6 +369,7 @@ class Landmark {
       galleryUrls: galleryUrls ?? this.galleryUrls,
       culturalAttires: culturalAttires ?? this.culturalAttires,
       nativeAnimals: nativeAnimals ?? this.nativeAnimals,
+      history: history ?? this.history,
     );
   }
 }

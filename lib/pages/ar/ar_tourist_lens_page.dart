@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../models/heritage_3d_landmark.dart';
 import '../../models/landmark.dart';
 import '../../services/audio_narration_service.dart';
 import '../../services/landmark_narration_builder.dart';
@@ -15,6 +14,7 @@ import '../../services/location_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/explore_categories.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
+import '../../widgets/smart_image.dart';
 import '../emergency/emergency_sos_dialog.dart';
 import '../landmark_detail_page.dart';
 import '../navigation/route_preview_page.dart';
@@ -37,7 +37,7 @@ enum ArLensMode {
 /// 1. Discover Mode: Live rear camera with GPS + compass floating AR landmark pins.
 /// 2. Identify Mode: AI visual recognition (Gemini Vision) + plaque/marker scanning + TTS audio story.
 /// 3. 3D Heritage Mode: On-site 3D monument previews & time-machine reconstruction.
-/// 4. Cultural Studio Shortcut: Seamless switch to traditional attire & native companions.
+/// 4. Cultural Studio Shortcut: Snapchat-style AR camera lenses.
 class ArTouristLensPage extends StatefulWidget {
   final Landmark? initialLandmark;
   final ArLensMode initialMode;
@@ -374,8 +374,8 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.network(
-                          lm.imageUrl.trim(),
+                        SmartImage(
+                          url: lm.imageUrl.trim(),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
@@ -557,16 +557,9 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                       style: TextButton.styleFrom(foregroundColor: Colors.amberAccent),
                       onPressed: () {
                         Navigator.pop(ctx);
-                        final match3d = Heritage3DLandmark.sampleHeritageModels.firstWhere(
-                          (m) =>
-                              m.name.toLowerCase().contains(lm.name.toLowerCase()) ||
-                              lm.name.toLowerCase().contains(m.name.toLowerCase()) ||
-                              (lm.city.isNotEmpty && m.location.toLowerCase().contains(lm.city.toLowerCase())),
-                          orElse: () => Heritage3DLandmark.sampleHeritageModels.first,
-                        );
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => Heritage3DExplorerPage(initialLandmark: match3d),
+                            builder: (_) => Heritage3DExplorerPage(landmark: lm),
                           ),
                         );
                       },
@@ -1156,9 +1149,45 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
     );
   }
 
-  /// 3. 3D HERITAGE MODE: Floating Time-Machine Heritage Selector over Camera
+  /// 3. 3D HERITAGE MODE: Floating Time-Machine Heritage Selector over Camera.
+  /// Lists only real Firestore landmarks that have a 3D model URL or a
+  /// matched heritage profile — no hardcoded demo monuments.
   Widget _buildHeritage3DOverlay() {
-    final models = Heritage3DLandmark.sampleHeritageModels;
+    final landmarks = _nearbyLandmarks
+        .map((item) => item.landmark)
+        .where((lm) =>
+            lm.site3dModelUrl.trim().isNotEmpty ||
+            LandmarkNarrationBuilder.matchHeritageProfile(lm.name, lm) != null)
+        .toList();
+
+    if (landmarks.isEmpty) {
+      return Positioned(
+        left: 24,
+        right: 24,
+        bottom: 190,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF141923).withValues(alpha: 0.90),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.view_in_ar_outlined, color: Colors.amberAccent, size: 22),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'No 3D heritage models available for nearby places yet. Admins can attach a 3D model URL to a landmark.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Positioned(
       left: 14,
       right: 14,
@@ -1167,10 +1196,13 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
         height: 158,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          itemCount: models.length,
+          itemCount: landmarks.length,
           separatorBuilder: (_, _) => const SizedBox(width: 12),
           itemBuilder: (context, index) {
-            final model = models[index];
+            final lm = landmarks[index];
+            final profile =
+                LandmarkNarrationBuilder.matchHeritageProfile(lm.name, lm);
+            final period = profile?.period ?? lm.category;
             return Container(
               width: 240,
               padding: const EdgeInsets.all(14),
@@ -1188,7 +1220,7 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          model.name,
+                          lm.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1202,14 +1234,14 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${model.amharicName} • ${model.period}',
+                    '${lm.city.isNotEmpty ? lm.city : 'Ethiopia'} • $period',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.amberAccent, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    model.ancientReconstructionNote,
+                    lm.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
@@ -1227,7 +1259,7 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => Heritage3DExplorerPage(initialLandmark: model),
+                            builder: (_) => Heritage3DExplorerPage(landmark: lm),
                           ),
                         );
                       },

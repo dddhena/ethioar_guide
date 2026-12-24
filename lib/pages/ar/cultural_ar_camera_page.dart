@@ -1,18 +1,17 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/landmark.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/ethio_theme.dart';
-import '../../widgets/ar/rope_leash_painter.dart';
-import '../../widgets/ar/cultural_attire_overlay.dart';
-import '../../widgets/ar/animal_companion_overlay.dart';
 
-/// Cultural AR Camera Studio (Real-Life Environment, Photographic Attire & Pets, Photo/Video Mode Choice)
+/// Snapchat-style AR Camera Studio: live lenses (color filters), draggable
+/// stickers, decorative frames, captions, a countdown timer, and real
+/// photo/video capture saved to the device gallery.
 class CulturalArCameraPage extends StatefulWidget {
   final Landmark? initialLandmark;
   final String initialMode; // 'photo' or 'video'
@@ -27,16 +26,20 @@ class CulturalArCameraPage extends StatefulWidget {
   State<CulturalArCameraPage> createState() => _CulturalArCameraPageState();
 }
 
-class _CulturalArCameraPageState extends State<CulturalArCameraPage>
-    with SingleTickerProviderStateMixin {
+class _CulturalArCameraPageState extends State<CulturalArCameraPage> {
   final FirestoreService _firestoreService = FirestoreService();
 
   List<Landmark> _availableLandmarks = [];
   Landmark? _selectedLandmark;
 
-  // Selected Attire & Animal
-  CulturalAttire? _activeAttire;
-  NativeAnimal? _activeAnimal;
+  // Snapchat-style creative tools
+  int _activeLensIndex = 0;
+  String _activeFrame = 'none'; // none | polaroid | neon | vintage | gold
+  final List<_StudioSticker> _stickers = [];
+  String? _captionText;
+  bool _timerEnabled = false;
+  int _countdownValue = 0;
+  Timer? _countdownTimer;
 
   // Real Hardware Camera controller
   List<CameraDescription> _cameras = [];
@@ -51,12 +54,6 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
 
   // Camera settings
   bool _isFrontCamera = false; // Default to rear camera to catch real-world environment
-  bool _isSoundOn = true;
-
-  // Interactive Horse Rope Anchoring
-  Offset _animalBridlePoint = Offset.zero;
-  Offset _userHandGripPoint = const Offset(200, 520);
-  bool _isDraggingHandGrip = false;
 
   // Video recording state
   bool _isRecordingVideo = false;
@@ -66,16 +63,10 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
   // Shutter flash effect
   bool _showFlashEffect = false;
 
-  late AnimationController _ropeAnimController;
-
   @override
   void initState() {
     super.initState();
     _captureMode = widget.initialMode;
-    _ropeAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
 
     _initHardwareCamera();
     _initLandmarkData();
@@ -84,8 +75,8 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
   @override
   void dispose() {
     _videoTimer?.cancel();
+    _countdownTimer?.cancel();
     _cameraController?.dispose();
-    _ropeAnimController.dispose();
     super.dispose();
   }
 
@@ -154,32 +145,6 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
     } else if (_availableLandmarks.isNotEmpty) {
       _selectedLandmark = _availableLandmarks.first;
     }
-
-    _applyLandmarkDefaults();
-  }
-
-  void _applyLandmarkDefaults() {
-    final attires = _getAvailableAttires();
-    final animals = _getAvailableAnimals();
-
-    setState(() {
-      _activeAttire = attires.isNotEmpty ? attires.first : null;
-      _activeAnimal = animals.isNotEmpty ? animals.first : null;
-    });
-  }
-
-  List<CulturalAttire> _getAvailableAttires() {
-    if (_selectedLandmark != null && _selectedLandmark!.culturalAttires.isNotEmpty) {
-      return _selectedLandmark!.culturalAttires;
-    }
-    return CulturalAttire.defaultPresets;
-  }
-
-  List<NativeAnimal> _getAvailableAnimals() {
-    if (_selectedLandmark != null && _selectedLandmark!.nativeAnimals.isNotEmpty) {
-      return _selectedLandmark!.nativeAnimals;
-    }
-    return NativeAnimal.defaultPresets;
   }
 
   Future<void> _switchCamera() async {
@@ -251,7 +216,7 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
                   child: const Icon(Icons.camera_alt_rounded, color: Colors.white),
                 ),
                 title: const Text('📸 Take Photo Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Snap a real-life photo with cultural clothes and native companion.'),
+                subtitle: const Text('Snap a real-life AR photo with lenses, stickers, frames and captions.'),
                 trailing: _captureMode == 'photo'
                     ? const Icon(Icons.check_circle, color: EthioColors.forest)
                     : null,
@@ -276,7 +241,7 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
                   child: Icon(Icons.videocam_rounded, color: Colors.white),
                 ),
                 title: const Text('🎥 Record Video Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Record live video with horse rope motion, animal barking, and real sound.'),
+                subtitle: const Text('Record live AR video with your chosen lens, stickers and caption.'),
                 trailing: _captureMode == 'video'
                     ? const Icon(Icons.check_circle, color: Colors.redAccent)
                     : null,
@@ -294,7 +259,11 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
 
   void _handleShutterPressed() {
     if (_captureMode == 'photo') {
-      _takePhoto();
+      if (_timerEnabled) {
+        _startCountdown();
+      } else {
+        _capturePhotoNow();
+      }
     } else {
       if (_isRecordingVideo) {
         _stopVideoRecording();
@@ -304,7 +273,24 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
     }
   }
 
-  Future<void> _takePhoto() async {
+  void _startCountdown() {
+    if (_countdownTimer != null) return;
+    setState(() => _countdownValue = 3);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _countdownValue--);
+      if (_countdownValue <= 0) {
+        timer.cancel();
+        _countdownTimer = null;
+        _capturePhotoNow();
+      }
+    });
+  }
+
+  Future<void> _capturePhotoNow() async {
     HapticFeedback.heavyImpact();
     SystemSound.play(SystemSoundType.click);
 
@@ -313,13 +299,41 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
       if (mounted) setState(() => _showFlashEffect = false);
     });
 
-    if (_cameraController != null && _cameraController!.value.isInitialized) {
-      try {
-        await _cameraController!.takePicture();
-      } catch (_) {}
+    String? savedPath;
+    try {
+      if (_cameraController != null && _cameraController!.value.isInitialized) {
+        final file = await _cameraController!.takePicture();
+        savedPath = file.path;
+      } else if (_pickedEnvironmentPhoto != null) {
+        savedPath = _pickedEnvironmentPhoto;
+      }
+    } catch (_) {}
+
+    if (savedPath == null) {
+      _showPhotoCapturedDialog(saved: false);
+      return;
     }
 
-    _showPhotoCapturedDialog();
+    var savedToGallery = false;
+    try {
+      await Gal.putImage(savedPath);
+      savedToGallery = true;
+    } catch (_) {}
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            savedToGallery
+                ? 'Photo saved to gallery'
+                : 'Photo captured (gallery save unavailable)',
+          ),
+          backgroundColor: savedToGallery ? EthioColors.forest : Colors.orange.shade800,
+        ),
+      );
+    }
+
+    _showPhotoCapturedDialog(saved: savedToGallery);
   }
 
   Future<void> _startVideoRecording() async {
@@ -362,7 +376,7 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
     _showVideoCapturedDialog();
   }
 
-  void _showPhotoCapturedDialog() {
+  void _showPhotoCapturedDialog({required bool saved}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -399,7 +413,8 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
               ),
               const SizedBox(height: 8),
               Text(
-                'Cultural Wear: ${_activeAttire?.name ?? "Traditional Attire"}\nReal-Life Companion: ${_activeAnimal?.name ?? "Native Wildlife"}',
+                'Caption: ${_captionText ?? "None"}'
+                '${_activeFrame != "none" ? " • Frame: $_activeFrame" : ""}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
@@ -461,17 +476,9 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Photo saved to gallery with Ethiopian AR Watermark!'),
-                            backgroundColor: EthioColors.forest,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.download_rounded),
-                      label: const Text('Save & Share', style: TextStyle(fontWeight: FontWeight.bold)),
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: Icon(saved ? Icons.check_rounded : Icons.refresh_rounded),
+                      label: Text(saved ? 'Done' : 'Try Again', style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -505,8 +512,8 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
                 style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Captured real-world environment with dynamic animal sound effects and moving horse lead rope.',
+              Text(
+                'Captured your real-world surroundings with the active AR lens, stickers and caption.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
@@ -536,82 +543,31 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
 
   @override
   Widget build(BuildContext context) {
-    final attires = _getAvailableAttires();
-    final animals = _getAvailableAnimals();
-
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Live Hardware Camera Sensor View (Catches the real environment)
-          _buildCameraViewport(),
+          // 1. Live camera viewport wrapped in the active color lens
+          ColorFiltered(
+            colorFilter: ColorFilter.matrix(_kStudioLenses[_activeLensIndex].matrix),
+            child: _buildCameraViewport(),
+          ),
 
-          // 2. Cultural Clothes Wearable Overlay (Real photographic garment)
-          if (_activeAttire != null)
-            CulturalAttireOverlay(
-              attire: _activeAttire!,
-              isInteractive: true,
-            ),
+          // 3. Draggable emoji stickers
+          for (final sticker in _stickers) _buildSticker(sticker),
 
-          // 3. Native Animal Companion (Real photographic animal with character)
-          if (_activeAnimal != null)
-            AnimalCompanionOverlay(
-              animal: _activeAnimal!,
-              onBridleAnchorUpdated: (pos) {
-                if (mounted) setState(() => _animalBridlePoint = pos);
-              },
-            ),
+          // 4. Caption text overlay
+          if (_captionText != null && _captionText!.trim().isNotEmpty)
+            _buildCaptionOverlay(),
 
-          // 4. Dynamic Lead Rope connecting Horse Bridle to User Hand
-          if (_activeAnimal?.behaviorType == 'horse_rope' && _animalBridlePoint != Offset.zero)
-            AnimatedBuilder(
-              animation: _ropeAnimController,
-              builder: (context, _) {
-                return CustomPaint(
-                  size: Size.infinite,
-                  painter: RopeLeashPainter(
-                    animalAnchor: _animalBridlePoint,
-                    handAnchor: _userHandGripPoint,
-                    animationValue: _ropeAnimController.value,
-                    droopFactor: _isRecordingVideo ? 0.32 : 0.22,
-                  ),
-                );
-              },
-            ),
+          // 5. Decorative frame overlay
+          _buildFrameOverlay(),
 
-          // 5. Draggable Hand Grip Indicator for Horse Reins
-          if (_activeAnimal?.behaviorType == 'horse_rope')
-            Positioned(
-              left: _userHandGripPoint.dx - 28,
-              top: _userHandGripPoint.dy - 28,
-              child: GestureDetector(
-                onPanUpdate: (details) {
-                  setState(() {
-                    _userHandGripPoint += details.delta;
-                    _isDraggingHandGrip = true;
-                  });
-                },
-                onPanEnd: (_) => setState(() => _isDraggingHandGrip = false),
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.28),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: _isDraggingHandGrip ? Colors.white : Colors.amberAccent,
-                      width: 2.5,
-                    ),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.pan_tool_rounded, color: Colors.white, size: 20),
-                  ),
-                ),
-              ),
-            ),
+          // 6. Countdown timer overlay
+          if (_countdownValue > 0) _buildCountdownOverlay(),
 
-          // 6. Camera Shutter Flash Effect
+          // 7. Camera Shutter Flash Effect
           if (_showFlashEffect)
             Container(color: Colors.white),
 
@@ -652,12 +608,12 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
               ),
             ),
 
-          // 9. Bottom AR Lens Studio (Attire & Animal carousels + Shutter + Mode Choice Form)
+          // 9. Bottom Lens Studio (creative tools, lenses, mode & shutter)
           Positioned(
             bottom: 24,
             left: 0,
             right: 0,
-            child: _buildBottomLensStudio(attires, animals),
+            child: _buildBottomLensStudio(),
           ),
         ],
       ),
@@ -819,172 +775,49 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
     );
   }
 
-  Widget _buildBottomLensStudio(List<CulturalAttire> attires, List<NativeAnimal> animals) {
+  Widget _buildBottomLensStudio() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Helper hint for horse rope
-        if (_activeAnimal?.behaviorType == 'horse_rope')
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.75),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.7)),
+        // 0. Creative Tools Row (Stickers, Frame, Caption, Timer)
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildToolButton(
+              icon: Icons.emoji_emotions_rounded,
+              label: 'Stickers',
+              active: _stickers.isNotEmpty,
+              onTap: _showStickerTray,
             ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.touch_app, size: 14, color: Colors.amberAccent),
-                SizedBox(width: 6),
-                Text(
-                  'Hold the golden ring to control the horse lead rope',
-                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-                ),
-              ],
+            _buildToolButton(
+              icon: Icons.filter_frames_rounded,
+              label: 'Frame',
+              active: _activeFrame != 'none',
+              onTap: _showFramePicker,
             ),
-          ),
-
-        // 1. Cultural Attire Selector Carousel
-        SizedBox(
-          height: 60,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: attires.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                final isSelected = _activeAttire == null;
-                return GestureDetector(
-                  onTap: () => setState(() => _activeAttire = null),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white54),
-                    ),
-                    child: Center(
-                      child: Text(
-                        '🚫 No Attire',
-                        style: TextStyle(
-                          color: isSelected ? Colors.black : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              final attire = attires[index - 1];
-              final isSelected = _activeAttire?.id == attire.id;
-
-              return GestureDetector(
-                onTap: () => setState(() => _activeAttire = attire),
-                child: Container(
-                  margin: const EdgeInsets.only(right: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected ? Colors.deepOrange : Colors.black.withValues(alpha: 0.75),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: isSelected ? Colors.amberAccent : Colors.white24, width: 1.5),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundImage: NetworkImage(attire.previewUrl),
-                        backgroundColor: Colors.transparent,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        attire.name,
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+            _buildToolButton(
+              icon: Icons.text_fields_rounded,
+              label: 'Caption',
+              active: _captionText != null && _captionText!.isNotEmpty,
+              onTap: _showCaptionEditor,
+            ),
+            _buildToolButton(
+              icon: Icons.timer_rounded,
+              label: 'Timer',
+              active: _timerEnabled,
+              onTap: () => setState(() => _timerEnabled = !_timerEnabled),
+            ),
+          ],
         ),
 
         const SizedBox(height: 8),
 
-        // 2. Native Animal Companion Selector Carousel
-        SizedBox(
-          height: 52,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: animals.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                final isSelected = _activeAnimal == null;
-                return GestureDetector(
-                  onTap: () => setState(() => _activeAnimal = null),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white54),
-                    ),
-                    child: Center(
-                      child: Text(
-                        '🚫 No Pet',
-                        style: TextStyle(
-                          color: isSelected ? Colors.black : Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              final animal = animals[index - 1];
-              final isSelected = _activeAnimal?.id == animal.id;
-
-              return GestureDetector(
-                onTap: () => setState(() => _activeAnimal = animal),
-                child: Container(
-                  margin: const EdgeInsets.only(right: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isSelected ? Colors.brown.shade700 : Colors.black.withValues(alpha: 0.75),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: isSelected ? Colors.amberAccent : Colors.white24, width: 1.5),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 13,
-                        backgroundImage: NetworkImage(animal.previewUrl),
-                        backgroundColor: Colors.transparent,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        animal.name,
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
+        // 1. Snapchat-style Lens Carousel (color filters)
+        _buildLensCarousel(),
 
         const SizedBox(height: 12),
 
-        // 3. Segmented Mode Choice Selector (Photo vs Video)
+        // 2. Segmented Mode Choice Selector (Photo vs Video)
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
@@ -1093,10 +926,540 @@ class _CulturalArCameraPageState extends State<CulturalArCameraPage>
         Text(
           _captureMode == 'video'
               ? (_isRecordingVideo ? 'Recording Video... Tap to Stop' : 'Tap to Start Video Recording')
-              : 'Tap to Take AR Snapshot',
+              : (_timerEnabled ? 'Timer On • Tap for 3s Countdown' : 'Tap to Take AR Snapshot'),
           style: const TextStyle(color: Colors.white70, fontSize: 11),
         ),
       ],
     );
   }
+
+  // ------------------------------------------------------------------
+  // Snapchat-style creative tools
+  // ------------------------------------------------------------------
+
+  Widget _buildToolButton({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? EthioColors.forest : Colors.black.withValues(alpha: 0.6),
+                border: Border.all(
+                  color: active ? Colors.amberAccent : Colors.white38,
+                  width: active ? 2 : 1,
+                ),
+              ),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                color: active ? Colors.amberAccent : Colors.white70,
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLensCarousel() {
+    return SizedBox(
+      height: 74,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _kStudioLenses.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final lens = _kStudioLenses[index];
+          final isSelected = _activeLensIndex == index;
+          return GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _activeLensIndex = index);
+            },
+            child: SizedBox(
+              width: 58,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected ? Colors.amberAccent : Colors.white38,
+                        width: isSelected ? 2.5 : 1,
+                      ),
+                      boxShadow: isSelected
+                          ? [BoxShadow(color: Colors.amberAccent.withValues(alpha: 0.5), blurRadius: 8)]
+                          : null,
+                    ),
+                    child: Icon(lens.icon, color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    lens.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : Colors.white60,
+                      fontSize: 10,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSticker(_StudioSticker sticker) {
+    return Positioned(
+      left: sticker.position.dx,
+      top: sticker.position.dy,
+      child: GestureDetector(
+        onTap: () => setState(() => _stickers.remove(sticker)),
+        onPanUpdate: (details) {
+          setState(() => sticker.position += details.delta);
+        },
+        child: Text(
+          sticker.emoji,
+          style: const TextStyle(
+            fontSize: 42,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCaptionOverlay() {
+    return Positioned(
+      left: 24,
+      right: 24,
+      bottom: 330,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            _captionText!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFrameOverlay() {
+    switch (_activeFrame) {
+      case 'polaroid':
+        return Positioned.fill(
+          child: IgnorePointer(
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.white, width: 14),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 56,
+                  child: Container(
+                    color: Colors.white,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      _captionText ?? _selectedLandmark?.name ?? 'EthioAR Guide',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.black87,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      case 'neon':
+        return Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.cyanAccent, width: 5),
+                boxShadow: [
+                  BoxShadow(color: Colors.cyanAccent.withValues(alpha: 0.6), blurRadius: 14),
+                ],
+              ),
+            ),
+          ),
+        );
+      case 'vintage':
+        return Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF8D6E63), width: 12),
+              ),
+            ),
+          ),
+        );
+      case 'gold':
+        return Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.amber.shade700, width: 6),
+                boxShadow: [
+                  BoxShadow(color: Colors.amber.withValues(alpha: 0.35), blurRadius: 10),
+                ],
+              ),
+            ),
+          ),
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildCountdownOverlay() {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.45),
+          child: Center(
+            child: Text(
+              '$_countdownValue',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 120,
+                fontWeight: FontWeight.w900,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 20)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showStickerTray() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E212A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Add a Sticker',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Tap an emoji to place it — drag to move, tap it again to remove.',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: _kStickerEmojis
+                    .map(
+                      (emoji) => GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _stickers.add(
+                              _StudioSticker(
+                                emoji,
+                                Offset(
+                                  36.0 + (_stickers.length * 53) % 230,
+                                  150.0 + (_stickers.length * 67) % 300,
+                                ),
+                              ),
+                            );
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(emoji, style: const TextStyle(fontSize: 26)),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showFramePicker() {
+    const frames = [
+      ('none', 'No Frame', Icons.crop_free_rounded),
+      ('polaroid', 'Polaroid', Icons.photo_rounded),
+      ('neon', 'Neon Glow', Icons.flash_on_rounded),
+      ('vintage', 'Vintage', Icons.filter_vintage_rounded),
+      ('gold', 'Golden', Icons.workspace_premium_rounded),
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E212A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Choose a Frame',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: frames.map((f) {
+                  final isSelected = _activeFrame == f.$1;
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() => _activeFrame = f.$1);
+                      Navigator.pop(ctx);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSelected ? EthioColors.forest : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isSelected ? Colors.amberAccent : Colors.white24,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(f.$3, color: Colors.white, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            f.$2,
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showCaptionEditor() {
+    final controller = TextEditingController(text: _captionText ?? '');
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1E212A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            20 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Add a Caption',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLength: 80,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'e.g. Exploring Lalibela with AR!',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: 0.08),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: EthioColors.forest,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () {
+                    final text = controller.text.trim();
+                    setState(() => _captionText = text.isEmpty ? null : text);
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Apply Caption', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
+
+/// A Snapchat-style color lens (color matrix applied to the camera preview).
+class _StudioLens {
+  final String name;
+  final IconData icon;
+  final List<double> matrix;
+
+  const _StudioLens(this.name, this.icon, this.matrix);
+}
+
+class _StudioSticker {
+  final String emoji;
+  Offset position;
+
+  _StudioSticker(this.emoji, this.position);
+}
+
+const List<String> _kStickerEmojis = [
+  '📍', '❤️', '⭐', '✨', '🎈', '🕊️', '☕', '🌸',
+  '🏛️', '☀️', '🌙', '🎭', '🧺', '📸', '🇪🇹', '🎉',
+];
+
+// Identity + common color-grade matrices (20-value ColorFilter format).
+final List<_StudioLens> _kStudioLenses = [
+  _StudioLens('Normal', Icons.filter_none_rounded, const [
+    1, 0, 0, 0, 0,
+    0, 1, 0, 0, 0,
+    0, 0, 1, 0, 0,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Vivid', Icons.brightness_6_rounded, const [
+    1.2756, -0.2503, -0.0253, 0, 0,
+    -0.0744, 1.0997, -0.0253, 0, 0,
+    -0.0744, -0.2503, 1.3247, 0, 0,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Vintage', Icons.filter_vintage_rounded, const [
+    0.393, 0.769, 0.189, 0, 8,
+    0.349, 0.686, 0.168, 0, 6,
+    0.272, 0.534, 0.131, 0, 4,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('B&W', Icons.contrast_rounded, const [
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Sepia', Icons.landscape_rounded, const [
+    0.393, 0.769, 0.189, 0, 0,
+    0.349, 0.686, 0.168, 0, 0,
+    0.272, 0.534, 0.131, 0, 0,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Cool', Icons.ac_unit_rounded, const [
+    0.95, 0, 0, 0, -6,
+    0, 1, 0, 0, 0,
+    0, 0, 1.12, 0, 12,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Warm', Icons.wb_sunny_rounded, const [
+    1.08, 0, 0, 0, 8,
+    0, 1.02, 0, 0, 4,
+    0, 0, 0.92, 0, -4,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Dream', Icons.auto_awesome_rounded, const [
+    0.85, 0, 0, 0, 30,
+    0, 0.85, 0, 0, 30,
+    0, 0, 0.85, 0, 30,
+    0, 0, 0, 1, 0,
+  ]),
+  _StudioLens('Arctic', Icons.severe_cold_rounded, const [
+    0.9, 0, 0, 0, -8,
+    0, 1, 0, 0, 4,
+    0, 0, 1.25, 0, 18,
+    0, 0, 0, 1, 0,
+  ]),
+];

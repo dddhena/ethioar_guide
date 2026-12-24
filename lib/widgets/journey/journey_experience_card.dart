@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/ethio_theme.dart';
+import '../smart_image.dart';
 
 class JourneyExperienceCard extends StatelessWidget {
   final String title;
@@ -124,8 +125,8 @@ class _HeroImage extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            url,
+          SmartImage(
+            url: url,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => _FallbackHero(accent: accent),
             loadingBuilder: (context, child, progress) {

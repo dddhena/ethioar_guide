@@ -201,6 +201,7 @@ class FirestoreService {
     List<String> galleryUrls = const [],
     List<CulturalAttire> culturalAttires = const [],
     List<NativeAnimal> nativeAnimals = const [],
+    String history = '',
   }) async {
     await _db.collection('landmarks').add({
       'name': name.trim(),
@@ -216,6 +217,7 @@ class FirestoreService {
       'galleryUrls': galleryUrls.map((u) => u.trim()).where((u) => u.isNotEmpty).toList(),
       'culturalAttires': culturalAttires.map((a) => a.toMap()).toList(),
       'nativeAnimals': nativeAnimals.map((a) => a.toMap()).toList(),
+      'history': history.trim(),
       'rating': 4.0,
       'reviewCount': 0,
       'outdoorFriendly': true,
@@ -246,6 +248,7 @@ class FirestoreService {
     List<String>? galleryUrls,
     List<CulturalAttire>? culturalAttires,
     List<NativeAnimal>? nativeAnimals,
+    String? history,
   }) async {
     final Map<String, Object?> data = {};
     if (name != null) data['name'] = name.trim();
@@ -272,6 +275,7 @@ class FirestoreService {
     if (nativeAnimals != null) {
       data['nativeAnimals'] = nativeAnimals.map((a) => a.toMap()).toList();
     }
+    if (history != null) data['history'] = history.trim();
 
     if (data.isEmpty) return;
     await _db.collection('landmarks').doc(id).update(data);

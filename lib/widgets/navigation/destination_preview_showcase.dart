@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../models/heritage_3d_landmark.dart';
 import '../../models/landmark.dart';
@@ -15,13 +17,19 @@ import '../../utils/destination_video_utils.dart';
 import '../../utils/kiri_3d_model_utils.dart';
 import '../ar/kiri_3d_viewer.dart';
 import '../explore_categories.dart';
+import '../smart_image.dart';
 import 'destination_video_player.dart';
+import 'history_video_player.dart';
+import 'history_slideshow_player.dart';
+import '../../services/history_slideshow_service.dart';
+import '../../services/history_video_service.dart';
 
 enum DestinationMediaTab {
   photos,
   video,
   view3d,
   arPreview,
+  historyVideo,
 }
 
 class _GalleryPhotoItem {
@@ -76,6 +84,16 @@ class _DestinationPreviewShowcaseState
   late String _resolvedVideoUrl;
   Heritage3DLandmark? _matched3dProfile;
 
+  File? _historyVideoFile;
+  bool _generatingHistoryVideo = false;
+  String? _historyVideoError;
+
+  List<HistorySlide>? _historySlides;
+  bool _generatingSlides = false;
+  String? _slidesError;
+  int _slidesDone = 0;
+  int _slidesTotal = 0;
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +135,159 @@ class _DestinationPreviewShowcaseState
       _communityGalleryStream = Stream<List<Map<String, dynamic>>>.value(const []);
     }
     _currentPhotoIdx = 0;
+    _historyVideoFile = null;
+    _historyVideoError = null;
+    _historySlides = null;
+    _slidesError = null;
+    _checkCachedHistoryVideo();
+    _checkCachedSlides();
+  }
+
+  Future<void> _checkCachedSlides() async {
+    if (kIsWeb) return;
+    try {
+      final slides = await HistorySlideshowService.peekCachedSlides(
+        landmarkKey: _historyVideoCacheKey,
+        landmark: widget.landmark,
+        info: _info,
+      );
+      if (mounted && slides != null) {
+        setState(() => _historySlides = slides);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _generateOrPlaySlides() async {
+    if (kIsWeb) {
+      setState(() => _slidesError =
+          'AI history slideshows require the Android/iOS app (not supported on web).');
+      return;
+    }
+    if (_generatingSlides) return;
+    if (_historySlides != null) {
+      _openSlideshow();
+      return;
+    }
+
+    setState(() {
+      _generatingSlides = true;
+      _slidesError = null;
+      _slidesDone = 0;
+      _slidesTotal = 0;
+    });
+
+    try {
+      final slides = await HistorySlideshowService.ensureSlides(
+        landmarkKey: _historyVideoCacheKey,
+        landmark: widget.landmark,
+        info: _info,
+        onProgress: (done, total) {
+          if (mounted) {
+            setState(() {
+              _slidesDone = done;
+              _slidesTotal = total;
+            });
+          }
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _generatingSlides = false;
+        _historySlides = slides;
+      });
+      _openSlideshow();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _generatingSlides = false;
+          _slidesError = 'Could not build the history slideshow: $e';
+        });
+      }
+    }
+  }
+
+  void _openSlideshow() {
+    final slides = _historySlides;
+    if (slides == null || slides.isEmpty) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => HistorySlideshowPlayerPage(
+          slides: slides,
+          title: _info.name,
+        ),
+      ),
+    );
+  }
+
+  String get _historyVideoCacheKey =>
+      widget.landmark != null && widget.landmark!.id.isNotEmpty
+          ? widget.landmark!.id
+          : _info.name;
+
+  Future<void> _checkCachedHistoryVideo() async {
+    if (kIsWeb) return;
+    try {
+      final file = await HistoryVideoService.peekCachedVideo(
+        landmarkKey: _historyVideoCacheKey,
+      );
+      if (mounted && file != null) {
+        setState(() => _historyVideoFile = file);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _generateOrPlayHistoryVideo() async {
+    if (kIsWeb) {
+      setState(() => _historyVideoError =
+          'AI history videos require the Android/iOS app (not supported on web).');
+      return;
+    }
+    if (_generatingHistoryVideo) return;
+    if (_historyVideoFile != null) {
+      _openHistoryVideo();
+      return;
+    }
+
+    setState(() {
+      _generatingHistoryVideo = true;
+      _historyVideoError = null;
+    });
+
+    final result = await HistoryVideoService.generateHistoryVideo(
+      attractionName: _info.name,
+      landmark: widget.landmark,
+      info: _info,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _generatingHistoryVideo = false;
+      if (result.isSuccess) {
+        _historyVideoFile = result.file;
+        _historyVideoError = null;
+      } else {
+        _historyVideoError = result.error;
+      }
+    });
+
+    if (result.isSuccess) {
+      _openHistoryVideo();
+    }
+  }
+
+  void _openHistoryVideo() {
+    final file = _historyVideoFile;
+    if (file == null) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => HistoryVideoPlayerPage(
+          videoFile: file,
+          title: _info.name,
+        ),
+      ),
+    );
   }
 
   @override
@@ -197,8 +368,8 @@ class _DestinationPreviewShowcaseState
                     onPageChanged: (i) => setModalState(() => active = i),
                     itemBuilder: (_, idx) => InteractiveViewer(
                       child: Center(
-                        child: Image.network(
-                          photos[idx].url,
+                        child: SmartImage(
+                          url: photos[idx].url,
                           fit: BoxFit.contain,
                           errorBuilder: (_, _, _) => const Icon(
                             Icons.broken_image_outlined,
@@ -509,6 +680,14 @@ class _DestinationPreviewShowcaseState
                       hasDot: true,
                       mood: mood,
                     ),
+                  if (!kIsWeb)
+                    _mediaTab(
+                      tab: DestinationMediaTab.historyVideo,
+                      icon: Icons.movie_creation_rounded,
+                      label: 'AI History',
+                      hasDot: _historyVideoFile != null,
+                      mood: mood,
+                    ),
                 ],
               ),
             ),
@@ -575,7 +754,129 @@ class _DestinationPreviewShowcaseState
         return _build3dStage(has3d: has3d, mood: mood);
       case DestinationMediaTab.arPreview:
         return _buildArStage(photos: photos, has3d: has3d, hasVideo: hasVideo, mood: mood);
+      case DestinationMediaTab.historyVideo:
+        return _buildHistoryVideoStage(mood: mood);
     }
+  }
+
+  Widget _buildHistoryVideoStage({required bool mood}) {
+    final hasSlides = _historySlides != null;
+    final hasVideo = _historyVideoFile != null;
+    final busy = _generatingSlides || _generatingHistoryVideo;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1B2A3A), Color(0xFF101820)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                hasSlides || hasVideo
+                    ? Icons.play_circle_fill_rounded
+                    : Icons.auto_awesome_rounded,
+                color: Colors.amberAccent,
+                size: 30,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  hasSlides || hasVideo
+                      ? 'AI History Ready'
+                      : 'Watch This Place\'s History',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'A free AI-illustrated history of ${_info.name} — generated images '
+            'narrated chapter by chapter. Watch it before you go.',
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white70, fontSize: 11.5, height: 1.35),
+          ),
+          if (_slidesError != null || _historyVideoError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _slidesError ?? _historyVideoError!,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
+            ),
+          ],
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: hasSlides || hasVideo
+                  ? EthioColors.forest
+                  : Colors.amberAccent,
+              foregroundColor: hasSlides || hasVideo ? Colors.white : Colors.black,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: busy ? null : _generateOrPlaySlides,
+            icon: _generatingSlides
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.black54,
+                    ),
+                  )
+                : Icon(
+                    hasSlides || hasVideo
+                        ? Icons.play_arrow_rounded
+                        : Icons.auto_awesome_rounded,
+                    size: 18,
+                  ),
+            label: Text(
+              _generatingSlides
+                  ? 'Generating slides… ${_slidesTotal > 0 ? '$_slidesDone/$_slidesTotal' : ''}'
+                  : hasSlides || hasVideo
+                      ? 'Watch AI History'
+                      : 'Generate AI History (Free)',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ),
+          if (!busy && !hasSlides) ...[
+            const SizedBox(height: 6),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white54,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: _generateOrPlayHistoryVideo,
+              child: const Text(
+                'Or try cinematic AI video (Gemini, paid API)',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildPhotosStage(List<_GalleryPhotoItem> photos, {required bool mood}) {
@@ -635,8 +936,8 @@ class _DestinationPreviewShowcaseState
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(
-                    item.url,
+                  SmartImage(
+                    url: item.url,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Container(
                       color: const Color(0xFF16202B),
@@ -951,12 +1252,6 @@ class _DestinationPreviewShowcaseState
   }) {
     final bgPhoto = photos.isNotEmpty ? photos.first.url : '';
     final lm = _effectiveLandmark();
-    final attireCount = lm.culturalAttires.isNotEmpty
-        ? lm.culturalAttires.length
-        : CulturalAttire.defaultPresets.length;
-    final animalCount = lm.nativeAnimals.isNotEmpty
-        ? lm.nativeAnimals.length
-        : NativeAnimal.defaultPresets.length;
 
     return Stack(
       fit: StackFit.expand,
@@ -964,8 +1259,8 @@ class _DestinationPreviewShowcaseState
         if (bgPhoto.isNotEmpty)
           Opacity(
             opacity: 0.42,
-            child: Image.network(
-              bgPhoto,
+            child: SmartImage(
+              url: bgPhoto,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
@@ -1031,7 +1326,7 @@ class _DestinationPreviewShowcaseState
                 'Project a live AR portal over your camera with ${photos.length} photos'
                 '${hasVideo ? ', video tour' : ''}'
                 '${has3d ? ', 3D hologram' : ''}'
-                ', $attireCount cultural outfits & $animalCount AR companions.',
+                ', AR lenses, stickers & captions.',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white70, fontSize: 11.5, height: 1.35),

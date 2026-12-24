@@ -8,6 +8,7 @@ import '../services/firestore_service.dart';
 import '../services/journey_preference_service.dart';
 import '../services/location_service.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/smart_image.dart';
 import '../widgets/snackbar_helper.dart';
 import 'camera_preview.dart';
 import 'map_picker.dart';
@@ -422,8 +423,8 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                   if (lm.imageUrl.trim().isNotEmpty) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        lm.imageUrl.trim(),
+                      child: SmartImage(
+                        url: lm.imageUrl.trim(),
                         width: 64,
                         height: 64,
                         fit: BoxFit.cover,

@@ -13,18 +13,15 @@ import '../../widgets/notification_bell_button.dart';
 import '../../widgets/root_back_guard.dart';
 import '../ai_guide_page.dart';
 import '../camera_preview.dart';
-import '../dashboard_page.dart';
 import '../emergency/emergency_sos_dialog.dart';
 import '../explore_page.dart';
 import '../guides/my_guide_bookings_page.dart';
-import '../landmarks_page.dart';
 import '../nearby_landmarks_page.dart';
 import '../profile_page.dart';
 import '../providers/my_reservations_page.dart';
 import '../providers/service_providers_list_page.dart';
 import 'choose_journey_page.dart';
 import 'guided_journey_dashboard_page.dart';
-import '../ar/heritage_3d_explorer_page.dart';
 import '../ar/ar_marker_scanner_sheet.dart';
 import '../../services/theme_service.dart';
 
@@ -261,26 +258,6 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                     onTap: () => ArMarkerScannerSheet.show(context),
                   ),
                 ),
-                SizedBox(
-                  width: cardWidth,
-                  child: DashboardFeatureCard(
-                    icon: Icons.view_in_ar_rounded,
-                    title: '3D Heritage',
-                    subtitle: 'AR Time-Machine',
-                    accent: EthioColors.gold,
-                    onTap: () => _push(const Heritage3DExplorerPage()),
-                  ),
-                ),
-                SizedBox(
-                  width: cardWidth,
-                  child: DashboardFeatureCard(
-                    icon: Icons.auto_awesome,
-                    title: 'AR Experiences',
-                    subtitle: 'Explore history',
-                    accent: EthioColors.forest,
-                    onTap: () => _push(const LandmarksPage()),
-                  ),
-                ),
               ],
             );
           },
@@ -333,11 +310,6 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
               const EmergencySosButton(),
               ChatIconButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
               NotificationBellButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
-              IconButton(
-                icon: const Icon(Icons.person_outline),
-                tooltip: 'Profile',
-                onPressed: () => _push(const ProfilePage()),
-              ),
             ],
           ),
           body: SafeArea(
@@ -413,14 +385,6 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
               onTap: () {
                 Navigator.pop(context);
                 EmergencySosDialog.show(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.dashboard_outlined),
-              title: const Text('Classic Dashboard'),
-              onTap: () {
-                Navigator.pop(context);
-                _push(const DashboardPage());
               },
             ),
             ListTile(

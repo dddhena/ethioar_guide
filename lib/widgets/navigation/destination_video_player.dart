@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../utils/destination_video_utils.dart';
 import '../../utils/web_helpers.dart';
 import '../ar/kiri_3d_web_frame.dart';
+import '../smart_image.dart';
 
 /// Cross-platform inline destination preview video player.
 /// Supports YouTube, Vimeo, and direct MP4/WebM/Firebase Storage video URLs
@@ -13,6 +14,7 @@ class DestinationVideoPlayer extends StatefulWidget {
   final String title;
   final String posterImageUrl;
   final bool isMoodful;
+  final bool showFullscreenButton;
 
   const DestinationVideoPlayer({
     super.key,
@@ -20,6 +22,7 @@ class DestinationVideoPlayer extends StatefulWidget {
     required this.title,
     this.posterImageUrl = '',
     this.isMoodful = true,
+    this.showFullscreenButton = true,
   });
 
   @override
@@ -125,6 +128,19 @@ class _DestinationVideoPlayerState extends State<DestinationVideoPlayer> {
             posterUrl: widget.posterImageUrl,
           ),
         );
+      } else if (sourceType == DestinationVideoSourceType.youtube ||
+          sourceType == DestinationVideoSourceType.vimeo) {
+        // Load embeds through a same-origin iframe wrapper so YouTube/Vimeo
+        // receive a valid referrer — direct loadRequest triggers the
+        // "video player configuration error" (error 153) in Android WebView.
+        final embedUrl = DestinationVideoUtils.resolveEmbedUrl(extracted);
+        controller.loadHtmlString(
+          DestinationVideoUtils.buildEmbedIframeHtml(
+            embedUrl: embedUrl,
+            title: widget.title,
+          ),
+          baseUrl: DestinationVideoUtils.embedIframeBaseUrl(sourceType),
+        );
       } else {
         final embedUrl = DestinationVideoUtils.resolveEmbedUrl(extracted);
         controller.loadRequest(Uri.parse(embedUrl));
@@ -136,6 +152,59 @@ class _DestinationVideoPlayerState extends State<DestinationVideoPlayer> {
       _isLoading = false;
       _loadError = e.toString();
     }
+  }
+
+  /// Opens the video in a dedicated fullscreen route so the tourist can watch
+  /// it without the surrounding preview chrome.
+  void _openFullscreen() {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (ctx) => Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: DestinationVideoPlayer(
+                  videoUrl: widget.videoUrl,
+                  title: widget.title,
+                  posterImageUrl: widget.posterImageUrl,
+                  isMoodful: widget.isMoodful,
+                  showFullscreenButton: false,
+                ),
+              ),
+              Positioned(
+                top: MediaQuery.of(ctx).padding.top + 8,
+                right: 12,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    icon: const Icon(Icons.close_rounded,
+                        color: Colors.white, size: 22),
+                    tooltip: 'Close fullscreen video',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fullscreenButton() {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.6),
+      shape: const CircleBorder(),
+      child: IconButton(
+        icon: const Icon(Icons.fullscreen_rounded,
+            color: Colors.white, size: 20),
+        tooltip: 'Watch fullscreen',
+        onPressed: _openFullscreen,
+      ),
+    );
   }
 
   @override
@@ -159,10 +228,17 @@ class _DestinationVideoPlayerState extends State<DestinationVideoPlayer> {
       final embedUrl = html == null
           ? DestinationVideoUtils.resolveEmbedUrl(extracted)
           : null;
-      return buildKiri3dWebFrame(
+      final frame = buildKiri3dWebFrame(
         viewKey: 'video_${extracted}_${widget.title}',
         url: embedUrl,
         htmlContent: html,
+      );
+      if (!widget.showFullscreenButton) return frame;
+      return Stack(
+        children: [
+          frame,
+          Positioned(top: 6, right: 6, child: _fullscreenButton()),
+        ],
       );
     }
 
@@ -178,8 +254,8 @@ class _DestinationVideoPlayerState extends State<DestinationVideoPlayer> {
             if (widget.posterImageUrl.trim().isNotEmpty)
               Opacity(
                 opacity: 0.35,
-                child: Image.network(
-                  widget.posterImageUrl.trim(),
+                child: SmartImage(
+                  url: widget.posterImageUrl.trim(),
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
@@ -240,6 +316,8 @@ class _DestinationVideoPlayerState extends State<DestinationVideoPlayer> {
               ),
             ),
           ),
+        if (widget.showFullscreenButton)
+          Positioned(top: 6, right: 6, child: _fullscreenButton()),
       ],
     );
   }
