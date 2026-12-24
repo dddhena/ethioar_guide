@@ -8,6 +8,10 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../models/landmark.dart';
 import '../../models/pedestrian_detected_object.dart';
 import '../../services/audio_narration_service.dart';
+import '../../services/firestore_service.dart';
+import '../../services/journey_landmark_scanner.dart';
+import '../../services/journey_preference_service.dart';
+import '../../services/location_service.dart';
 import '../../services/navigation_guidance_engine.dart';
 import '../../services/pedestrian_vision_service.dart';
 import '../../services/routing_service.dart';
@@ -86,6 +90,19 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
   final bool _showMiniMap = true;
   bool _isExpandedMap = false;
 
+  // En-route attraction discovery (passing landmarks + nearest suggestion)
+  final FirestoreService _firestoreService = FirestoreService();
+  List<Landmark> _knownLandmarks = [];
+  final Set<String> _discoveryHandledIds = {};
+  List<double> _routeCumDistances = [];
+  Landmark? _nearestSuggestion;
+  bool _discoverySheetOpen = false;
+  bool _discoveryEnabled = true;
+  Landmark? _detourLandmark;
+  bool _detourExperiencePending = false;
+  DateTime? _lastDiscoveryScanAt;
+  bool _discoveryChoiceMade = false;
+
   late AnimationController _arPulseController;
 
   @override
@@ -112,6 +129,11 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
     );
     _currentGpsPosition = _currentRoute.startLocation;
     _remainingDistanceMeters = _currentRoute.totalDistanceMeters;
+    _recomputeRouteMetrics();
+
+    _discoveryEnabled = JourneyPreferenceService.instance.offerNearbyAttractions;
+    JourneyPreferenceService.instance.initialize();
+    _loadKnownLandmarks();
 
     _arPulseController = AnimationController(
       vsync: this,
@@ -121,6 +143,7 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _evaluateAndSpeak(_currentGpsPosition);
+        _announceTripOrientation();
       }
     });
 
@@ -313,6 +336,9 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
       remainingDistanceMeters: _remainingDistanceMeters,
     );
 
+    // 2. En-route attraction discovery scan (passing landmarks + nearest)
+    _scanEnRouteDiscoveries(newPos);
+
     // 1. Arrival Check (< 25 meters, after navigation has actually progressed)
     if (distToDest <= 25 && !_hasArrived) {
       if (!_isSimulatingGps || _simProgress >= 0.90) {
@@ -393,11 +419,478 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
           _lastTurnedJunctionIndex = -1;
           _isRecalculating = false;
         });
+        _recomputeRouteMetrics();
         _evaluateAndSpeak(current);
       }
     } catch (_) {
       if (mounted) setState(() => _isRecalculating = false);
     }
+  }
+
+  /// One-time orientation so the tourist immediately knows where they are,
+  /// where they are going, and how far — before the first turn instruction.
+  void _announceTripOrientation() {
+    final start = _currentRoute.startLocation;
+    final area = LocationService.getNearestCity(start.latitude, start.longitude).name;
+    final distStr = _currentRoute.totalDistanceMeters < 1000
+        ? '${_currentRoute.totalDistanceMeters.round()} meters'
+        : '${(_currentRoute.totalDistanceMeters / 1000).toStringAsFixed(1)} kilometers';
+    final firstInstruction = _currentRoute.steps.isNotEmpty
+        ? _currentRoute.steps.first.instruction
+        : 'follow the guidance';
+
+    _audioService.speakNavigationPrompt(
+      'Step-by-step guidance started. You are at $area. '
+      'Your destination is ${widget.destinationName}, $distStr away. '
+      'First instruction: $firstInstruction.',
+      promptKey: 'trip_orientation',
+      interrupt: false,
+      cooldownSeconds: 0,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // En-route attraction discovery
+  // ---------------------------------------------------------------------------
+
+  void _recomputeRouteMetrics() {
+    _routeCumDistances = JourneyLandmarkScanner.routeCumulativeDistances(
+      _currentRoute.polylinePoints,
+    );
+  }
+
+  Future<void> _loadKnownLandmarks() async {
+    try {
+      final landmarks = await _firestoreService.fetchLandmarks();
+      if (mounted && landmarks.isNotEmpty) {
+        setState(() => _knownLandmarks = landmarks);
+      }
+    } catch (_) {
+      // Discovery simply stays inactive when the landmark catalog is offline.
+    }
+  }
+
+  /// Runs on each GPS fix: detects attractions the user is passing on the route
+  /// corridor, maintains the "nearest attraction" suggestion, and checks whether
+  /// a chosen detour landmark has been reached.
+  void _scanEnRouteDiscoveries(LatLng pos) {
+    if (!_discoveryEnabled || _hasArrived || _knownLandmarks.isEmpty) return;
+    if (_discoverySheetOpen) return;
+
+    final now = DateTime.now();
+    if (_lastDiscoveryScanAt != null &&
+        now.difference(_lastDiscoveryScanAt!).inMilliseconds < 1200) {
+      return;
+    }
+    _lastDiscoveryScanAt = now;
+
+    // Detour arrival: user asked to be taken to a nearby attraction.
+    final detour = _detourLandmark;
+    if (detour != null && _detourExperiencePending) {
+      final detourPos = LatLng(detour.latitude, detour.longitude);
+      final distToDetour =
+          NavigationGuidanceEngine.distanceMeters(pos, detourPos);
+      if (distToDetour <= 45.0) {
+        _detourExperiencePending = false;
+        _openAttractionExperience(detour);
+        return;
+      }
+    }
+
+    // 1. Passing-by detection: landmark sits on the route corridor ahead.
+    final passing = JourneyLandmarkScanner.detectPassingLandmarks(
+      currentPos: pos,
+      routePolyline: _currentRoute.polylinePoints,
+      routeCumDistances: _routeCumDistances,
+      landmarks: _knownLandmarks,
+      destination: widget.destinationLocation,
+      excludedIds: _discoveryHandledIds,
+    );
+    if (passing.isNotEmpty) {
+      _showDiscoverySheet(passing.first.landmark, passingBy: true);
+      return;
+    }
+
+    // 2. Nearest attraction suggestion (compact banner, non-intrusive).
+    final nearest = JourneyLandmarkScanner.nearestAttraction(
+      currentPos: pos,
+      landmarks: _knownLandmarks,
+      destination: widget.destinationLocation,
+      excludedIds: _discoveryHandledIds,
+    );
+    final changed = (_nearestSuggestion?.id ?? '') != (nearest?.id ?? '');
+    if (changed && mounted) {
+      setState(() => _nearestSuggestion = nearest);
+    }
+  }
+
+  String _fmtDiscoveryDistance(double meters) {
+    if (meters < 1000) return '${meters.round()} m';
+    return '${(meters / 1000).toStringAsFixed(1)} km';
+  }
+
+  /// Shows the preference-driven discovery prompt. The user may learn about
+  /// the place, ask to be guided there, or simply continue to their destination.
+  void _showDiscoverySheet(Landmark lm, {required bool passingBy}) {
+    if (_discoverySheetOpen || !mounted) return;
+    _discoverySheetOpen = true;
+    _discoveryChoiceMade = false;
+
+    final dist = NavigationGuidanceEngine.distanceMeters(
+      _currentGpsPosition,
+      LatLng(lm.latitude, lm.longitude),
+    );
+
+    _audioService.speakNavigationPrompt(
+      'Passing ${lm.name}, about ${_fmtDiscoveryDistance(dist)} away. '
+      'Ask me about it, or continue to ${widget.destinationName}.',
+      promptKey: 'discovery_${lm.id}',
+      interrupt: false,
+    );
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF161E2E),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _buildDiscoverySheetContent(ctx, lm, dist, passingBy),
+    ).whenComplete(() {
+      _discoverySheetOpen = false;
+      // Dismissing without choosing counts as "not interested" for this trip.
+      if (!_discoveryChoiceMade) {
+        _discoveryHandledIds.add(lm.id);
+      }
+    });
+  }
+
+  Widget _buildDiscoverySheetContent(
+    BuildContext ctx,
+    Landmark lm,
+    double distMeters,
+    bool passingBy,
+  ) {
+    void choose(void Function() action) {
+      _discoveryChoiceMade = true;
+      Navigator.of(ctx).pop();
+      action();
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.amberAccent.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.explore_rounded,
+                      color: Colors.amberAccent, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        passingBy
+                            ? 'You\'re passing ${lm.name}'
+                            : 'Nearest attraction: ${lm.name}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${_fmtDiscoveryDistance(distMeters)} away • '
+                        '${lm.category} • ★ ${lm.rating.toStringAsFixed(1)} • ${lm.formattedEntranceFee}',
+                        style: const TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (lm.description.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                lm.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EthioColors.forest,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () => choose(() {
+                  _discoveryHandledIds.add(lm.id);
+                  _openAttractionExperience(lm);
+                }),
+                icon: const Icon(Icons.view_in_ar_rounded, size: 18),
+                label: const Text('Watch AR Experience',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.cyanAccent,
+                      side: BorderSide(color: Colors.cyanAccent.withValues(alpha: 0.4)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () => choose(() {
+                      _discoveryHandledIds.add(lm.id);
+                      _startDetourTo(lm);
+                    }),
+                    icon: const Icon(Icons.directions_rounded, size: 18),
+                    label: const Text('Guide Me There',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: const BorderSide(color: Colors.white24),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () => choose(() {
+                      _discoveryHandledIds.add(lm.id);
+                      if (_nearestSuggestion?.id == lm.id) {
+                        setState(() => _nearestSuggestion = null);
+                      }
+                    }),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: const Text('Continue',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Opens the attraction's AR experience page, then resumes navigation.
+  /// If this landmark was a detour target, the route is recalculated directly
+  /// back to the original destination afterwards.
+  Future<void> _openAttractionExperience(Landmark lm) async {
+    _discoveryHandledIds.add(lm.id);
+    if (_nearestSuggestion?.id == lm.id) {
+      setState(() => _nearestSuggestion = null);
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ArAttractionExperiencePage(
+          attractionName: lm.name,
+          landmark: lm,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    if (_detourLandmark?.id == lm.id) {
+      setState(() {
+        _detourLandmark = null;
+        _detourExperiencePending = false;
+      });
+      _resumeRouteToDestination();
+    }
+  }
+
+  /// Re-routes through the chosen attraction as an intermediate waypoint so the
+  /// traveller is guided there first, then onward to their real destination.
+  Future<void> _startDetourTo(Landmark lm) async {
+    setState(() {
+      _detourLandmark = lm;
+      _detourExperiencePending = true;
+      _isRecalculating = true;
+    });
+    _audioService.speakNavigationPrompt(
+      'Routing via ${lm.name}, then continuing to ${widget.destinationName}.',
+      promptKey: 'detour_${lm.id}',
+      interrupt: true,
+    );
+
+    try {
+      final detourRoute = await _routingService.calculateRoute(
+        start: _currentGpsPosition,
+        destination: widget.destinationLocation,
+        mode: widget.travelMode,
+        intermediateWaypoints: [LatLng(lm.latitude, lm.longitude)],
+      );
+      if (mounted) {
+        setState(() {
+          _currentRoute = detourRoute;
+          _currentStepIndex = 0;
+          _lastTurnedJunctionIndex = -1;
+          _isRecalculating = false;
+        });
+        _recomputeRouteMetrics();
+        _evaluateAndSpeak(_currentGpsPosition);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isRecalculating = false;
+          _detourLandmark = null;
+          _detourExperiencePending = false;
+        });
+      }
+    }
+  }
+
+  /// After a detour visit, recalculates a direct route to the original
+  /// destination so the traveller continues their chosen journey.
+  Future<void> _resumeRouteToDestination() async {
+    setState(() => _isRecalculating = true);
+    _audioService.speakNavigationPrompt(
+      'Continuing to ${widget.destinationName}.',
+      promptKey: 'resume_destination',
+      interrupt: true,
+    );
+    try {
+      final route = await _routingService.calculateRoute(
+        start: _currentGpsPosition,
+        destination: widget.destinationLocation,
+        mode: widget.travelMode,
+      );
+      if (mounted) {
+        setState(() {
+          _currentRoute = route;
+          _currentStepIndex = 0;
+          _lastTurnedJunctionIndex = -1;
+          _isRecalculating = false;
+        });
+        _recomputeRouteMetrics();
+        _evaluateAndSpeak(_currentGpsPosition);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isRecalculating = false);
+    }
+  }
+
+  void _toggleDiscoveryPrompts() {
+    final next = !_discoveryEnabled;
+    setState(() => _discoveryEnabled = next);
+    JourneyPreferenceService.instance.setOfferNearbyAttractions(next);
+    if (!next) setState(() => _nearestSuggestion = null);
+  }
+
+  /// Compact banner showing the nearest attraction while en route.
+  Widget _buildNearestAttractionBanner() {
+    final lm = _nearestSuggestion;
+    if (lm == null || !_discoveryEnabled) return const SizedBox.shrink();
+    final dist = NavigationGuidanceEngine.distanceMeters(
+      _currentGpsPosition,
+      LatLng(lm.latitude, lm.longitude),
+    );
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.5)),
+            boxShadow: const [
+              BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.near_me_rounded, color: Colors.amberAccent, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Nearest: ${lm.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${_fmtDiscoveryDistance(dist)} • tap to explore',
+                      style: const TextStyle(color: Colors.white60, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => _showDiscoverySheet(lm, passingBy: false),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: EthioColors.forest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'View',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: () {
+                  _discoveryHandledIds.add(lm.id);
+                  setState(() => _nearestSuggestion = null);
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.close_rounded, color: Colors.white38, size: 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _triggerArrival() {
@@ -608,6 +1101,15 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
               ),
             ),
 
+          // 6b. Nearest Attraction Suggestion Banner (preference-driven)
+          if (_nearestSuggestion != null && _discoveryEnabled)
+            Positioned(
+              bottom: 120,
+              left: 0,
+              right: 0,
+              child: _buildNearestAttractionBanner(),
+            ),
+
           // 7. Mini-Map / Split Navigation View (Expandable)
           if (_showMiniMap)
             Positioned(
@@ -632,6 +1134,12 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
     final distRemainingStr = _remainingDistanceMeters < 1000
         ? '${_remainingDistanceMeters.round()} m'
         : '${(_remainingDistanceMeters / 1000).toStringAsFixed(1)} km';
+
+    // Live "current place" resolved from the traveller's GPS position.
+    final currentArea = LocationService.getNearestCity(
+      _currentGpsPosition.latitude,
+      _currentGpsPosition.longitude,
+    ).name;
 
     final etaMins = math.max(1, (_remainingDistanceMeters / (widget.travelMode == TravelMode.driving ? 9.7 : 1.3) / 60).round());
 
@@ -792,6 +1300,55 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+
+          // Persistent "Current Place → Destination" strip
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.my_location_rounded,
+                    color: Colors.greenAccent, size: 15),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'You are in $currentArea',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(Icons.arrow_forward_rounded,
+                      color: Colors.white38, size: 14),
+                ),
+                const Icon(Icons.flag_rounded, color: Colors.amberAccent, size: 15),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    widget.destinationName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.amberAccent,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1007,6 +1564,31 @@ class _ArRealtimeNavigationPageState extends State<ArRealtimeNavigationPage>
                 ),
                 tooltip: 'Toggle Vision Target Boxes',
                 onPressed: () => setState(() => _showVisionBoundingBoxes = !_showVisionBoundingBoxes),
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Toggle En-route Attraction Discovery Prompts
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _discoveryEnabled ? Colors.amberAccent : Colors.white24,
+                ),
+              ),
+              child: IconButton(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                constraints: const BoxConstraints(),
+                icon: Icon(
+                  _discoveryEnabled ? Icons.explore_rounded : Icons.explore_off_rounded,
+                  color: _discoveryEnabled ? Colors.amberAccent : Colors.white38,
+                  size: 18,
+                ),
+                tooltip: _discoveryEnabled
+                    ? 'Attraction suggestions: ON'
+                    : 'Attraction suggestions: OFF',
+                onPressed: _toggleDiscoveryPrompts,
               ),
             ),
             const SizedBox(width: 8),
