@@ -88,6 +88,10 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
   bool _isAudioSpeaking = false;
   StreamSubscription<NarrationVoiceState>? _audioStateSub;
 
+  // One-time orientation announcement so the tourist always knows
+  // "where am I / where am I going" the moment the camera opens.
+  bool _orientationAnnounced = false;
+
   @override
   void initState() {
     super.initState();
@@ -222,6 +226,30 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
         _compassHeading = sorted.first.bearingDegrees;
       }
     });
+
+    _announceOrientationOnce();
+  }
+
+  /// Speaks a one-time "you are here / nearest attraction" orientation so the
+  /// tourist immediately knows where they are and what surrounds them.
+  void _announceOrientationOnce() {
+    if (_orientationAnnounced || _nearbyLandmarks.isEmpty) return;
+    _orientationAnnounced = true;
+
+    final nearest = _nearbyLandmarks.first;
+    final area = _locationLabel.isNotEmpty && _locationLabel != 'Locating...'
+        ? _locationLabel
+        : (nearest.landmark.city.isNotEmpty ? nearest.landmark.city : 'Ethiopia');
+
+    _audioService.speakNavigationPrompt(
+      'Welcome to EthioAR Guide. You are in $area. '
+      'The nearest attraction is ${nearest.landmark.name}, '
+      '${nearest.formattedDistance} ${nearest.direction}. '
+      'Point your camera toward the glowing pin to explore it.',
+      promptKey: 'lens_orientation',
+      interrupt: false,
+      cooldownSeconds: 0,
+    );
   }
 
   /// Smallest signed angle difference in [-180, 180]
@@ -706,9 +734,12 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
   }
 
   Widget _buildTopHud() {
+    final areaLabel = (_locationLabel.isNotEmpty && _locationLabel != 'Locating...')
+        ? _locationLabel
+        : 'Locating...';
     final nearestText = _nearbyLandmarks.isNotEmpty
         ? '${_nearbyLandmarks.first.landmark.name} (${_nearbyLandmarks.first.formattedDistance})'
-        : _locationLabel;
+        : 'Finding nearest attraction...';
 
     return Row(
       children: [
@@ -738,15 +769,31 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
                   const Icon(Icons.location_on_rounded, color: Colors.greenAccent, size: 16),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      nearestText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'You are in $areaLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.greenAccent,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Heading to: $nearestText',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 16),
