@@ -24,6 +24,7 @@ import 'pages/guides/guide_dashboard_page.dart';
 import 'pages/recommendations_page.dart';
 import 'pages/ar/heritage_3d_explorer_page.dart';
 import 'pages/welcome/welcome_landing_page.dart';
+import 'widgets/ethio_brand_logo.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,12 +91,70 @@ class _MyAppState extends State<MyApp> {
           home: FutureBuilder<FirebaseApp>(
             future: _initialization,
             builder: (context, snapshot) {
-              // While initializing, show a clean branded splash
+              // While initializing, show a seamless branded splash matching Android launch screen
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Scaffold(
-                  backgroundColor: EthioColors.cream,
-                  body: Center(
-                    child: CircularProgressIndicator(color: EthioColors.forest),
+                return Scaffold(
+                  backgroundColor: EthioColors.brandDeep,
+                  body: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF0A66D6), EthioColors.brandDeep, Color(0xFF042256)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const EthioBrandLogo(size: 112, showShadow: true),
+                          const SizedBox(height: 22),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.6,
+                                color: Colors.white,
+                              ),
+                              children: [
+                                TextSpan(text: 'Ethio'),
+                                TextSpan(
+                                  text: 'AR',
+                                  style: TextStyle(color: EthioColors.skyAccent),
+                                ),
+                                TextSpan(
+                                  text: ' Guide',
+                                  style: TextStyle(fontWeight: FontWeight.w500, color: Colors.white70),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'LIVING HERITAGE IN AUGMENTED REALITY',
+                            style: TextStyle(
+                              color: Colors.white60,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.6,
+                            ),
+                          ),
+                          const SizedBox(height: 36),
+                          SizedBox(
+                            width: 140,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(100),
+                              child: const LinearProgressIndicator(
+                                minHeight: 3,
+                                backgroundColor: Colors.white12,
+                                valueColor: AlwaysStoppedAnimation<Color>(EthioColors.skyAccent),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               }

@@ -4,6 +4,7 @@ import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
 import '../services/firestore_service.dart';
+import '../theme/ethio_theme.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/snackbar_helper.dart';
 import 'login_page.dart';
@@ -107,10 +108,11 @@ class _ProfilePageState extends State<ProfilePage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4.0),
       child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Colors.teal.shade800,
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? EthioColors.goldBright
+                  : EthioColors.forest,
             ),
       ),
     );

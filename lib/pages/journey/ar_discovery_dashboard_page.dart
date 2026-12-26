@@ -7,6 +7,7 @@ import '../../services/journey_preference_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/chat_icon_button.dart';
 import '../../widgets/emergency_sos_button.dart';
+import '../../widgets/ethio_brand_logo.dart';
 import '../../widgets/journey/dashboard_widgets.dart';
 import '../../widgets/journey/recommended_places_section.dart';
 import '../../widgets/notification_bell_button.dart';
@@ -120,9 +121,9 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
         onTap: () => _push(const CameraPreviewPage()),
         borderRadius: BorderRadius.circular(22),
         child: Ink(
-          decoration: ethioGlassCard(tint: EthioColors.slate, radius: 22),
+          decoration: ethioSurfaceCard(context, tint: EthioColors.slate, radius: 24),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(24),
             child: Column(
               children: [
                 SizedBox(
@@ -294,22 +295,32 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
         builder: (context, _) {
           final isDark = _themeService.isDarkMode;
           return Scaffold(
-          backgroundColor: isDark ? const Color(0xFF121212) : EthioColors.cream,
+          backgroundColor: isDark ? EthioColors.darkBg : EthioColors.cream,
           drawer: _buildDrawer(),
           appBar: AppBar(
-            title: const Text('AR Discovery'),
+            titleSpacing: 0,
+            title: const EthioBrandLockup(
+              logoSize: 30,
+              compact: true,
+              subtitle: 'AR Discovery',
+            ),
             actions: [
               IconButton(
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
                 icon: Icon(
-                  isDark ? Icons.light_mode : Icons.dark_mode,
-                  color: isDark ? Colors.amber : EthioColors.charcoal,
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  color: isDark ? EthioColors.goldBright : EthioColors.charcoal,
+                  size: 20,
                 ),
                 tooltip: isDark ? 'Light Mode' : 'Dark Mode',
                 onPressed: () => _themeService.toggleTheme(),
               ),
-              const EmergencySosButton(),
-              ChatIconButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
-              NotificationBellButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
+              const EmergencySosButton(compact: true),
+              ChatIconButton(compact: true, color: isDark ? EthioColors.darkText : EthioColors.charcoal),
+              NotificationBellButton(compact: true, color: isDark ? EthioColors.darkText : EthioColors.charcoal),
+              const SizedBox(width: 6),
             ],
           ),
           body: SafeArea(
@@ -325,8 +336,6 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _navIndex,
             onDestinationSelected: _onNavTap,
-            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            indicatorColor: EthioColors.slate.withValues(alpha: 0.12),
             destinations: const [
               NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
               NavigationDestination(icon: Icon(Icons.view_in_ar_outlined), selectedIcon: Icon(Icons.view_in_ar), label: 'AR'),
@@ -348,30 +357,47 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [EthioColors.slate, EthioColors.slate.withValues(alpha: 0.75)],
+                  colors: [Color(0xFF0A66D6), EthioColors.brandDeep],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.white,
-                    child: Text(
-                      _profile.initials,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: EthioColors.slate,
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          _profile.initials,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: EthioColors.brandDeep,
+                          ),
+                        ),
                       ),
-                    ),
+                      const Spacer(),
+                      const EthioBrandLogo(size: 38),
+                    ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     _profile.name.isNotEmpty ? _profile.name : 'Guest',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _profile.email.isNotEmpty ? _profile.email : 'AR Discovery',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12),
                   ),
                 ],
               ),

@@ -149,7 +149,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         if (widget.showHeader) _buildHeader(),
         const SizedBox(height: 12),
         SizedBox(
-          height: 236,
+          height: 248,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
@@ -179,23 +179,32 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   }
 
   Widget _buildHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? EthioColors.skyAccent : EthioColors.forest;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            const Icon(Icons.auto_awesome, size: 16, color: EthioColors.forest),
-            const SizedBox(width: 6),
-            Text(
-              widget.title,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ],
+        Expanded(
+          child: Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 16, color: accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         TextButton(
           onPressed: () {
             Navigator.of(context).push(
@@ -206,13 +215,14 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: EthioColors.forest,
+            foregroundColor: accent,
           ),
           child: const Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('See All', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text('See All', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               SizedBox(width: 2),
-              Icon(Icons.arrow_forward_ios, size: 11),
+              Icon(Icons.arrow_forward_ios_rounded, size: 11),
             ],
           ),
         ),
@@ -237,26 +247,37 @@ class _RecommendedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lm = recommendation.landmark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? EthioColors.darkCard : Colors.white;
+    final borderColor = isDark ? EthioColors.darkOutline : EthioColors.divider.withValues(alpha: 0.75);
+    final titleColor = isDark ? EthioColors.darkText : EthioColors.charcoal;
+    final mutedColor = isDark ? EthioColors.darkMuted : EthioColors.muted;
+    final chipBg = isDark
+        ? EthioColors.forestLight.withValues(alpha: 0.16)
+        : EthioColors.sand;
+    final chipText = isDark ? EthioColors.skyAccent : EthioColors.earth;
 
     return Container(
-      width: 200,
+      width: 204,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: EthioColors.divider.withValues(alpha: 0.7)),
-        boxShadow: const [
-          BoxShadow(
-            color: EthioColors.cardShadow,
-            blurRadius: 14,
-            offset: Offset(0, 4),
-          ),
-        ],
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: EthioColors.cardShadow,
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -265,8 +286,8 @@ class _RecommendedCard extends StatelessWidget {
                 children: [
                   PlaceImage(
                     landmark: lm,
-                    height: 115,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                    height: 118,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                   ),
                   // Weather / Temperature badge at top right
                   Positioned(
@@ -277,19 +298,19 @@ class _RecommendedCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(weatherIcon, style: const TextStyle(fontSize: 12)),
+                          Text(weatherIcon, style: const TextStyle(fontSize: 11.5)),
                           const SizedBox(width: 4),
                           Text(
                             weather != null ? '${weather!.temperature.round()}°C' : '22°C',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -301,19 +322,24 @@ class _RecommendedCard extends StatelessWidget {
                     Positioned(
                       top: 8,
                       left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: EthioColors.forest.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          lm.category.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 110),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: EthioColors.brandDeep.withValues(alpha: 0.88),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            lm.category.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                            ),
                           ),
                         ),
                       ),
@@ -321,69 +347,71 @@ class _RecommendedCard extends StatelessWidget {
                 ],
               ),
               // Content details
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lm.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: EthioColors.charcoal,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on, size: 12, color: EthioColors.muted),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
-                            lm.city.isNotEmpty ? lm.city : 'Ethiopia',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: EthioColors.muted,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        lm.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    // Recommendation reason
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: EthioColors.sand.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      const SizedBox(height: 3),
+                      Row(
                         children: [
-                          const Icon(Icons.stars, size: 11, color: EthioColors.terracotta),
-                          const SizedBox(width: 4),
+                          Icon(Icons.location_on_rounded, size: 12.5, color: mutedColor),
+                          const SizedBox(width: 3),
                           Expanded(
                             child: Text(
-                              recommendation.primaryReason,
+                              lm.city.isNotEmpty ? lm.city : 'Ethiopia',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: EthioColors.earth,
-                                fontWeight: FontWeight.w600,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: mutedColor,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const Spacer(),
+                      // Recommendation reason
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: chipBg,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.stars_rounded, size: 12, color: EthioColors.terracotta),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                recommendation.primaryReason,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: chipText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

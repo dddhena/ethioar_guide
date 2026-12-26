@@ -32,9 +32,9 @@ class JourneyExperienceCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(22),
         child: Ink(
-          decoration: ethioGlassCard(tint: accentColor, radius: 22),
+          decoration: ethioSurfaceCard(context, tint: accentColor, radius: 24),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/journey_preference_service.dart';
 import '../../theme/ethio_theme.dart';
+import '../../widgets/ethio_brand_logo.dart';
 import '../../widgets/journey/journey_experience_card.dart';
 import '../../widgets/root_back_guard.dart';
 import 'guided_journey_dashboard_page.dart';
@@ -40,169 +41,155 @@ class ChooseJourneyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final inactiveDot = isDark ? EthioColors.darkOutline : EthioColors.divider;
+
     return RootBackGuard(
       child: Scaffold(
-      backgroundColor: EthioColors.cream,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: EthioColors.forest,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: EthioColors.divider,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: EthioColors.divider,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              'Step 1 of 3',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-                        Text(
-                          'Welcome back!',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                color: EthioColors.terracotta,
-                                fontWeight: FontWeight.w500,
-                              ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'How would you like to explore?',
-                          style: Theme.of(context).textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Choose your way to discover Ethiopia. You can change this anytime.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.crossAxisExtent >= 640;
-                    if (wide) {
-                      return SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-                        sliver: SliverToBoxAdapter(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Expanded(
-                                child: JourneyExperienceCard(
-                                  title: 'Guided Journey',
-                                  subtitle: 'Explore with a local guide',
-                                  description:
-                                      "Meet a human tour guide who can take you through Ethiopia's history, culture, landmarks, and hidden stories.",
-                                  buttonLabel: 'Explore with a Guide',
-                                  icon: Icons.person_outline_rounded,
-                                  imageUrl: _guideImage,
-                                  accentColor: EthioColors.forest,
-                                  onTap: () => _selectGuided(context),
+                              const EthioBrandLockup(logoSize: 32, compact: true),
+                              const Spacer(),
+                              Container(
+                                width: 22,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: isDark ? EthioColors.goldBright : EthioColors.forest,
+                                  borderRadius: BorderRadius.circular(100),
                                 ),
                               ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: JourneyExperienceCard(
-                                  title: 'AR Discovery',
-                                  subtitle: 'Explore with augmented reality',
-                                  description:
-                                      'Discover places at your own pace with interactive AR information, historical visuals, location-based guidance, and immersive experiences.',
-                                  buttonLabel: 'Start AR Discovery',
-                                  icon: Icons.view_in_ar_rounded,
-                                  imageUrl: _arImage,
-                                  accentColor: EthioColors.slate,
-                                  onTap: () => _selectAr(context),
+                              const SizedBox(width: 6),
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: inactiveDot,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: inactiveDot,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Step 1/3',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    }
-
-                    return SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          JourneyExperienceCard(
-                            title: 'Guided Journey',
-                            subtitle: 'Explore with a local guide',
-                            description:
-                                "Meet a human tour guide who can take you through Ethiopia's history, culture, landmarks, and hidden stories.",
-                            buttonLabel: 'Explore with a Guide',
-                            icon: Icons.person_outline_rounded,
-                            imageUrl: _guideImage,
-                            accentColor: EthioColors.forest,
-                            onTap: () => _selectGuided(context),
+                          const SizedBox(height: 28),
+                          Text(
+                            'PERSONALIZE YOUR TRIP',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: EthioColors.terracotta,
+                            ),
                           ),
-                          const SizedBox(height: 20),
-                          JourneyExperienceCard(
-                            title: 'AR Discovery',
-                            subtitle: 'Explore with augmented reality',
-                            description:
-                                'Discover places at your own pace with interactive AR information, historical visuals, location-based guidance, and immersive experiences.',
-                            buttonLabel: 'Start AR Discovery',
-                            icon: Icons.view_in_ar_rounded,
-                            imageUrl: _arImage,
-                            accentColor: EthioColors.slate,
-                            onTap: () => _selectAr(context),
+                          const SizedBox(height: 8),
+                          Text(
+                            'How would you like to explore?',
+                            style: theme.textTheme.headlineMedium,
                           ),
-                        ]),
-                      ),
-                    );
-                  },
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 32),
-                    child: Center(
-                      child: TextButton(
-                        onPressed: () => _skipForNow(context),
-                        child: const Text('Explore later'),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Pick your primary mode to discover Ethiopia. You can switch anytime.',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-              ],
+                  SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.crossAxisExtent >= 640;
+                      final guidedCard = JourneyExperienceCard(
+                        title: 'Guided Journey',
+                        subtitle: 'Explore with a local guide',
+                        description:
+                            "Meet a certified human tour guide who takes you through Ethiopia's history, landmarks, and hidden stories.",
+                        buttonLabel: 'Explore with a Guide',
+                        icon: Icons.person_outline_rounded,
+                        imageUrl: _guideImage,
+                        accentColor: isDark ? EthioColors.forestLight : EthioColors.forest,
+                        onTap: () => _selectGuided(context),
+                      );
+                      final arCard = JourneyExperienceCard(
+                        title: 'AR Discovery',
+                        subtitle: 'Explore with augmented reality',
+                        description:
+                            'Discover places at your own pace with interactive AR overlays, 3D visuals, and real-time spatial guidance.',
+                        buttonLabel: 'Start AR Discovery',
+                        icon: Icons.view_in_ar_rounded,
+                        imageUrl: _arImage,
+                        accentColor: isDark ? const Color(0xFF4A8FB8) : EthioColors.slate,
+                        onTap: () => _selectAr(context),
+                      );
+
+                      if (wide) {
+                        return SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
+                          sliver: SliverToBoxAdapter(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: guidedCard),
+                                const SizedBox(width: 16),
+                                Expanded(child: arCard),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      return SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            guidedCard,
+                            const SizedBox(height: 18),
+                            arCard,
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 28),
+                      child: Center(
+                        child: TextButton(
+                          onPressed: () => _skipForNow(context),
+                          child: const Text('Explore later'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

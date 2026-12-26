@@ -9,27 +9,31 @@ class EmergencySosButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     if (compact) {
       return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.red.shade300, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.red.withValues(alpha: 0.18),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          color: isDark
+              ? Colors.red.shade900.withValues(alpha: 0.35)
+              : Colors.red.shade50,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: isDark ? Colors.red.shade400.withValues(alpha: 0.6) : Colors.red.shade300,
+            width: 1.2,
+          ),
         ),
         child: IconButton(
-          icon: const Icon(Icons.emergency_rounded, color: Colors.red, size: 20),
+          icon: Icon(
+            Icons.emergency_rounded,
+            color: isDark ? Colors.red.shade300 : Colors.red.shade600,
+            size: 18,
+          ),
           tooltip: 'Emergency SOS Help',
           onPressed: () => EmergencySosDialog.show(context),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
         ),
       );
     }
@@ -79,71 +83,87 @@ class EmergencySosButton extends StatelessWidget {
   }
 }
 
-/// Floating or banner emergency card for the dashboard home tabs.
+/// Theme-aware emergency banner card for dashboard home tabs (overflow-safe).
 class EmergencyQuickCard extends StatelessWidget {
   const EmergencyQuickCard({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark
+        ? const Color(0xFF2B1418)
+        : Colors.red.shade50.withValues(alpha: 0.85);
+    final borderColor = isDark
+        ? Colors.red.shade400.withValues(alpha: 0.35)
+        : Colors.red.shade200;
+    final titleColor = isDark ? Colors.red.shade200 : Colors.red.shade900;
+    final subtitleColor = isDark ? Colors.red.shade300.withValues(alpha: 0.85) : Colors.red.shade700;
+
     return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      margin: const EdgeInsets.only(top: 4, bottom: 4),
       decoration: BoxDecoration(
-        color: Colors.red.shade50.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.red.shade200, width: 1.2),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor, width: 1.2),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () => EmergencySosDialog.show(context),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: Colors.red.shade600,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.red.withValues(alpha: 0.3),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.emergency_rounded, color: Colors.white, size: 20),
+                  child: const Icon(Icons.emergency_rounded, color: Colors.white, size: 19),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 13),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Text(
-                            'Emergency SOS Help',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red.shade900,
+                          Flexible(
+                            child: Text(
+                              'Emergency SOS Help',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: titleColor,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.red.shade100,
+                              color: isDark
+                                  ? Colors.red.shade400.withValues(alpha: 0.22)
+                                  : Colors.red.shade100,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               '24/7',
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.red.shade800,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? Colors.red.shade200 : Colors.red.shade800,
                               ),
                             ),
                           ),
@@ -151,16 +171,23 @@ class EmergencyQuickCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '1-tap broadcast to local emergency responders & admins',
+                        '1-tap alert to local emergency responders & admins',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.red.shade700,
+                          fontSize: 11.5,
+                          color: subtitleColor,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.red),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: isDark ? Colors.red.shade300 : Colors.red.shade600,
+                ),
               ],
             ),
           ),

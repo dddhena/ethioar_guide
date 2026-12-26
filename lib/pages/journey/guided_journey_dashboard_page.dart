@@ -7,6 +7,7 @@ import '../../services/journey_preference_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/chat_icon_button.dart';
 import '../../widgets/emergency_sos_button.dart';
+import '../../widgets/ethio_brand_logo.dart';
 import '../../widgets/journey/dashboard_widgets.dart';
 import '../../widgets/journey/recommended_places_section.dart';
 import '../../widgets/notification_bell_button.dart';
@@ -129,18 +130,60 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        Text(
-          '$_greeting, $_firstName',
-          style: Theme.of(context).textTheme.titleLarge,
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0A66D6), EthioColors.brandDeep],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: EthioColors.brandDeep.withValues(alpha: 0.28),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$_greeting, $_firstName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Where will your heritage journey take you today?',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const EthioBrandLogo(size: 52, showShadow: false),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Where will your journey take you?',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         PremiumSearchBar(
-          hint: 'Search attractions, tours...',
+          hint: 'Search attractions, guides, tours...',
           onTap: () => _push(const GuidesListPage()),
         ),
         const SizedBox(height: 28),
@@ -198,7 +241,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                     icon: Icons.bookmark_added_outlined,
                     title: 'Service Bookings',
                     subtitle: 'Hotels & passes',
-                    accent: Colors.teal.shade700,
+                    accent: EthioColors.forestLight,
                     onTap: () => _push(const MyReservationsPage()),
                   ),
                 ),
@@ -248,22 +291,32 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
         builder: (context, _) {
           final isDark = _themeService.isDarkMode;
           return Scaffold(
-          backgroundColor: isDark ? const Color(0xFF121212) : EthioColors.cream,
+          backgroundColor: isDark ? EthioColors.darkBg : EthioColors.cream,
           drawer: _buildDrawer(),
           appBar: AppBar(
-            title: const Text('Guided Journey'),
+            titleSpacing: 0,
+            title: const EthioBrandLockup(
+              logoSize: 30,
+              compact: true,
+              subtitle: 'Guided',
+            ),
             actions: [
               IconButton(
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
                 icon: Icon(
-                  isDark ? Icons.light_mode : Icons.dark_mode,
-                  color: isDark ? Colors.amber : EthioColors.charcoal,
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  color: isDark ? EthioColors.goldBright : EthioColors.charcoal,
+                  size: 20,
                 ),
                 tooltip: isDark ? 'Light Mode' : 'Dark Mode',
                 onPressed: () => _themeService.toggleTheme(),
               ),
-              const EmergencySosButton(),
-              ChatIconButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
-              NotificationBellButton(color: isDark ? Colors.white70 : EthioColors.charcoal),
+              const EmergencySosButton(compact: true),
+              ChatIconButton(compact: true, color: isDark ? EthioColors.darkText : EthioColors.charcoal),
+              NotificationBellButton(compact: true, color: isDark ? EthioColors.darkText : EthioColors.charcoal),
+              const SizedBox(width: 6),
             ],
           ),
           body: SafeArea(
@@ -279,8 +332,6 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
           bottomNavigationBar: NavigationBar(
             selectedIndex: _navIndex,
             onDestinationSelected: _onNavTap,
-            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            indicatorColor: EthioColors.forest.withValues(alpha: 0.12),
             destinations: const [
               NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
               NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Explore'),
@@ -302,30 +353,47 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [EthioColors.forest, EthioColors.forestLight],
+                  colors: [Color(0xFF0A66D6), EthioColors.brandDeep],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.white,
-                    child: Text(
-                      _profile.initials,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: EthioColors.forest,
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          _profile.initials,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: EthioColors.brandDeep,
+                          ),
+                        ),
                       ),
-                    ),
+                      const Spacer(),
+                      const EthioBrandLogo(size: 38),
+                    ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     _profile.name.isNotEmpty ? _profile.name : 'Guest',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _profile.email.isNotEmpty ? _profile.email : 'Guided Journey',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12),
                   ),
                 ],
               ),
