@@ -91,6 +91,7 @@ void main() {
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData(splashFactory: InkRipple.splashFactory),
           home: Scaffold(
             body: SingleChildScrollView(
               child: DestinationPreviewShowcase(

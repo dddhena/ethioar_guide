@@ -6,7 +6,7 @@ class Payment {
   final String bookingId;
   final String providerId;
   final double amount;
-  final String paymentMethod; // 'daraja_mpesa', 'telebirr', 'cbe_birr', 'card'
+  final String paymentMethod; // 'chapa', 'cbe_birr', 'card'
   final String transactionId;
   final String status; // 'completed', 'pending', 'verified', 'rejected', 'failed'
   final String receiptUrl;
@@ -29,7 +29,7 @@ class Payment {
     this.bookingId = '',
     this.providerId = '',
     this.amount = 0.0,
-    this.paymentMethod = 'daraja_mpesa',
+    this.paymentMethod = 'chapa',
     this.transactionId = '',
     this.status = 'completed',
     this.receiptUrl = '',
@@ -88,7 +88,7 @@ class Payment {
       bookingId: (map['bookingId'] ?? map['reservationId']) as String? ?? '',
       providerId: map['providerId'] as String? ?? '',
       amount: ((map['amount'] ?? 0) as num).toDouble(),
-      paymentMethod: map['paymentMethod'] as String? ?? 'daraja_mpesa',
+      paymentMethod: map['paymentMethod'] as String? ?? 'chapa',
       transactionId: map['transactionId'] as String? ?? '',
       status: map['status'] as String? ?? 'completed',
       receiptUrl: map['receiptUrl'] as String? ?? '',
@@ -165,6 +165,8 @@ class Payment {
 
   String get formattedMethod {
     switch (paymentMethod.toLowerCase()) {
+      case 'chapa':
+        return 'Chapa';
       case 'daraja_mpesa':
       case 'mpesa':
       case 'daraja':

@@ -1,24 +1,26 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import '../../theme/ethio_theme.dart';
-import '../../services/auth_service.dart';
-import '../../services/session_service.dart';
-import '../../services/firestore_service.dart';
-import '../../services/emergency_service.dart';
-import '../../services/admin_emergency_monitor_service.dart';
 import '../../main.dart';
-import '../../services/payment_service.dart';
 import '../../models/emergency_alert.dart';
 import '../../models/payment.dart';
+import '../../services/admin_emergency_monitor_service.dart';
+import '../../services/auth_service.dart';
+import '../../services/emergency_service.dart';
+import '../../services/firestore_service.dart';
+import '../../services/payment_service.dart';
+import '../../services/session_service.dart';
+import '../../services/theme_service.dart';
+import '../../theme/ethio_theme.dart';
+import '../../widgets/admin/admin_charts.dart';
+import '../../widgets/ethio_brand_logo.dart';
+import '../../widgets/root_back_guard.dart';
+import '../admin_pages.dart';
+import '../chat/conversations_list_page.dart';
+import '../landmarks_page.dart';
+import '../providers/admin_providers_page.dart';
 import 'admin_emergency_dashboard.dart';
 import 'admin_payment_verification_page.dart';
 import 'admin_system_config_page.dart';
-import '../admin_pages.dart';
-import '../providers/admin_providers_page.dart';
-import '../chat/conversations_list_page.dart';
-import '../landmarks_page.dart';
-import '../login_page.dart';
-import '../../services/theme_service.dart';
-import '../../widgets/root_back_guard.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -27,88 +29,129 @@ class AdminDashboard extends StatefulWidget {
   State<AdminDashboard> createState() => _AdminDashboardState();
 }
 
-class _AdminDashboardState extends State<AdminDashboard> {
+class _AdminDashboardState extends State<AdminDashboard>
+    with SingleTickerProviderStateMixin {
   final AuthService _auth = AuthService();
-  final FirestoreService _fs = FirestoreService();
-  final EmergencyService _emergencyService = EmergencyService();
-  final PaymentService _paymentService = PaymentService();
   final ThemeService _themeService = ThemeService();
+  final TextEditingController _searchController = TextEditingController();
 
+  FirestoreService? _fs;
+  EmergencyService? _emergencyService;
+  PaymentService? _paymentService;
+
+  late final AnimationController _pulseController;
+
+  bool get _hasFirebase => Firebase.apps.isNotEmpty;
   bool get _isDark => _themeService.isDarkMode;
-  Color get _contentBg => _isDark ? const Color(0xFF121212) : Colors.grey.shade50;
-  Color get _cardBg => _isDark ? const Color(0xFF1E1E1E) : Colors.white;
-  Color get _cardSubBg => _isDark ? const Color(0xFF282828) : Colors.grey.shade50;
-  Color get _textPrimary => _isDark ? Colors.white : Colors.black87;
-  Color get _textSecondary => _isDark ? Colors.white70 : Colors.grey.shade600;
-  
+  Color get _contentBg => _isDark ? EthioColors.darkBg : EthioColors.cream;
+  Color get _cardBg => _isDark ? EthioColors.darkCard : Colors.white;
+  Color get _cardSubBg =>
+      _isDark ? EthioColors.darkSurface : EthioColors.sand;
+  Color get _borderColor =>
+      _isDark ? EthioColors.darkOutline : EthioColors.divider;
+  Color get _textPrimary =>
+      _isDark ? EthioColors.darkText : EthioColors.charcoal;
+  Color get _textSecondary =>
+      _isDark ? EthioColors.darkMuted : EthioColors.muted;
+
   int _selectedIndex = 0;
   bool _sidebarExpanded = true;
   bool _loadingStats = true;
-  
-  // Statistics data - will be fetched from database
+  String _searchQuery = '';
+
   int _totalUsers = 0;
   int _serviceProviders = 0;
   double _entrancePayments = 0;
   int _totalLandmarks = 0;
   Map<String, int> _userCounts = {};
-  Map<String, int> _bookingStats = {'total': 0, 'pending': 0, 'confirmed': 0, 'completed': 0, 'cancelled': 0};
+  Map<String, int> _bookingStats = {
+    'total': 0,
+    'pending': 0,
+    'confirmed': 0,
+    'completed': 0,
+    'cancelled': 0,
+  };
   List<Map<String, dynamic>> _recentBookings = [];
-  
+
   @override
   void initState() {
     super.initState();
-    AdminEmergencyMonitorService().startMonitoring(MyApp.navigatorKey);
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+
+    if (_hasFirebase) {
+      _fs = FirestoreService();
+      _emergencyService = EmergencyService();
+      _paymentService = PaymentService();
+      AdminEmergencyMonitorService().startMonitoring(MyApp.navigatorKey);
+    }
     _loadStatistics();
   }
-  
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadStatistics() async {
     setState(() => _loadingStats = true);
-    
+
+    if (!_hasFirebase || _fs == null) {
+      if (mounted) {
+        setState(() {
+          _loadingStats = false;
+        });
+      }
+      return;
+    }
+
     try {
-      // Load user counts by role
-      final userCounts = await _fs.getUserCountByRole();
+      final fs = _fs!;
+      final userCounts = await fs.getUserCountByRole();
       _userCounts = userCounts;
       _totalUsers = userCounts['total'] ?? 0;
-      
-      // Load provider count
-      _serviceProviders = await _fs.getProviderCount();
-      
-      // Load landmark count
-      _totalLandmarks = await _fs.getLandmarkCount();
-      
-      // Load total entrance payments
-      _entrancePayments = await _fs.getTotalEntrancePayments();
-      
-      // Load booking statistics
+
+      _serviceProviders = await fs.getProviderCount();
+      _totalLandmarks = await fs.getLandmarkCount();
+      _entrancePayments = await fs.getTotalEntrancePayments();
+
       try {
-        _bookingStats = await _fs.getBookingStatsByStatus();
-      } catch (e) {
-        print('Error loading booking stats: $e');
-        _bookingStats = {'total': 0, 'pending': 0, 'confirmed': 0, 'completed': 0, 'cancelled': 0};
+        _bookingStats = await fs.getBookingStatsByStatus();
+      } catch (_) {
+        _bookingStats = {
+          'total': 0,
+          'pending': 0,
+          'confirmed': 0,
+          'completed': 0,
+          'cancelled': 0,
+        };
       }
-      
-      // Load recent bookings
+
       try {
-        _recentBookings = await _fs.getRecentBookings(limit: 5);
-      } catch (e) {
-        print('Error loading recent bookings: $e');
+        _recentBookings = await fs.getRecentBookings(limit: 8);
+      } catch (_) {
         _recentBookings = [];
       }
-      
-      if (mounted) {
-        setState(() => _loadingStats = false);
-      }
-    } catch (e) {
-      print('Error loading statistics: $e');
-      // Set default values on error
-      _bookingStats = {'total': 0, 'pending': 0, 'confirmed': 0, 'completed': 0, 'cancelled': 0};
+    } catch (_) {
+      _bookingStats = {
+        'total': 0,
+        'pending': 0,
+        'confirmed': 0,
+        'completed': 0,
+        'cancelled': 0,
+      };
       _recentBookings = [];
+    } finally {
       if (mounted) {
         setState(() => _loadingStats = false);
       }
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return RootBackGuard(
@@ -123,112 +166,187 @@ class _AdminDashboardState extends State<AdminDashboard> {
         listenable: _themeService,
         builder: (context, _) {
           return Scaffold(
-          backgroundColor: _contentBg,
-          drawer: _buildMobileDrawer(),
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 768) {
-                // Mobile layout
-                return _buildMainContent();
-              } else {
-                // Desktop layout with sidebar
+            backgroundColor: _contentBg,
+            drawer: _buildMobileDrawer(),
+            body: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 840) {
+                  // Bottom nav bar for primary sections + drawer for the rest
+                  return Column(
+                    children: [
+                      Expanded(child: _buildMainContent()),
+                      _buildMobileBottomBar(),
+                    ],
+                  );
+                }
                 return Row(
                   children: [
-                    // Sidebar: STRICTLY DARK GREEN PRESERVED (Not affected by light/dark theme)
                     _buildSidebar(),
-                    // Main content: Fully Theme-Adaptive
-                    Expanded(
-                      child: _buildMainContent(),
-                    ),
+                    Expanded(child: _buildMainContent()),
                   ],
                 );
-              }
-            },
-          ),
-        );
-      },
+              },
+            ),
+          );
+        },
       ),
     );
   }
 
+  // ── Sidebar & Mobile Drawer ───────────────────────────────────────────────
+
+  BoxDecoration get _sidebarDecoration => const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF062C6E), EthioColors.brandDeep, Color(0xFF041A42)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x2E041A42),
+            blurRadius: 20,
+            offset: Offset(4, 0),
+          ),
+        ],
+      );
+
   Widget _buildMobileDrawer() {
     return Drawer(
       child: Container(
-        color: const Color(0xFF1B4D3E), // Dark green
-        child: Column(
-          children: [
-            // Logo section
-            _buildSidebarHeader(),
-            // Navigation items
-            Expanded(
-              child: ListView(
+        decoration: _sidebarDecoration,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildSidebarHeader(forceExpanded: true),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  children: _buildNavGroups(isDrawer: true),
+                ),
+              ),
+              _buildUserProfile(forceExpanded: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Labeled bottom navigation for the most-used admin sections.
+  /// The last item opens the full drawer menu for everything else.
+  Widget _buildMobileBottomBar() {
+    Widget item({
+      required IconData icon,
+      required String label,
+      int? index,
+      Widget? badge,
+      bool isMenu = false,
+    }) {
+      final isSelected = index != null && _selectedIndex == index;
+      final color = isSelected || isMenu
+          ? EthioColors.brandDeep
+          : _textSecondary;
+      return Expanded(
+        child: Builder(
+          builder: (ctx) => InkWell(
+            onTap: () {
+              if (isMenu) {
+                Scaffold.of(ctx).openDrawer();
+              } else if (index != null) {
+                _navigateToPage(index);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildDrawerNavItem(
-                    icon: Icons.dashboard,
-                    label: 'Dashboard',
-                    index: 0,
-                    isSelected: _selectedIndex == 0,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(icon, color: color, size: 22),
+                      if (badge != null)
+                        Positioned(
+                          right: -8,
+                          top: -4,
+                          child: badge,
+                        ),
+                    ],
                   ),
-                  const Divider(color: Colors.white24),
-                  _buildDrawerSectionHeader('MANAGEMENT'),
-                  _buildDrawerNavItem(
-                    icon: Icons.people,
-                    label: 'Users & Roles',
-                    index: 1,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.business,
-                    label: 'Service Providers',
-                    index: 2,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.payment,
-                    label: 'Entrance Payments',
-                    index: 3,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.location_on,
-                    label: 'Landmarks',
-                    index: 4,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.book,
-                    label: 'Bookings',
-                    index: 5,
-                  ),
-                  const Divider(color: Colors.white24),
-                  _buildDrawerSectionHeader('COMMUNICATION'),
-                  _buildDrawerNavItem(
-                    icon: Icons.support_agent,
-                    label: 'Support Desk',
-                    index: 6,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.message,
-                    label: 'Messages',
-                    index: 7,
-                  ),
-                  const Divider(color: Colors.white24),
-                  _buildDrawerSectionHeader('SYSTEM'),
-                  _buildDrawerNavItem(
-                    icon: Icons.analytics,
-                    label: 'Reports & Analytics',
-                    index: 8,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.settings_suggest,
-                    label: 'System Configuration',
-                    index: 9,
-                  ),
-                  _buildDrawerNavItem(
-                    icon: Icons.history,
-                    label: 'Activity Logs',
-                    index: 10,
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 10.5,
+                      fontWeight:
+                          isSelected ? FontWeight.w800 : FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
             ),
-            // User profile section
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: _cardBg,
+        border: Border(top: BorderSide(color: _borderColor)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: _isDark ? 0.3 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            children: [
+              item(icon: Icons.space_dashboard_rounded, label: 'Home', index: 0),
+              item(icon: Icons.calendar_month_rounded, label: 'Bookings', index: 5),
+              item(
+                icon: Icons.payments_rounded,
+                label: 'Payments',
+                index: 3,
+                badge: _pendingPaymentsBadge(),
+              ),
+              item(icon: Icons.forum_rounded, label: 'Messages', index: 7),
+              item(icon: Icons.grid_view_rounded, label: 'Menu', isMenu: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebar() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: _sidebarExpanded ? 272 : 84,
+      decoration: _sidebarDecoration,
+      child: SafeArea(
+        child: Column(
+          children: [
+            _buildSidebarHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _buildNavGroups(isDrawer: false),
+                ),
+              ),
+            ),
             _buildUserProfile(),
           ],
         ),
@@ -236,327 +354,387 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  Widget _buildSidebar() {
+  List<Widget> _buildNavGroups({required bool isDrawer, bool compact = false}) {
+    return [
+      _navItem(
+        icon: Icons.space_dashboard_rounded,
+        label: 'Overview',
+        index: 0,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      const SizedBox(height: 10),
+      _navSectionLabel('MANAGEMENT', isDrawer: isDrawer, compact: compact),
+      _navItem(
+        icon: Icons.people_alt_rounded,
+        label: 'Users & Roles',
+        index: 1,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      _navItem(
+        icon: Icons.storefront_rounded,
+        label: 'Service Providers',
+        index: 2,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      // Entrance Payments is in the bottom bar on mobile — skip in drawer
+      if (!isDrawer)
+        _navItem(
+          icon: Icons.payments_rounded,
+          label: 'Entrance Payments',
+          index: 3,
+          isDrawer: isDrawer,
+          compact: compact,
+          trailingBadge: _pendingPaymentsBadge(),
+        ),
+      _navItem(
+        icon: Icons.place_rounded,
+        label: 'Landmarks & AR',
+        index: 4,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      // Bookings is in the bottom bar on mobile — skip in drawer
+      if (!isDrawer)
+        _navItem(
+          icon: Icons.calendar_month_rounded,
+          label: 'Bookings',
+          index: 5,
+          isDrawer: isDrawer,
+          compact: compact,
+        ),
+      const SizedBox(height: 10),
+      _navSectionLabel('COMMUNICATION', isDrawer: isDrawer, compact: compact),
+      _navItem(
+        icon: Icons.support_agent_rounded,
+        label: 'Support Desk',
+        index: 6,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      // Messages is in the bottom bar on mobile — skip in drawer
+      if (!isDrawer)
+        _navItem(
+          icon: Icons.forum_rounded,
+          label: 'Messages',
+          index: 7,
+          isDrawer: isDrawer,
+          compact: compact,
+        ),
+      const SizedBox(height: 10),
+      _navSectionLabel('SYSTEM', isDrawer: isDrawer, compact: compact),
+      _navItem(
+        icon: Icons.analytics_rounded,
+        label: 'Reports & Analytics',
+        index: 8,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      _navItem(
+        icon: Icons.tune_rounded,
+        label: 'System Configuration',
+        index: 9,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      _navItem(
+        icon: Icons.history_rounded,
+        label: 'Activity Logs',
+        index: 10,
+        isDrawer: isDrawer,
+        compact: compact,
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
+
+  Widget? _pendingPaymentsBadge() {
+    if (!_hasFirebase || _paymentService == null) return null;
+    return StreamBuilder<List<Payment>>(
+      stream: _paymentService!.getEntrancePaymentsStream(),
+      builder: (context, snapshot) {
+        final count =
+            snapshot.data?.where((p) => p.isPending).length ?? 0;
+        if (count == 0) return const SizedBox.shrink();
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: EthioColors.goldBright,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '$count',
+            style: const TextStyle(
+              color: Color(0xFF1F1600),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSidebarHeader({bool forceExpanded = false, bool forceCollapsed = false}) {
+    final expanded = !forceCollapsed && (forceExpanded || _sidebarExpanded);
     return Container(
-      width: _sidebarExpanded ? 280 : 80,
+      padding: EdgeInsets.fromLTRB(
+        expanded ? 18 : 14,
+        18,
+        expanded ? 18 : 14,
+        16,
+      ),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B4D3E), // Dark green
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(2, 0),
-          ),
-        ],
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
       ),
-      child: Column(
-        children: [
-          // Logo section
-          _buildSidebarHeader(),
-          // Navigation items
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  _buildNavItem(
-                    icon: Icons.dashboard,
-                    label: 'Dashboard',
-                    index: 0,
-                    isSelected: _selectedIndex == 0,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildSectionHeader('MANAGEMENT'),
-                  _buildNavItem(
-                    icon: Icons.people,
-                    label: 'Users & Roles',
-                    index: 1,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.business,
-                    label: 'Service Providers',
-                    index: 2,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.payment,
-                    label: 'Entrance Payments',
-                    index: 3,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.location_on,
-                    label: 'Landmarks',
-                    index: 4,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.book,
-                    label: 'Bookings',
-                    index: 5,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildSectionHeader('COMMUNICATION'),
-                  _buildNavItem(
-                    icon: Icons.support_agent,
-                    label: 'Support Desk',
-                    index: 6,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.message,
-                    label: 'Messages',
-                    index: 7,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildSectionHeader('SYSTEM'),
-                  _buildNavItem(
-                    icon: Icons.analytics,
-                    label: 'Reports & Analytics',
-                    index: 8,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.settings_suggest,
-                    label: 'System Configuration',
-                    index: 9,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.history,
-                    label: 'Activity Logs',
-                    index: 10,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // User profile section
-          _buildUserProfile(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSidebarHeader() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_sidebarExpanded) ...[
-            const Text(
-              'Ethiopia',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const Text(
-              'Smart Tourism',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 14,
-              ),
-            ),
-          ] else
-            const Icon(
-              Icons.map,
-              color: Colors.white,
-              size: 32,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: _sidebarExpanded
-          ? Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.0,
-              ),
+      child: expanded
+          ? const EthioBrandLockup(
+              logoSize: 40,
+              inverted: true,
+              subtitle: 'Admin Console',
             )
-          : const SizedBox.shrink(),
+          : const Center(child: EthioBrandLogo(size: 40, showBorder: true)),
     );
   }
 
-  Widget _buildDrawerSectionHeader(String title) {
+  Widget _navSectionLabel(String title, {required bool isDrawer, bool compact = false}) {
+    if (compact || (!isDrawer && !_sidebarExpanded)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+        child: Divider(color: Colors.white.withValues(alpha: 0.14), height: 1),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
       child: Text(
         title,
-        style: const TextStyle(
-          color: Colors.white54,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1.0,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDrawerNavItem({
-    required IconData icon,
-    required String label,
-    required int index,
-    bool isSelected = false,
-  }) {
-    return ListTile(
-      leading: Icon(
-        icon,
-        color: isSelected ? Colors.white : Colors.white70,
-      ),
-      title: Text(
-        label,
         style: TextStyle(
-          color: isSelected ? Colors.white : Colors.white70,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: Colors.white.withValues(alpha: 0.55),
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.2,
         ),
       ),
-      selected: isSelected,
-      selectedTileColor: const Color(0xFF9CCC65),
-      onTap: () {
-        setState(() {
-          _selectedIndex = index;
-        });
-        Navigator.of(context).pop(); // Close drawer
-        _navigateToPage(index);
-      },
     );
   }
 
-  Widget _buildNavItem({
+  Widget _navItem({
     required IconData icon,
     required String label,
     required int index,
-    bool isSelected = false,
+    required bool isDrawer,
+    bool compact = false,
+    Widget? trailingBadge,
   }) {
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedIndex = index;
-        });
-        _navigateToPage(index);
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 12,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF9CCC65) : Colors.transparent,
-          border: isSelected
-              ? const Border(left: BorderSide(color: Color(0xFF9CCC65), width: 4))
-              : null,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              color: isSelected ? Colors.white : Colors.white70,
-              size: 20,
+    final isSelected = _selectedIndex == index;
+    final expanded = !compact && (isDrawer || _sidebarExpanded);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            _navigateToPage(index);
+          },
+          child: Tooltip(
+            message: expanded ? '' : label,
+            child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.symmetric(
+              horizontal: expanded ? 14 : 0,
+              vertical: 11,
             ),
-            if (_sidebarExpanded) ...[
-              const SizedBox(width: 12),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.white70,
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            decoration: BoxDecoration(
+              gradient: isSelected
+                  ? LinearGradient(
+                      colors: [
+                        EthioColors.forestLight.withValues(alpha: 0.92),
+                        EthioColors.skyAccent.withValues(alpha: 0.72),
+                      ],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(14),
+              border: isSelected
+                  ? Border.all(color: Colors.white.withValues(alpha: 0.25))
+                  : null,
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: EthioColors.skyAccent.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisAlignment:
+                  expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  color: isSelected
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.75),
+                  size: 20,
                 ),
-              ),
-            ],
-          ],
+                if (expanded) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isSelected
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.84),
+                        fontSize: 13.5,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (trailingBadge != null) trailingBadge,
+                ],
+              ],
+            ),
+          ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildUserProfile() {
+  Widget _buildUserProfile({bool forceExpanded = false, bool forceCollapsed = false}) {
+    final expanded = !forceCollapsed && (forceExpanded || _sidebarExpanded);
     final user = _auth.currentUser;
+    final displayName =
+        (user?.displayName != null && user!.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : 'Administrator';
+    final email = user?.email ?? 'admin@ethioar.guide';
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(expanded ? 12 : 10),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.2),
-        border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-        ),
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
-      child: _sidebarExpanded
+      child: expanded
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: Colors.white24,
-                      child: Icon(
-                        Icons.person,
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [EthioColors.goldBright, EthioColors.terracotta],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.admin_panel_settings_rounded,
                         color: Colors.white,
                         size: 20,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user?.displayName ?? 'admin',
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
-                            user?.email ?? 'admin@gmail.com',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
+                            email,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.7),
+                              fontSize: 11.5,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: EthioColors.adminGold,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'Admin',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                InkWell(
-                  onTap: _logout,
-                  child: Row(
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
-                      Icon(
-                        Icons.logout,
-                        color: Colors.white70,
-                        size: 16,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: EthioColors.goldBright.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: EthioColors.goldBright.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: const Text(
+                          'ADMIN',
+                          style: TextStyle(
+                            color: EthioColors.goldBright,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Logout',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
+                      InkWell(
+                        onTap: _logout,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.logout_rounded,
+                                color: Colors.white.withValues(alpha: 0.85),
+                                size: 15,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Sign Out',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -566,11 +744,17 @@ class _AdminDashboardState extends State<AdminDashboard> {
             )
           : Column(
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: Colors.white24,
-                  child: Icon(
-                    Icons.person,
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [EthioColors.goldBright, EthioColors.terracotta],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.admin_panel_settings_rounded,
                     color: Colors.white,
                     size: 20,
                   ),
@@ -578,12 +762,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 const SizedBox(height: 8),
                 IconButton(
                   icon: Icon(
-                    Icons.logout,
-                    color: Colors.white70,
-                    size: 16,
+                    Icons.logout_rounded,
+                    color: Colors.white.withValues(alpha: 0.85),
+                    size: 18,
                   ),
                   onPressed: _logout,
-                  tooltip: 'Logout',
+                  tooltip: 'Sign Out',
                 ),
               ],
             ),
@@ -594,17 +778,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
     await SessionService().logout(context, reason: 'Signed out successfully.');
   }
 
+  // ── Top Bar & Main Shell ──────────────────────────────────────────────────
+
   Widget _buildMainContent() {
     return Container(
       color: _contentBg,
       child: Column(
         children: [
-          // Top navigation bar
           _buildTopNavBar(),
-          // Page content
-          Expanded(
-            child: _buildPageContent(),
-          ),
+          Expanded(child: _buildPageContent()),
         ],
       ),
     );
@@ -613,103 +795,158 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget _buildTopNavBar() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 768;
-        
+        final isMobile = constraints.maxWidth < 840;
+        final isWide = constraints.maxWidth >= 980;
+
         return Container(
           padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 12 : 20,
-            vertical: isMobile ? 12 : 16,
+            horizontal: isMobile ? 12 : 22,
+            vertical: isMobile ? 10 : 14,
           ),
           decoration: BoxDecoration(
             color: _cardBg,
+            border: Border(bottom: BorderSide(color: _borderColor)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-                blurRadius: 10,
+                color: Colors.black.withValues(alpha: _isDark ? 0.25 : 0.04),
+                blurRadius: 12,
                 offset: const Offset(0, 2),
               ),
             ],
           ),
-          child: Row(
-            children: [
-              if (isMobile)
-                Builder(
-                  builder: (context) => IconButton(
-                    icon: Icon(Icons.menu, color: _textPrimary),
-                    onPressed: () => Scaffold.of(context).openDrawer(),
+          child: SafeArea(
+            bottom: false,
+            child: Row(
+              children: [
+                if (isMobile)
+                  Builder(
+                    builder: (ctx) => IconButton(
+                      icon: Icon(Icons.menu_rounded, color: _textPrimary),
+                      tooltip: 'All sections',
+                      onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    ),
+                  )
+                else
+                  IconButton(
+                    icon: Icon(
+                      _sidebarExpanded
+                          ? Icons.menu_open_rounded
+                          : Icons.menu_rounded,
+                      color: _textPrimary,
+                    ),
+                    tooltip: _sidebarExpanded
+                        ? 'Collapse sidebar'
+                        : 'Expand sidebar',
+                    onPressed: () =>
+                        setState(() => _sidebarExpanded = !_sidebarExpanded),
                   ),
-                )
-              else
-                IconButton(
-                  icon: Icon(Icons.menu, color: _textPrimary),
-                  onPressed: () {
-                    setState(() {
-                      _sidebarExpanded = !_sidebarExpanded;
-                    });
-                  },
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _getPageTitle(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: isMobile ? 17 : 20,
+                          fontWeight: FontWeight.w800,
+                          color: _textPrimary,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      Text(
+                        _getPageSubtitle(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              if (!isMobile) const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  _getPageTitle(),
-                  style: TextStyle(
-                    fontSize: isMobile ? 18 : 20,
-                    fontWeight: FontWeight.bold,
-                    color: _textPrimary,
-                  ),
-                ),
-              ),
-              if (!isMobile) const Spacer(),
-              // Search bar - hide on mobile or make compact
-              if (!isMobile)
-                Container(
-                  width: 300,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: _cardSubBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: TextField(
-                    style: TextStyle(color: _textPrimary, fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Search...',
-                      hintStyle: TextStyle(color: _isDark ? Colors.white38 : Colors.grey),
-                      prefixIcon: Icon(Icons.search, color: _isDark ? Colors.white54 : Colors.grey),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                if (isWide) ...[
+                  Container(
+                    width: 260,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: _cardSubBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (v) =>
+                          setState(() => _searchQuery = v.trim().toLowerCase()),
+                      style: TextStyle(color: _textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: 'Filter bookings or users...',
+                        hintStyle:
+                            TextStyle(color: _textSecondary, fontSize: 12.5),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            color: _textSecondary, size: 18),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(Icons.close_rounded,
+                                    size: 16, color: _textSecondary),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 10),
+                ],
+                IconButton(
+                  icon: Icon(Icons.refresh_rounded, color: _textSecondary),
+                  tooltip: 'Refresh Live Metrics',
+                  onPressed: _loadStatistics,
                 ),
-              if (!isMobile) const SizedBox(width: 12),
-              // Theme Toggle Button
-              IconButton(
-                icon: Icon(
-                  _isDark ? Icons.light_mode : Icons.dark_mode,
-                  color: _isDark ? Colors.amber : Colors.grey.shade700,
+                ActionChip(
+                  avatar: Icon(
+                    _isDark
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
+                    size: 16,
+                    color: _isDark
+                        ? EthioColors.goldBright
+                        : EthioColors.brandDeep,
+                  ),
+                  label: Text(
+                    _isDark ? 'Light' : 'Dark',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                    ),
+                  ),
+                  backgroundColor: _cardSubBg,
+                  side: BorderSide(color: _borderColor),
+                  onPressed: () => _themeService.toggleTheme(),
                 ),
-                tooltip: _isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                onPressed: () => _themeService.toggleTheme(),
-              ),
-              if (!isMobile) const SizedBox(width: 4),
-              IconButton(
-                icon: Icon(Icons.message_outlined, color: _isDark ? Colors.white70 : Colors.black54),
-                onPressed: () => _navigateToPage(7),
-              ),
-              IconButton(
-                icon: Icon(Icons.notifications_outlined, color: _isDark ? Colors.white70 : Colors.black54),
-                onPressed: () {},
-              ),
-              const SizedBox(width: 8),
-              CircleAvatar(
-                radius: isMobile ? 16 : 20,
-                backgroundColor: EthioColors.forest,
-                child: Icon(
-                  Icons.person,
-                  color: Colors.white,
-                  size: isMobile ? 16 : 20,
-                ),
-              ),
-            ],
+                if (!isMobile) ...[
+                  const SizedBox(width: 6),
+                  IconButton(
+                    icon: Icon(Icons.forum_outlined, color: _textSecondary),
+                    tooltip: 'Support Messages',
+                    onPressed: () => _navigateToPage(7),
+                  ),
+                ],
+              ],
+            ),
           ),
         );
       },
@@ -718,362 +955,576 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   String _getPageTitle() {
     switch (_selectedIndex) {
-      case 0: return 'Dashboard';
-      case 1: return 'Users & Roles';
-      case 2: return 'Service Providers';
-      case 3: return 'Entrance Payments';
-      case 4: return 'Landmarks';
-      case 5: return 'Bookings';
-      case 6: return 'Support Desk';
-      case 7: return 'Messages';
-      case 8: return 'Reports & Analytics';
-      case 9: return 'System Configuration';
-      case 10: return 'Activity Logs';
-      default: return 'Dashboard';
+      case 0:
+        return 'Admin Command Center';
+      case 1:
+        return 'Users & Roles';
+      case 2:
+        return 'Service Providers';
+      case 3:
+        return 'Entrance Payments';
+      case 4:
+        return 'Landmarks & AR';
+      case 5:
+        return 'Bookings Management';
+      case 6:
+        return 'Support Desk';
+      case 7:
+        return 'Messages';
+      case 8:
+        return 'Reports & Analytics';
+      case 9:
+        return 'System Configuration';
+      case 10:
+        return 'Activity Logs';
+      default:
+        return 'Admin Command Center';
+    }
+  }
+
+  String _getPageSubtitle() {
+    switch (_selectedIndex) {
+      case 0:
+        return 'Real-time overview of tourists, providers, AR sites, and safety';
+      case 1:
+        return 'Manage accounts, roles, and access permissions';
+      case 2:
+        return 'Review and verify hotels, dining, and transport partners';
+      case 3:
+        return 'Verify heritage entrance ticket payments';
+      case 4:
+        return 'Manage landmarks, photos, videos, and KIRI 3D scans';
+      case 5:
+        return 'Inspect reservations and tour booking statuses';
+      case 6:
+      case 7:
+        return 'Live tourist and partner support conversations';
+      case 8:
+        return 'Platform growth, revenue, and role distribution';
+      case 9:
+        return 'Configure API gateways, maps, and system settings';
+      case 10:
+        return 'Live system events and operational audit trail';
+      default:
+        return '';
     }
   }
 
   Widget _buildPageContent() {
     switch (_selectedIndex) {
-      case 0: return _buildDashboardContent();
-      case 1: return _buildUsersPage();
-      case 2: return _buildProvidersPage();
-      case 3: return _buildPaymentsPage();
-      case 4: return _buildLandmarksPage();
-      case 5: return _buildBookingsPage();
-      case 6: return _buildSupportDeskPage();
-      case 7: return _buildMessagesPage();
-      case 8: return _buildReportsPage();
-      case 9: return _buildSettingsPage();
-      case 10: return _buildActivityLogsPage();
-      default: return _buildDashboardContent();
+      case 0:
+        return _buildDashboardContent();
+      case 1:
+        return const AdminPage();
+      case 2:
+        return const AdminProvidersPage();
+      case 3:
+        return const AdminPaymentVerificationPage();
+      case 4:
+        return const LandmarksPage();
+      case 5:
+        return _buildBookingsPage();
+      case 6:
+        return const ConversationsListPage();
+      case 7:
+        return const ConversationsListPage();
+      case 8:
+        return _buildReportsPage();
+      case 9:
+        return const AdminSystemConfigPage(isEmbedded: true);
+      case 10:
+        return _buildActivityLogsPage();
+      default:
+        return _buildDashboardContent();
     }
   }
+
+  // ── Overview Dashboard Content ────────────────────────────────────────────
 
   Widget _buildDashboardContent() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 768;
-        final isTablet = constraints.maxWidth < 1024;
-        
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(isMobile ? 12 : 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Emergency SOS banner
-              _buildEmergencyBanner(),
-              SizedBox(height: isMobile ? 16 : 24),
-              
-              // Summary cards
-              _buildSummaryCards(isMobile: isMobile),
-              SizedBox(height: isMobile ? 16 : 24),
-              
-              // Charts section
-              if (isMobile)
-                Column(
-                  children: [
-                    _buildPlatformOverviewChart(),
-                    SizedBox(height: 16),
-                    _buildBookingsStatusChart(),
-                  ],
-                )
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: _buildPlatformOverviewChart(),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _buildBookingsStatusChart(),
-                    ),
-                  ],
-                ),
-              SizedBox(height: isMobile ? 16 : 24),
-              
-              // Alerts and quick actions
-              if (isMobile)
-                Column(
-                  children: [
-                    _buildRecentAlerts(),
-                    SizedBox(height: 16),
-                    _buildQuickActions(),
-                  ],
-                )
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _buildRecentAlerts(),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _buildQuickActions(),
-                    ),
-                  ],
-                ),
-              SizedBox(height: isMobile ? 16 : 24),
-              
-              // Recent bookings table
-              _buildRecentBookingsTable(),
-              SizedBox(height: isMobile ? 16 : 24),
-              
-              // Recent activities
-              _buildRecentActivities(),
-            ],
-          ),
-        );
-      },
-    );
-  }
+        final isWide = constraints.maxWidth >= 1080;
 
-  Widget _buildEmergencyBanner() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 768;
-        
-        return Container(
-          padding: EdgeInsets.all(isMobile ? 16 : 20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.red.shade600, Colors.red.shade800],
+        return RefreshIndicator(
+          onRefresh: _loadStatistics,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.all(isMobile ? 14 : 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. Hero Welcome + Emergency SOS Strip
+                if (isWide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 3, child: _buildHeroWelcomeCard(isMobile)),
+                      const SizedBox(width: 18),
+                      Expanded(flex: 2, child: _buildEmergencyBanner(isMobile)),
+                    ],
+                  )
+                else ...[
+                  _buildHeroWelcomeCard(isMobile),
+                  const SizedBox(height: 14),
+                  _buildEmergencyBanner(isMobile),
+                ],
+                SizedBox(height: isMobile ? 16 : 22),
+
+                // 2. KPI Summary Cards
+                _buildSummaryCards(constraints.maxWidth),
+                SizedBox(height: isMobile ? 16 : 22),
+
+                // 3. Visual Analytics Charts
+                if (constraints.maxWidth < 960)
+                  Column(
+                    children: [
+                      _buildPlatformOverviewChart(),
+                      const SizedBox(height: 16),
+                      _buildBookingsStatusChart(),
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: _buildPlatformOverviewChart()),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 2, child: _buildBookingsStatusChart()),
+                    ],
+                  ),
+                SizedBox(height: isMobile ? 16 : 22),
+
+                // 4. Live Alerts & Quick Actions
+                if (constraints.maxWidth < 900)
+                  Column(
+                    children: [
+                      _buildQuickActions(),
+                      const SizedBox(height: 16),
+                      _buildRecentAlerts(),
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: _buildQuickActions()),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 2, child: _buildRecentAlerts()),
+                    ],
+                  ),
+                SizedBox(height: isMobile ? 16 : 22),
+
+                // 5. Recent Bookings + Recent Activities
+                if (constraints.maxWidth < 1050)
+                  Column(
+                    children: [
+                      _buildRecentBookingsTable(),
+                      const SizedBox(height: 16),
+                      _buildRecentActivities(),
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: _buildRecentBookingsTable()),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 2, child: _buildRecentActivities()),
+                    ],
+                  ),
+              ],
             ),
-            borderRadius: BorderRadius.circular(12),
           ),
-          child: isMobile
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.emergency,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Live Emergency SOS Monitor',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    StreamBuilder<List<EmergencyAlert>>(
-                      stream: _emergencyService.getEmergenciesStream(),
-                      builder: (context, snapshot) {
-                        final activeCount = snapshot.data?.where((e) => e.isActive).length ?? 0;
-                        return Text(
-                          'Active alerts: $activeCount',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.red.shade800,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        onPressed: () => _navigateToEmergencyMonitor(),
-                        child: const Text('View Live Monitor'),
-                      ),
-                    ),
-                  ],
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.emergency,
-                          color: Colors.white,
-                          size: 32,
-                        ),
-                        const SizedBox(width: 16),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Live Emergency SOS Monitor',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            StreamBuilder<List<EmergencyAlert>>(
-                              stream: _emergencyService.getEmergenciesStream(),
-                              builder: (context, snapshot) {
-                                final activeCount = snapshot.data?.where((e) => e.isActive).length ?? 0;
-                                return Text(
-                                  'Active alerts: $activeCount',
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 14,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.red.shade800,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      ),
-                      onPressed: () => _navigateToEmergencyMonitor(),
-                      child: const Text('View Live Monitor'),
-                    ),
-                  ],
-                ),
         );
       },
     );
   }
 
-  Widget _buildSummaryCards({bool isMobile = false}) {
-    if (_loadingStats) {
-      if (isMobile) {
-        return Column(
-          children: [
-            _buildLoadingSummaryCard(),
-            const SizedBox(height: 12),
-            _buildLoadingSummaryCard(),
-            const SizedBox(height: 12),
-            _buildLoadingSummaryCard(),
-            const SizedBox(height: 12),
-            _buildLoadingSummaryCard(),
-          ],
-        );
-      }
-      return Row(
-        children: [
-          Expanded(child: _buildLoadingSummaryCard()),
-          const SizedBox(width: 16),
-          Expanded(child: _buildLoadingSummaryCard()),
-          const SizedBox(width: 16),
-          Expanded(child: _buildLoadingSummaryCard()),
-          const SizedBox(width: 16),
-          Expanded(child: _buildLoadingSummaryCard()),
-        ],
-      );
-    }
-    
-    final cards = [
-      _buildSummaryCard(
-        title: 'Total Users',
-        value: '$_totalUsers',
-        change: '+12.5%',
-        icon: Icons.people,
-        color: Colors.blue,
-      ),
-      _buildSummaryCard(
-        title: 'Service Providers',
-        value: '$_serviceProviders',
-        change: '+8.2%',
-        icon: Icons.business,
-        color: Colors.green,
-      ),
-      _buildSummaryCard(
-        title: 'Entrance Payments',
-        value: '${_entrancePayments.toStringAsFixed(0)} ETB',
-        change: '+15.3%',
-        icon: Icons.payment,
-        color: Colors.orange,
-      ),
-      _buildSummaryCard(
-        title: 'Total Landmarks',
-        value: '$_totalLandmarks',
-        change: '+5.1%',
-        icon: Icons.location_on,
-        color: Colors.purple,
-      ),
-    ];
-    
-    if (isMobile) {
-      return Column(
-        children: cards.map((card) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: card,
-          );
-        }).toList(),
-      );
-    }
-    
-    return Row(
-      children: cards.map((card) {
-        return Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: Expanded(child: card),
-        );
-      }).toList(),
-    );
-  }
+  Widget _buildHeroWelcomeCard(bool isMobile) {
+    final user = _auth.currentUser;
+    final name =
+        (user?.displayName != null && user!.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : 'Admin';
 
-  Widget _buildLoadingSummaryCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isMobile ? 18 : 24),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [
+            EthioColors.brandDeep,
+            EthioColors.forest,
+            EthioColors.slate,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+            color: EthioColors.brandDeep.withValues(alpha: _isDark ? 0.45 : 0.24),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF4ADE80),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'ETHIOAR PLATFORM LIVE',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              const EthioBrandLogo(size: 36, showBorder: true),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Welcome back, $name',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: isMobile ? 21 : 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Monitor AR destinations, verify heritage payments, approve local businesses, and keep tourists safe across Ethiopia.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.84),
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _heroStatChip(
+                Icons.explore_rounded,
+                '${_userCounts['tourist'] ?? 0} Tourists',
+              ),
+              _heroStatChip(
+                Icons.tour_rounded,
+                '${_userCounts['tour_guide'] ?? 0} Guides',
+              ),
+              _heroStatChip(
+                Icons.view_in_ar_rounded,
+                '$_totalLandmarks AR Sites',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroStatChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: EthioColors.goldBright, size: 14),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmergencyBanner(bool isMobile) {
+    return Container(
+      padding: EdgeInsets.all(isMobile ? 18 : 22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFB91C1C), Color(0xFF7F1D1D)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFB91C1C).withValues(alpha: 0.30),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              AnimatedBuilder(
+                animation: _pulseController,
+                builder: (context, _) {
+                  final glow = 0.25 + (_pulseController.value * 0.45);
+                  return Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: glow),
+                          blurRadius: 12,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.emergency_share_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Emergency SOS Monitor',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    _hasFirebase && _emergencyService != null
+                        ? StreamBuilder<List<EmergencyAlert>>(
+                            stream: _emergencyService!.getEmergenciesStream(),
+                            builder: (context, snapshot) {
+                              final activeCount = snapshot.data
+                                      ?.where((e) => e.isActive)
+                                      .length ??
+                                  0;
+                              return Text(
+                                activeCount > 0
+                                    ? '$activeCount active tourist alert${activeCount == 1 ? '' : 's'}!'
+                                    : 'All clear • 0 active alerts',
+                                style: TextStyle(
+                                  color: activeCount > 0
+                                      ? EthioColors.goldBright
+                                      : Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              );
+                            },
+                          )
+                        : Text(
+                            'Live safety responder ready',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 12.5,
+                            ),
+                          ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF991B1B),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _navigateToEmergencyMonitor,
+              icon: const Icon(Icons.radar_rounded, size: 18),
+              label: const Text(
+                'Open Live SOS Monitor',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryCards(double maxWidth) {
+    final cards = [
+      _buildSummaryCard(
+        title: 'Total Users',
+        value: '$_totalUsers',
+        subtitle:
+            '${_userCounts['tourist'] ?? 0} tourists • ${_userCounts['tour_guide'] ?? 0} guides',
+        icon: Icons.people_alt_rounded,
+        color: EthioColors.forestLight,
+        onTap: () => _navigateToPage(1),
+      ),
+      _buildSummaryCard(
+        title: 'Service Providers',
+        value: '$_serviceProviders',
+        subtitle: 'Hotels, dining & transport',
+        icon: Icons.storefront_rounded,
+        color: EthioColors.guideGreen,
+        onTap: () => _navigateToPage(2),
+      ),
+      _buildSummaryCard(
+        title: 'Entrance Revenue',
+        value: '${_entrancePayments.toStringAsFixed(0)} ETB',
+        subtitle: 'Verified heritage tickets',
+        icon: Icons.payments_rounded,
+        color: EthioColors.terracotta,
+        onTap: () => _navigateToPage(3),
+      ),
+      _buildSummaryCard(
+        title: 'AR Landmarks',
+        value: '$_totalLandmarks',
+        subtitle: 'Curated destinations & 3D',
+        icon: Icons.view_in_ar_rounded,
+        color: EthioColors.recommendation,
+        onTap: () => _navigateToPage(4),
+      ),
+    ];
+
+    if (_loadingStats) {
+      return LayoutBuilder(
+        builder: (context, c) {
+          final cols = c.maxWidth >= 1060 ? 4 : (c.maxWidth >= 560 ? 2 : 1);
+          return _buildCardGrid(
+            List.generate(4, (_) => _buildLoadingSummaryCard()),
+            columns: cols,
+          );
+        },
+      );
+    }
+
+    final cols = maxWidth >= 1060 ? 4 : (maxWidth >= 560 ? 2 : 1);
+    return _buildCardGrid(cards, columns: cols);
+  }
+
+  Widget _buildCardGrid(List<Widget> items, {required int columns}) {
+    if (columns == 1) {
+      return Column(
+        children: items
+            .map((w) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: w,
+                ))
+            .toList(),
+      );
+    }
+    final rows = <Widget>[];
+    for (int i = 0; i < items.length; i += columns) {
+      final slice = items.sublist(i, (i + columns).clamp(0, items.length));
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (int j = 0; j < slice.length; j++) ...[
+              Expanded(child: slice[j]),
+              if (j < slice.length - 1) const SizedBox(width: 14),
+            ],
+          ],
+        ),
+      );
+      if (i + columns < items.length) {
+        rows.add(const SizedBox(height: 14));
+      }
+    }
+    return Column(children: rows);
+  }
+
+  Widget _buildLoadingSummaryCard() {
+    return Container(
+      height: 136,
+      padding: const EdgeInsets.all(20),
+      decoration: ethioGlassCard(isDark: _isDark, radius: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(8),
+              color: _cardSubBg,
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
-          const SizedBox(height: 16),
-          Container(
-            width: 80,
-            height: 14,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: 60,
-            height: 24,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(4),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 90,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: _cardSubBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: 65,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: _cardSubBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1083,239 +1534,368 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget _buildSummaryCard({
     required String title,
     required String value,
-    required String change,
+    required String subtitle,
     required IconData icon,
     required Color color,
+    required VoidCallback onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          padding: const EdgeInsets.all(18),
+          decoration: ethioGlassCard(tint: color, isDark: _isDark, radius: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 24,
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: _isDark ? 0.20 : 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 13,
+                    color: _textSecondary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style: TextStyle(
+                  color: _textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(4),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
                 ),
-                child: Text(
-                  change,
-                  style: TextStyle(
-                    color: Colors.green.shade700,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            style: TextStyle(
-              color: _textSecondary,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              color: _textPrimary,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
+  // ── Visual Charts ─────────────────────────────────────────────────────────
+
   Widget _buildPlatformOverviewChart() {
+    final metrics = [
+      PlatformMetricBar(
+        label: 'Tourists',
+        value: _userCounts['tourist'] ?? 0,
+        color: EthioColors.forestLight,
+        icon: Icons.explore_rounded,
+      ),
+      PlatformMetricBar(
+        label: 'Guides',
+        value: _userCounts['tour_guide'] ?? 0,
+        color: EthioColors.gold,
+        icon: Icons.tour_rounded,
+      ),
+      PlatformMetricBar(
+        label: 'Providers',
+        value: _serviceProviders,
+        color: EthioColors.guideGreen,
+        icon: Icons.storefront_rounded,
+      ),
+      PlatformMetricBar(
+        label: 'Landmarks',
+        value: _totalLandmarks,
+        color: EthioColors.recommendation,
+        icon: Icons.location_on_rounded,
+      ),
+      PlatformMetricBar(
+        label: 'Bookings',
+        value: _bookingStats['total'] ?? 0,
+        color: EthioColors.terracotta,
+        icon: Icons.book_online_rounded,
+      ),
+    ];
+
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: ethioGlassCard(isDark: _isDark, radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Platform Overview',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: _textPrimary,
-                ),
-              ),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _cardSubBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'This Month',
-                      style: TextStyle(fontSize: 12, color: _textPrimary),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: Icon(Icons.refresh, size: 16, color: _textPrimary),
-                    onPressed: _loadStatistics,
-                    tooltip: 'Refresh',
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          if (_loadingStats)
-            const Center(child: CircularProgressIndicator())
-          else
-            Container(
-              height: 200,
-              decoration: BoxDecoration(
-                color: _cardSubBg,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
+              Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.show_chart,
-                      size: 48,
-                      color: Colors.grey.shade400,
-                    ),
-                    const SizedBox(height: 8),
                     Text(
-                      'Users: $_totalUsers | Bookings: ${_bookingStats['total'] ?? 0} | Payments: ${_entrancePayments.toStringAsFixed(0)} ETB',
-                      style: TextStyle(color: _textSecondary),
+                      'Platform Overview',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: _textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Live entity distribution across EthioAR',
+                      style: TextStyle(fontSize: 12, color: _textSecondary),
                     ),
                   ],
                 ),
               ),
-            ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: EthioColors.forestLight.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Live Data',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _isDark
+                        ? EthioColors.skyAccent
+                        : EthioColors.forest,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (_loadingStats)
+            const SizedBox(
+              height: 185,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            AdminPlatformOverviewChart(metrics: metrics, isDark: _isDark),
         ],
       ),
     );
   }
 
   Widget _buildBookingsStatusChart() {
+    final slices = [
+      BookingStatusSlice(
+        label: 'Confirmed',
+        count: _bookingStats['confirmed'] ?? 0,
+        color: const Color(0xFF10B981),
+      ),
+      BookingStatusSlice(
+        label: 'Pending',
+        count: _bookingStats['pending'] ?? 0,
+        color: EthioColors.goldBright,
+      ),
+      BookingStatusSlice(
+        label: 'Completed',
+        count: _bookingStats['completed'] ?? 0,
+        color: EthioColors.forestLight,
+      ),
+      BookingStatusSlice(
+        label: 'Cancelled',
+        count: _bookingStats['cancelled'] ?? 0,
+        color: EthioColors.emergency,
+      ),
+    ];
+
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: ethioGlassCard(isDark: _isDark, radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bookings by Status',
+            'Bookings Breakdown',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
               color: _textPrimary,
             ),
           ),
-          const SizedBox(height: 20),
+          Text(
+            'Current reservation lifecycle',
+            style: TextStyle(fontSize: 12, color: _textSecondary),
+          ),
+          const SizedBox(height: 16),
           if (_loadingStats)
-            const Center(child: CircularProgressIndicator())
+            const SizedBox(
+              height: 210,
+              child: Center(child: CircularProgressIndicator()),
+            )
           else
-            Container(
-              height: 200,
-              decoration: BoxDecoration(
-                color: _cardSubBg,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.pie_chart,
-                      size: 48,
-                      color: Colors.grey.shade400,
-                    ),
-                    const SizedBox(height: 8),
-                    if (_bookingStats.isNotEmpty)
-                      Column(
-                        children: [
-                          Text(
-                            'Confirmed: ${_bookingStats['confirmed'] ?? 0}',
-                            style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            'Pending: ${_bookingStats['pending'] ?? 0}',
-                            style: TextStyle(color: Colors.orange.shade700, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            'Completed: ${_bookingStats['completed'] ?? 0}',
-                            style: TextStyle(color: Colors.blue.shade700, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            'Cancelled: ${_bookingStats['cancelled'] ?? 0}',
-                            style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      )
-                    else
-                      Text(
-                        'No booking data available',
-                        style: TextStyle(color: _textSecondary),
-                      ),
-                  ],
-                ),
-              ),
+            AdminBookingsDonutChart(slices: slices, isDark: _isDark),
+        ],
+      ),
+    );
+  }
+
+  // ── Quick Actions & Live Alerts ───────────────────────────────────────────
+
+  Widget _buildQuickActions() {
+    final actions = [
+      (
+        'Manage Users',
+        'Roles & access',
+        Icons.people_alt_rounded,
+        EthioColors.forestLight,
+        () => _navigateToPage(1),
+      ),
+      (
+        'Verify Providers',
+        'Approve businesses',
+        Icons.verified_rounded,
+        EthioColors.guideGreen,
+        () => _navigateToPage(2),
+      ),
+      (
+        'Verify Payments',
+        'Entrance tickets',
+        Icons.payments_rounded,
+        EthioColors.terracotta,
+        () => _navigateToPage(3),
+      ),
+      (
+        'Add Landmark',
+        'Photos, video & 3D',
+        Icons.add_location_alt_rounded,
+        EthioColors.recommendation,
+        () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AddLandmarkPage()),
             ),
+      ),
+      (
+        'Support Desk',
+        'Live tourist chat',
+        Icons.support_agent_rounded,
+        EthioColors.providerBlue,
+        () => _navigateToPage(6),
+      ),
+      (
+        'System Config',
+        'Keys & gateways',
+        Icons.tune_rounded,
+        EthioColors.gold,
+        () => _navigateToPage(9),
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: ethioGlassCard(isDark: _isDark, radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Quick Actions',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: _textPrimary,
+            ),
+          ),
+          Text(
+            'Jump straight into daily admin workflows',
+            style: TextStyle(fontSize: 12, color: _textSecondary),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, c) {
+              final tileWidth =
+                  c.maxWidth >= 460 ? (c.maxWidth - 12) / 2 : c.maxWidth;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: actions.map((a) {
+                  return SizedBox(
+                    width: tileWidth,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: a.$5,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Ink(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: _cardSubBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: a.$4.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(a.$3, color: a.$4, size: 19),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      a.$1,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: _textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      a.$2,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: _textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -1324,346 +1904,250 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget _buildRecentAlerts() {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: ethioGlassCard(isDark: _isDark, radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Recent Alerts',
+            'Live Alerts',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
               color: _textPrimary,
             ),
           ),
+          Text(
+            'Items needing administrator attention',
+            style: TextStyle(fontSize: 12, color: _textSecondary),
+          ),
           const SizedBox(height: 16),
-          if (_loadingStats)
-            const Center(child: CircularProgressIndicator())
-          else
-            Column(
-              children: [
-                StreamBuilder<List<EmergencyAlert>>(
-                  stream: _emergencyService.getEmergenciesStream(),
-                  builder: (context, snapshot) {
-                    final activeAlerts = snapshot.data?.where((e) => e.isActive).toList() ?? [];
-                    if (activeAlerts.isNotEmpty) {
-                      return _buildAlertItem(
-                        'SOS Alert',
-                        '${activeAlerts.length} emergency response${activeAlerts.length > 1 ? 's' : ''} needed',
-                        Colors.red,
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-                StreamBuilder<List<Payment>>(
-                  stream: _paymentService.getEntrancePaymentsStream(),
-                  builder: (context, snapshot) {
-                    final pendingPayments = snapshot.data?.where((p) => p.isPending).toList() ?? [];
-                    if (pendingPayments.isNotEmpty) {
-                      return _buildAlertItem(
-                        'Payment Pending',
-                        '${pendingPayments.length} payment${pendingPayments.length > 1 ? 's' : ''} awaiting verification',
-                        Colors.orange,
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-                if (_userCounts['admin'] == 1)
-                  _buildAlertItem('System Status', 'Admin system operational', Colors.green),
-                if (_recentBookings.isNotEmpty)
-                  _buildAlertItem(
-                    'Recent Activity',
-                    '${_recentBookings.length} new booking${_recentBookings.length > 1 ? 's' : ''} in system',
-                    Colors.blue,
-                  ),
-              ],
+          if (_hasFirebase && _emergencyService != null)
+            StreamBuilder<List<EmergencyAlert>>(
+              stream: _emergencyService!.getEmergenciesStream(),
+              builder: (context, snapshot) {
+                final activeAlerts =
+                    snapshot.data?.where((e) => e.isActive).toList() ?? [];
+                if (activeAlerts.isEmpty) return const SizedBox.shrink();
+                return _buildAlertTile(
+                  icon: Icons.emergency_rounded,
+                  title: 'SOS Emergency Active',
+                  description:
+                      '${activeAlerts.length} emergency response${activeAlerts.length > 1 ? 's' : ''} needed',
+                  color: EthioColors.emergency,
+                  onTap: _navigateToEmergencyMonitor,
+                );
+              },
+            ),
+          if (_hasFirebase && _paymentService != null)
+            StreamBuilder<List<Payment>>(
+              stream: _paymentService!.getEntrancePaymentsStream(),
+              builder: (context, snapshot) {
+                final pending =
+                    snapshot.data?.where((p) => p.isPending).toList() ?? [];
+                if (pending.isEmpty) return const SizedBox.shrink();
+                return _buildAlertTile(
+                  icon: Icons.receipt_long_rounded,
+                  title: 'Payments Awaiting Verification',
+                  description:
+                      '${pending.length} entrance payment${pending.length > 1 ? 's' : ''} pending review',
+                  color: EthioColors.terracotta,
+                  onTap: () => _navigateToPage(3),
+                );
+              },
+            ),
+          _buildAlertTile(
+            icon: Icons.verified_user_rounded,
+            title: 'Admin Console Operational',
+            description:
+                '${_userCounts['admin'] ?? 1} administrator account active',
+            color: const Color(0xFF10B981),
+            onTap: () => _navigateToPage(9),
+          ),
+          if (_recentBookings.isNotEmpty)
+            _buildAlertTile(
+              icon: Icons.book_online_rounded,
+              title: 'Recent Booking Activity',
+              description:
+                  '${_recentBookings.length} latest booking${_recentBookings.length > 1 ? 's' : ''} loaded',
+              color: EthioColors.forestLight,
+              onTap: () => _navigateToPage(5),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildAlertItem(String title, String description, Color color) {
+  Widget _buildAlertTile({
+    required IconData icon,
+    required String title,
+    required String description,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Ink(
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
+              color: color.withValues(alpha: _isDark ? 0.14 : 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withValues(alpha: 0.25)),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: _textPrimary,
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: _textPrimary,
+                        ),
+                      ),
+                      Text(
+                        description,
+                        style: TextStyle(color: _textSecondary, fontSize: 11.5),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  description,
-                  style: TextStyle(
-                    color: _textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
+                Icon(Icons.chevron_right_rounded, color: color, size: 18),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildQuickActions() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 768;
-        
-        return Container(
-          padding: EdgeInsets.all(isMobile ? 16 : 20),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Quick Actions',
-                style: TextStyle(
-                  fontSize: isMobile ? 16 : 18,
-                  fontWeight: FontWeight.bold,
-                  color: _textPrimary,
-                ),
-              ),
-              SizedBox(height: isMobile ? 12 : 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildQuickActionButton('Support Desk', Icons.support_agent, () => _navigateToPage(6)),
-                  _buildQuickActionButton('Manage Users', Icons.people, () => _navigateToPage(1)),
-                  _buildQuickActionButton('Verify Providers', Icons.verified, () => _navigateToPage(2)),
-                  _buildQuickActionButton('Entrance Payments', Icons.payment, () => _navigateToPage(3)),
-                  _buildQuickActionButton('System Configuration', Icons.settings_suggest, () => _navigateToPage(9)),
-                  _buildQuickActionButton('Add Landmark', Icons.add_location, () => _navigateToPage(4)),
-                  _buildQuickActionButton('View Reports', Icons.analytics, () => _navigateToPage(8)),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  // ── Recent Bookings & Activities ──────────────────────────────────────────
 
-  Widget _buildQuickActionButton(String label, IconData icon, VoidCallback onPressed) {
-    return ElevatedButton.icon(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: EthioColors.forest,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        minimumSize: Size.zero,
-      ),
-      icon: Icon(icon, size: 16),
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      onPressed: onPressed,
-    );
+  List<Map<String, dynamic>> get _filteredBookings {
+    if (_searchQuery.isEmpty) return _recentBookings;
+    return _recentBookings.where((b) {
+      final tourist = (b['touristName'] ?? '').toString().toLowerCase();
+      final tour = (b['tourName'] ?? '').toString().toLowerCase();
+      final status = (b['status'] ?? '').toString().toLowerCase();
+      return tourist.contains(_searchQuery) ||
+          tour.contains(_searchQuery) ||
+          status.contains(_searchQuery);
+    }).toList();
   }
 
   Widget _buildRecentBookingsTable() {
+    final rows = _filteredBookings;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 768;
-        
+        final isCompact = constraints.maxWidth < 620;
         return Container(
-          padding: EdgeInsets.all(isMobile ? 16 : 20),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.all(20),
+          decoration: ethioGlassCard(isDark: _isDark, radius: 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Recent Bookings',
-                    style: TextStyle(
-                      fontSize: isMobile ? 16 : 18,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Recent Bookings',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: _textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Latest tour & service bookings',
+                          style:
+                              TextStyle(fontSize: 12, color: _textSecondary),
+                        ),
+                      ],
                     ),
                   ),
-                  if (!_loadingStats)
-                    TextButton.icon(
-                      icon: Icon(Icons.refresh, size: 16, color: _textPrimary),
-                      label: Text('Refresh', style: TextStyle(color: _textPrimary)),
-                      onPressed: _loadStatistics,
-                    ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                    label: const Text('View All'),
+                    onPressed: () => _navigateToPage(5),
+                  ),
                 ],
               ),
-              SizedBox(height: isMobile ? 12 : 16),
+              const SizedBox(height: 14),
               if (_loadingStats)
-                const Center(child: CircularProgressIndicator())
-              else if (_recentBookings.isEmpty)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else if (rows.isEmpty)
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(24.0),
+                    padding: const EdgeInsets.all(24),
                     child: Column(
                       children: [
-                        Icon(Icons.inbox_outlined, size: 48, color: _textSecondary),
-                        const SizedBox(height: 12),
+                        Icon(Icons.inbox_outlined,
+                            size: 42, color: _textSecondary),
+                        const SizedBox(height: 8),
                         Text(
-                          'No recent bookings',
+                          _searchQuery.isNotEmpty
+                              ? 'No bookings match "$_searchQuery"'
+                              : 'No recent bookings yet',
                           style: TextStyle(color: _textSecondary),
                         ),
                       ],
                     ),
                   ),
                 )
-              else if (isMobile)
-                // Mobile: Show as cards instead of table
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _recentBookings.length,
-                  itemBuilder: (context, index) {
-                    final booking = _recentBookings[index];
-                    final bookingId = booking['id'] as String? ?? 'Unknown';
-                    final touristName = booking['touristName'] as String? ?? 'Unknown';
-                    final tourName = booking['tourName'] as String? ?? 'Service';
-                    final tourDate = booking['tourDate'] is DateTime 
-                        ? (booking['tourDate'] as DateTime).toString().split(' ')[0]
-                        : booking['tourDate']?.toString() ?? 'Unknown';
-                    final status = booking['status'] as String? ?? 'pending';
-                    final amount = booking['totalAmount'] as num? ?? 0;
-                    
-                    Color statusColor;
-                    switch (status.toLowerCase()) {
-                      case 'confirmed':
-                        statusColor = Colors.green;
-                        break;
-                      case 'pending':
-                        statusColor = Colors.orange;
-                        break;
-                      case 'cancelled':
-                        statusColor = Colors.red;
-                        break;
-                      default:
-                        statusColor = Colors.grey;
-                    }
-                    
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  touristName,
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    status.toUpperCase(),
-                                    style: TextStyle(
-                                      color: statusColor,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text('Service: $tourName', style: TextStyle(color: _textSecondary, fontSize: 12)),
-                            Text('Date: $tourDate', style: TextStyle(color: _textSecondary, fontSize: 12)),
-                            Text('Amount: ${amount.toStringAsFixed(0)} ETB', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+              else if (isCompact)
+                Column(
+                  children: rows.map(_buildBookingMobileCard).toList(),
                 )
               else
-                // Desktop: Show as table
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
+                    headingRowColor: WidgetStateProperty.all(_cardSubBg),
                     columns: [
-                      DataColumn(label: Text('Booking ID', style: TextStyle(color: _textPrimary))),
-                      DataColumn(label: Text('User', style: TextStyle(color: _textPrimary))),
-                      DataColumn(label: Text('Service', style: TextStyle(color: _textPrimary))),
-                      DataColumn(label: Text('Date', style: TextStyle(color: _textPrimary))),
-                      DataColumn(label: Text('Status', style: TextStyle(color: _textPrimary))),
-                      DataColumn(label: Text('Amount', style: TextStyle(color: _textPrimary))),
+                      DataColumn(
+                          label: Text('ID',
+                              style: TextStyle(
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w700))),
+                      DataColumn(
+                          label: Text('Tourist',
+                              style: TextStyle(
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w700))),
+                      DataColumn(
+                          label: Text('Service',
+                              style: TextStyle(
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w700))),
+                      DataColumn(
+                          label: Text('Status',
+                              style: TextStyle(
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w700))),
+                      DataColumn(
+                          label: Text('Amount',
+                              style: TextStyle(
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w700))),
                     ],
-                    rows: _recentBookings.map((booking) {
-                      final bookingId = booking['id'] as String? ?? 'Unknown';
-                      final touristName = booking['touristName'] as String? ?? 'Unknown';
-                      final tourName = booking['tourName'] as String? ?? 'Service';
-                      final tourDate = booking['tourDate'] is DateTime 
-                          ? (booking['tourDate'] as DateTime).toString().split(' ')[0]
-                          : booking['tourDate']?.toString() ?? 'Unknown';
-                      final status = booking['status'] as String? ?? 'pending';
-                      final amount = booking['totalAmount'] as num? ?? 0;
-                      
-                      return _buildDataRow(
-                        bookingId.substring(0, bookingId.length > 8 ? 8 : bookingId.length),
-                        touristName,
-                        tourName,
-                        tourDate,
-                        status,
-                        '${amount.toStringAsFixed(0)} ETB',
-                      );
-                    }).toList(),
+                    rows: rows.map(_buildBookingDataRow).toList(),
                   ),
                 ),
             ],
@@ -1673,164 +2157,238 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  DataRow _buildDataRow(String id, String user, String service, String date, String status, String amount) {
-    Color statusColor;
+  Color _statusColor(String status) {
     switch (status.toLowerCase()) {
       case 'confirmed':
-        statusColor = Colors.green;
-        break;
+        return const Color(0xFF10B981);
+      case 'completed':
+        return EthioColors.forestLight;
       case 'pending':
-        statusColor = Colors.orange;
-        break;
+        return EthioColors.gold;
       case 'cancelled':
-        statusColor = Colors.red;
-        break;
+        return EthioColors.emergency;
       default:
-        statusColor = Colors.grey;
+        return EthioColors.muted;
     }
-
-    return DataRow(
-      cells: [
-        DataCell(Text(id, style: TextStyle(color: _textPrimary))),
-        DataCell(Text(user, style: TextStyle(color: _textPrimary))),
-        DataCell(Text(service, style: TextStyle(color: _textPrimary))),
-        DataCell(Text(date, style: TextStyle(color: _textPrimary))),
-        DataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              status.toUpperCase(),
-              style: TextStyle(
-                color: statusColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ),
-        DataCell(Text(amount, style: TextStyle(color: _textPrimary, fontWeight: FontWeight.bold))),
-      ],
-    );
   }
 
-  Widget _buildRecentActivities() {
+  Widget _buildBookingMobileCard(Map<String, dynamic> booking) {
+    final touristName = booking['touristName'] as String? ?? 'Guest';
+    final tourName = booking['tourName'] as String? ?? 'Service';
+    final status = booking['status'] as String? ?? 'pending';
+    final amount = booking['totalAmount'] as num? ?? 0;
+    final color = _statusColor(status);
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: _cardSubBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Recent Activities',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: _textPrimary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (_loadingStats)
-            const Center(child: CircularProgressIndicator())
-          else
-            Column(
-              children: [
-                if (_totalUsers > 0)
-                  _buildActivityItem(
-                    'Total users',
-                    '$_totalUsers registered users in the system',
-                    'Live',
-                  ),
-                if (_serviceProviders > 0)
-                  _buildActivityItem(
-                    'Service providers',
-                    '$_serviceProviders active service providers',
-                    'Live',
-                  ),
-                if (_totalLandmarks > 0)
-                  _buildActivityItem(
-                    'Landmarks',
-                    '$_totalLandmarks landmarks in the database',
-                    'Live',
-                  ),
-                if (_entrancePayments > 0)
-                  _buildActivityItem(
-                    'Revenue',
-                    '${_entrancePayments.toStringAsFixed(0)} ETB in verified entrance payments',
-                    'Live',
-                  ),
-                if (_bookingStats.isNotEmpty)
-                  _buildActivityItem(
-                    'Bookings',
-                    '${_bookingStats['total'] ?? 0} total bookings (${_bookingStats['pending'] ?? 0} pending)',
-                    'Live',
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivityItem(String title, String description, String time) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: EthioColors.forest.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.check_circle,
-              color: EthioColors.forest,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  touristName,
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     color: _textPrimary,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  description,
-                  style: TextStyle(
-                    color: _textSecondary,
-                    fontSize: 12,
-                  ),
+                  tourName,
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
               ],
             ),
           ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${amount.toStringAsFixed(0)} ETB',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                  color: _textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  DataRow _buildBookingDataRow(Map<String, dynamic> booking) {
+    final bookingId = booking['id'] as String? ?? '—';
+    final shortId =
+        bookingId.length > 8 ? bookingId.substring(0, 8) : bookingId;
+    final touristName = booking['touristName'] as String? ?? 'Guest';
+    final tourName = booking['tourName'] as String? ?? 'Service';
+    final status = booking['status'] as String? ?? 'pending';
+    final amount = booking['totalAmount'] as num? ?? 0;
+    final color = _statusColor(status);
+
+    return DataRow(
+      cells: [
+        DataCell(Text(shortId, style: TextStyle(color: _textSecondary))),
+        DataCell(Text(touristName,
+            style:
+                TextStyle(color: _textPrimary, fontWeight: FontWeight.w600))),
+        DataCell(Text(tourName, style: TextStyle(color: _textPrimary))),
+        DataCell(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              status.toUpperCase(),
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w800,
+                fontSize: 11,
+              ),
+            ),
+          ),
+        ),
+        DataCell(Text('${amount.toStringAsFixed(0)} ETB',
+            style:
+                TextStyle(color: _textPrimary, fontWeight: FontWeight.w800))),
+      ],
+    );
+  }
+
+  Widget _buildRecentActivities() {
+    final items = [
+      (
+        Icons.group_rounded,
+        EthioColors.forestLight,
+        'Registered Accounts',
+        '$_totalUsers users across tourist, guide & provider roles',
+      ),
+      (
+        Icons.storefront_rounded,
+        EthioColors.guideGreen,
+        'Partner Directory',
+        '$_serviceProviders registered service providers',
+      ),
+      (
+        Icons.view_in_ar_rounded,
+        EthioColors.recommendation,
+        'Heritage & AR Landmarks',
+        '$_totalLandmarks destinations active in Explorer',
+      ),
+      (
+        Icons.payments_rounded,
+        EthioColors.terracotta,
+        'Entrance Ticket Volume',
+        '${_entrancePayments.toStringAsFixed(0)} ETB verified revenue',
+      ),
+      (
+        Icons.calendar_today_rounded,
+        EthioColors.gold,
+        'Booking Pipeline',
+        '${_bookingStats['total'] ?? 0} total (${_bookingStats['pending'] ?? 0} pending)',
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: ethioGlassCard(isDark: _isDark, radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            time,
+            'System Pulse',
             style: TextStyle(
-              color: _textSecondary,
-              fontSize: 11,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: _textPrimary,
+            ),
+          ),
+          Text(
+            'Live database summary',
+            style: TextStyle(fontSize: 12, color: _textSecondary),
+          ),
+          const SizedBox(height: 16),
+          ...items.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: item.$2.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(item.$1, color: item.$2, size: 19),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.$3,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            color: _textPrimary,
+                          ),
+                        ),
+                        Text(
+                          item.$4,
+                          style: TextStyle(color: _textSecondary, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'LIVE',
+                      style: TextStyle(
+                        color: Color(0xFF10B981),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1838,11 +2396,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  // Page navigation methods
+  // ── Navigation & Embedded Sub-Pages ───────────────────────────────────────
+
   void _navigateToPage(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
+    setState(() => _selectedIndex = index);
   }
 
   void _navigateToEmergencyMonitor() {
@@ -1851,69 +2408,45 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  // Individual page builders
-  Widget _buildUsersPage() {
-    return const AdminPage();
-  }
-
-  Widget _buildProvidersPage() {
-    return const AdminProvidersPage();
-  }
-
-  Widget _buildPaymentsPage() {
-    return const AdminPaymentVerificationPage();
-  }
-
-  Widget _buildLandmarksPage() {
-    return const LandmarksPage();
-  }
-
   Widget _buildBookingsPage() {
-    return Center(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.book, size: 64, color: Colors.grey.shade400),
-          const SizedBox(height: 16),
-          const Text('Bookings Management'),
+          _buildBookingsStatusChart(),
+          const SizedBox(height: 18),
+          _buildRecentBookingsTable(),
         ],
       ),
     );
-  }
-
-  Widget _buildSupportDeskPage() {
-    return const ConversationsListPage();
-  }
-
-  Widget _buildMessagesPage() {
-    return const ConversationsListPage();
   }
 
   Widget _buildReportsPage() {
-    return Center(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.analytics, size: 64, color: Colors.grey.shade400),
-          const SizedBox(height: 16),
-          const Text('Reports & Analytics'),
+          _buildPlatformOverviewChart(),
+          const SizedBox(height: 18),
+          _buildBookingsStatusChart(),
+          const SizedBox(height: 18),
+          _buildRecentActivities(),
         ],
       ),
     );
   }
 
-  Widget _buildSettingsPage() {
-    return const AdminSystemConfigPage(isEmbedded: true);
-  }
-
   Widget _buildActivityLogsPage() {
-    return Center(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.history, size: 64, color: Colors.grey.shade400),
-          const SizedBox(height: 16),
-          const Text('Activity Logs'),
+          _buildRecentAlerts(),
+          const SizedBox(height: 18),
+          _buildRecentActivities(),
         ],
       ),
     );

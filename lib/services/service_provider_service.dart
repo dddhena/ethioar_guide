@@ -370,8 +370,7 @@ class ServiceProviderService {
     required String transactionId,
   }) async {
     final qrToken = 'ETHIOAR-RES-${reservation.id}';
-    final isSandbox = (paymentMethod == 'daraja_mpesa' && ApiConfig.isDarajaSandbox) ||
-        (paymentMethod == 'telebirr' && ApiConfig.isTelebirrSandbox);
+    final isSandbox = (paymentMethod == 'chapa' && ApiConfig.isChapaSandbox);
 
     String paymentId = '';
     try {

@@ -92,8 +92,42 @@ class LandmarkDetailPage extends StatelessWidget {
     final isGuided = isGuidedModeOverride ?? JourneyPreferenceService.instance.isGuidedMode;
     final config = configFor(isGuidedMode: isGuided);
     final showAr = config.showArFeatures;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? EthioColors.darkCard : Colors.white;
+    final borderColor =
+        isDark ? EthioColors.darkOutline : EthioColors.divider.withValues(alpha: 0.7);
+    final titleColor = isDark ? EthioColors.darkText : EthioColors.charcoal;
+    final mutedColor = isDark ? EthioColors.darkMuted : EthioColors.muted;
+    final sectionColor = isDark ? EthioColors.skyAccent : EthioColors.forest;
+
+    Widget sectionCard({required Widget child, EdgeInsets? padding}) {
+      return Container(
+        padding: padding ?? const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: borderColor),
+        ),
+        child: child,
+      );
+    }
+
+    Widget sectionLabel(String text) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(
+          text.toUpperCase(),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.0,
+            color: sectionColor,
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: EthioColors.cream,
       appBar: AppBar(
         title: Text(landmark.name),
         actions: [
@@ -101,101 +135,193 @@ class LandmarkDetailPage extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PlaceImage(landmark: landmark, height: 220),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  '${ExploreCategories.emojiForCategory(landmark.category)} ${landmark.category.capitalize()}',
-                  style: TextStyle(color: EthioColors.muted, fontWeight: FontWeight.w500),
-                ),
-                const Spacer(),
-                const Icon(Icons.star, color: Colors.amber, size: 18),
-                const SizedBox(width: 4),
-                StreamBuilder<List<Review>>(
-                  stream: ReviewService().getReviewsStream(
-                    targetType: ReviewTargetType.landmark,
-                    targetId: landmark.id,
-                  ),
-                  builder: (context, snapshot) {
-                    final summary = ReviewService.calculateSummary(
-                      snapshot.data ?? const <Review>[],
-                      fallbackRating: landmark.rating,
-                      fallbackCount: landmark.reviewCount,
-                    );
-                    return Text('${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount})');
-                  },
-                ),
-              ],
+            // ── Hero photo ──────────────────────────────────────────────
+            PlaceImage(
+              landmark: landmark,
+              height: 230,
+              borderRadius: BorderRadius.circular(20),
             ),
-            if (landmark.city.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Row(
+            const SizedBox(height: 16),
+
+            // ── Info card: category, rating, city, fee ──────────────────
+            sectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.location_on_outlined, size: 16, color: EthioColors.muted),
-                  const SizedBox(width: 4),
-                  Text(landmark.city, style: const TextStyle(color: EthioColors.muted)),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: sectionColor.withValues(alpha: isDark ? 0.18 : 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              ExploreCategories.emojiForCategory(landmark.category),
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              landmark.category.capitalize(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: sectionColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                      const SizedBox(width: 4),
+                      StreamBuilder<List<Review>>(
+                        stream: ReviewService().getReviewsStream(
+                          targetType: ReviewTargetType.landmark,
+                          targetId: landmark.id,
+                        ),
+                        builder: (context, snapshot) {
+                          final summary = ReviewService.calculateSummary(
+                            snapshot.data ?? const <Review>[],
+                            fallbackRating: landmark.rating,
+                            fallbackCount: landmark.reviewCount,
+                          );
+                          return Text(
+                            '${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount})',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: titleColor,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  if (landmark.city.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on_outlined, size: 16, color: mutedColor),
+                        const SizedBox(width: 5),
+                        Text(
+                          landmark.city,
+                          style: TextStyle(fontSize: 13, color: mutedColor),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.confirmation_number_outlined,
+                        size: 16,
+                        color: landmark.entranceFee > 0 ? Colors.amber.shade700 : Colors.green.shade700,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Entrance fee: ',
+                        style: TextStyle(fontSize: 13, color: mutedColor),
+                      ),
+                      Text(
+                        landmark.formattedEntranceFee,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : EthioColors.charcoal,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        landmark.entranceFee > 0 ? 'Verified' : 'Free entry',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: landmark.entranceFee > 0
+                              ? Colors.amber.shade600
+                              : Colors.green.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (landmark.galleryUrls.isNotEmpty ||
+                      landmark.videoUrl.isNotEmpty ||
+                      landmark.site3dModelUrl.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (landmark.galleryUrls.isNotEmpty)
+                          _miniChip(Icons.photo_library_outlined, '${landmark.galleryUrls.length} photos', mutedColor),
+                        if (landmark.videoUrl.isNotEmpty)
+                          _miniChip(Icons.videocam_outlined, 'Video', mutedColor),
+                        if (landmark.site3dModelUrl.trim().isNotEmpty)
+                          _miniChip(Icons.view_in_ar_rounded, '3D Model', mutedColor),
+                        if (landmark.history.trim().isNotEmpty)
+                          _miniChip(Icons.history_edu_outlined, 'History', mutedColor),
+                      ],
+                    ),
+                  ],
                 ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // ── About / description ─────────────────────────────────────
+            sectionLabel('About this place'),
+            sectionCard(
+              child: Text(
+                landmark.description,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  height: 1.6,
+                  color: isDark ? EthioColors.darkText : EthioColors.charcoal,
+                ),
+              ),
+            ),
+
+            // ── Admin-verified history ──────────────────────────────────
+            if (landmark.history.trim().isNotEmpty) ...[
+              const SizedBox(height: 18),
+              sectionLabel('History & Story'),
+              sectionCard(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.account_balance_rounded, size: 18, color: sectionColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        landmark.history,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: isDark ? EthioColors.darkText : EthioColors.charcoal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: landmark.entranceFee > 0 ? Colors.amber.shade50 : Colors.green.shade50,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: landmark.entranceFee > 0 ? Colors.amber.shade300 : Colors.green.shade300,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.confirmation_number_outlined,
-                    size: 18,
-                    color: landmark.entranceFee > 0 ? Colors.amber.shade900 : Colors.green.shade800,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Entrance Fee: ',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      color: landmark.entranceFee > 0 ? Colors.amber.shade900 : Colors.green.shade800,
-                    ),
-                  ),
-                  Text(
-                    landmark.formattedEntranceFee,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: landmark.entranceFee > 0 ? Colors.amber.shade900 : Colors.green.shade800,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    landmark.entranceFee > 0 ? 'Admin verified' : 'Open access',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: landmark.entranceFee > 0 ? Colors.amber.shade800 : Colors.green.shade700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(landmark.description, style: const TextStyle(fontSize: 16, height: 1.5)),
-            const SizedBox(height: 24),
-            const SizedBox(height: 16),
+            const SizedBox(height: 22),
+
+            // ── Experience actions ──────────────────────────────────────
+            sectionLabel('Experience this place'),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: EthioColors.forest,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 15),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: () {
@@ -216,58 +342,68 @@ class LandmarkDetailPage extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: EthioColors.slate,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => RoutePreviewPage(
-                      destinationLandmark: landmark,
-                      destinationTitle: landmark.name,
-                      contextMode: config.routeContextMode,
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: EthioColors.slate,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => RoutePreviewPage(
+                            destinationLandmark: landmark,
+                            destinationTitle: landmark.name,
+                            contextMode: config.routeContextMode,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: Icon(showAr ? Icons.route_rounded : Icons.map_rounded, size: 18),
+                    label: Text(
+                      config.routeButtonLabel,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
                     ),
                   ),
-                );
-              },
-              icon: Icon(showAr ? Icons.route_rounded : Icons.map_rounded),
-              label: Text(
-                config.routeButtonLabel,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.teal.shade800,
-                side: BorderSide(color: Colors.teal.shade400),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ArAttractionExperiencePage(
-                      attractionName: landmark.name,
-                      landmark: landmark,
-                      initialTabIndex: 4, // Nearby Services
-                      showArFeatures: showAr,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isDark ? Colors.tealAccent : Colors.teal.shade800,
+                      side: BorderSide(
+                        color: isDark ? Colors.tealAccent.withValues(alpha: 0.5) : Colors.teal.shade400,
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ArAttractionExperiencePage(
+                            attractionName: landmark.name,
+                            landmark: landmark,
+                            initialTabIndex: 4, // Nearby Services
+                            showArFeatures: showAr,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.storefront_outlined, size: 18),
+                    label: Text(
+                      config.nearbyServicesButtonLabel,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.storefront_outlined),
-              label: Text(
-                config.nearbyServicesButtonLabel,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             if (config.showExplore3dArButton)
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
@@ -307,7 +443,7 @@ class LandmarkDetailPage extends StatelessWidget {
                 icon: const Icon(Icons.hiking_rounded),
                 label: const Text('Book a Local Tour Guide', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(child: FavoriteButton(attractionId: landmark.id)),
@@ -322,6 +458,9 @@ class LandmarkDetailPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
+
+            // ── Reviews ────────────────────────────────────────────────
+            sectionLabel('Reviews & Ratings'),
             RatingReviewSection(
               targetType: ReviewTargetType.landmark,
               targetId: landmark.id,
@@ -332,6 +471,28 @@ class LandmarkDetailPage extends StatelessWidget {
             const SizedBox(height: 16),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _miniChip(IconData icon, String label, Color mutedColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: mutedColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: mutedColor.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: mutedColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: mutedColor, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }

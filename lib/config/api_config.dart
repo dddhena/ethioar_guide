@@ -20,17 +20,9 @@ class ApiConfig {
   static bool _listenersStarted = false;
   static const String _prefGeminiKey = 'api_cfg_gemini_key';
   static const String _prefGeminiModel = 'api_cfg_gemini_model';
-  static const String _prefDarajaKey = 'api_cfg_daraja_key';
-  static const String _prefDarajaSecret = 'api_cfg_daraja_secret';
-  static const String _prefDarajaPasskey = 'api_cfg_daraja_passkey';
-  static const String _prefDarajaShortCode = 'api_cfg_daraja_shortcode';
-  static const String _prefDarajaSandbox = 'api_cfg_daraja_sandbox';
-  static const String _prefDarajaCallback = 'api_cfg_daraja_callback';
-  static const String _prefTelebirrAppId = 'api_cfg_telebirr_app_id';
-  static const String _prefTelebirrAppKey = 'api_cfg_telebirr_app_key';
-  static const String _prefTelebirrPublicKey = 'api_cfg_telebirr_public_key';
-  static const String _prefTelebirrShortCode = 'api_cfg_telebirr_shortcode';
-  static const String _prefTelebirrSandbox = 'api_cfg_telebirr_sandbox';
+  static const String _prefChapaSecretKey = 'api_cfg_chapa_secret_key';
+  static const String _prefChapaPublicKey = 'api_cfg_chapa_public_key';
+  static const String _prefChapaSandbox = 'api_cfg_chapa_sandbox';
   static const String _prefOsmTileUrl = 'api_cfg_osm_tile_url';
   static const String _prefOsmApiKey = 'api_cfg_osm_api_key';
   static const String _prefOsrmRoutingUrl = 'api_cfg_osrm_routing_url';
@@ -43,21 +35,10 @@ class ApiConfig {
       _customGeminiKey = prefs.getString(_prefGeminiKey);
       _selectedGeminiModel = prefs.getString(_prefGeminiModel);
 
-      _darajaConsumerKey = prefs.getString(_prefDarajaKey);
-      _darajaConsumerSecret = prefs.getString(_prefDarajaSecret);
-      _darajaPasskey = prefs.getString(_prefDarajaPasskey);
-      _darajaShortCode = prefs.getString(_prefDarajaShortCode);
-      if (prefs.containsKey(_prefDarajaSandbox)) {
-        _darajaSandbox = prefs.getBool(_prefDarajaSandbox) ?? true;
-      }
-      _darajaCallbackUrl = prefs.getString(_prefDarajaCallback);
-
-      _telebirrAppId = prefs.getString(_prefTelebirrAppId);
-      _telebirrAppKey = prefs.getString(_prefTelebirrAppKey);
-      _telebirrPublicKey = prefs.getString(_prefTelebirrPublicKey);
-      _telebirrShortCode = prefs.getString(_prefTelebirrShortCode);
-      if (prefs.containsKey(_prefTelebirrSandbox)) {
-        _telebirrSandbox = prefs.getBool(_prefTelebirrSandbox) ?? true;
+      _chapaSecretKey = prefs.getString(_prefChapaSecretKey);
+      _chapaPublicKey = prefs.getString(_prefChapaPublicKey);
+      if (prefs.containsKey(_prefChapaSandbox)) {
+        _chapaSandbox = prefs.getBool(_prefChapaSandbox) ?? true;
       }
 
       _osmTileUrl = prefs.getString(_prefOsmTileUrl);
@@ -114,192 +95,66 @@ class ApiConfig {
 
   static bool get hasGeminiKey =>
       geminiApiKey.isNotEmpty && geminiApiKey != 'YOUR_GEMINI_API_KEY';
-
   // ===========================================================================
-  // 2. SAFARICOM ETHIOPIA M-PESA CONFIGURATION (developer.safaricom.et)
+  // 2. CHAPA PAYMENT GATEWAY CONFIGURATION (chapa.co)
   // ===========================================================================
-  static const String safaricomEtPortalUrl = 'https://developer.safaricom.et/apps';
-  static const String safaricomEtSandboxBaseUrl = 'https://apisandbox.safaricom.et';
-  static const String safaricomEtLiveBaseUrl = 'https://api.safaricom.et';
+  static const String chapaBaseUrl = 'https://api.chapa.co/v1';
+  static const String chapaPortalUrl = 'https://dashboard.chapa.co';
+  static const String chapaDefaultReturnUrl =
+      'https://ethioar-guide.firebaseapp.com/chapa/return';
+  static const String chapaDefaultCallbackUrl =
+      'https://ethioar-guide.firebaseapp.com/chapa/callback';
 
-  static String? _darajaConsumerKey;
-  static String? _darajaConsumerSecret;
-  static String? _darajaPasskey;
-  static String? _darajaShortCode;
-  static bool _darajaSandbox = true;
-  static String? _darajaCallbackUrl;
+  static String? _chapaSecretKey;
+  static String? _chapaPublicKey;
+  static bool _chapaSandbox = true;
 
-  static String get safaricomPortalUrl => safaricomEtPortalUrl;
-
-  static String get safaricomBaseUrl =>
-      _darajaSandbox ? safaricomEtSandboxBaseUrl : safaricomEtLiveBaseUrl;
-
-  static String get darajaConsumerKey {
-    if (_darajaConsumerKey != null && _darajaConsumerKey!.trim().isNotEmpty) {
-      return _darajaConsumerKey!.trim();
+  static String get chapaSecretKey {
+    if (_chapaSecretKey != null && _chapaSecretKey!.trim().isNotEmpty) {
+      return _chapaSecretKey!.trim();
     }
-    const etKey = String.fromEnvironment('SAFARICOM_CONSUMER_KEY', defaultValue: '');
-    if (etKey.isNotEmpty) return etKey;
-    return const String.fromEnvironment('DARAJA_CONSUMER_KEY', defaultValue: '');
+    return const String.fromEnvironment('CHAPA_SECRET_KEY', defaultValue: '');
   }
 
-  static String get darajaConsumerSecret {
-    if (_darajaConsumerSecret != null && _darajaConsumerSecret!.trim().isNotEmpty) {
-      return _darajaConsumerSecret!.trim();
+  static String get chapaPublicKey {
+    if (_chapaPublicKey != null && _chapaPublicKey!.trim().isNotEmpty) {
+      return _chapaPublicKey!.trim();
     }
-    const etSecret = String.fromEnvironment('SAFARICOM_CONSUMER_SECRET', defaultValue: '');
-    if (etSecret.isNotEmpty) return etSecret;
-    return const String.fromEnvironment('DARAJA_CONSUMER_SECRET', defaultValue: '');
+    return const String.fromEnvironment('CHAPA_PUBLIC_KEY', defaultValue: '');
   }
 
-  static String get darajaPasskey {
-    if (_darajaPasskey != null && _darajaPasskey!.trim().isNotEmpty) {
-      return _darajaPasskey!.trim();
-    }
-    const etPasskey = String.fromEnvironment('SAFARICOM_PASSKEY', defaultValue: '');
-    if (etPasskey.isNotEmpty) return etPasskey;
-    return const String.fromEnvironment('DARAJA_PASSKEY', defaultValue: '');
-  }
+  static bool get isChapaSandbox => _chapaSandbox;
 
-  static String get darajaShortCode {
-    if (_darajaShortCode != null && _darajaShortCode!.trim().isNotEmpty) {
-      return _darajaShortCode!.trim();
-    }
-    const etCode = String.fromEnvironment('SAFARICOM_SHORTCODE', defaultValue: '');
-    if (etCode.isNotEmpty) return etCode;
-    return const String.fromEnvironment('DARAJA_SHORTCODE', defaultValue: '174379');
-  }
+  static bool get hasChapaKeys => chapaSecretKey.isNotEmpty;
 
-  static bool get isDarajaSandbox => _darajaSandbox;
-
-  static String get darajaCallbackUrl =>
-      _darajaCallbackUrl?.trim().isNotEmpty == true
-          ? _darajaCallbackUrl!.trim()
-          : 'https://ethioar-guide.firebaseapp.com/api/daraja/callback';
-
-  static bool get hasDarajaKeys =>
-      darajaConsumerKey.isNotEmpty && darajaConsumerSecret.isNotEmpty;
-
-  static void setDarajaConfig({
-    String? consumerKey,
-    String? consumerSecret,
-    String? passkey,
-    String? shortCode,
-    bool isSandbox = true,
-    String? callbackUrl,
-  }) {
-    if (consumerKey != null) {
-      _darajaConsumerKey = consumerKey;
-      unawaited(_saveString(_prefDarajaKey, consumerKey));
-    }
-    if (consumerSecret != null) {
-      _darajaConsumerSecret = consumerSecret;
-      unawaited(_saveString(_prefDarajaSecret, consumerSecret));
-    }
-    if (passkey != null) {
-      _darajaPasskey = passkey;
-      unawaited(_saveString(_prefDarajaPasskey, passkey));
-    }
-    if (shortCode != null) {
-      _darajaShortCode = shortCode;
-      unawaited(_saveString(_prefDarajaShortCode, shortCode));
-    }
-    _darajaSandbox = isSandbox;
-    unawaited(_saveBool(_prefDarajaSandbox, isSandbox));
-    if (callbackUrl != null) {
-      _darajaCallbackUrl = callbackUrl;
-      unawaited(_saveString(_prefDarajaCallback, callbackUrl));
-    }
-  }
-
-  static void clearDarajaConfig() {
-    _darajaConsumerKey = null;
-    _darajaConsumerSecret = null;
-    _darajaPasskey = null;
-    _darajaShortCode = null;
-    _darajaSandbox = true;
-    _darajaCallbackUrl = null;
-    unawaited(_saveString(_prefDarajaKey, null));
-    unawaited(_saveString(_prefDarajaSecret, null));
-    unawaited(_saveString(_prefDarajaPasskey, null));
-    unawaited(_saveString(_prefDarajaShortCode, null));
-    unawaited(_saveBool(_prefDarajaSandbox, true));
-    unawaited(_saveString(_prefDarajaCallback, null));
-  }
-
-  // ===========================================================================
-  // 3. TELEBIRR DEVELOPER GATEWAY CONFIGURATION
-  // ===========================================================================
-  static String? _telebirrAppId;
-  static String? _telebirrAppKey;
-  static String? _telebirrPublicKey;
-  static String? _telebirrShortCode;
-  static bool _telebirrSandbox = true;
-
-  static String get telebirrAppId =>
-      _telebirrAppId?.trim() ??
-      const String.fromEnvironment('TELEBIRR_APP_ID', defaultValue: '');
-
-  static String get telebirrAppKey =>
-      _telebirrAppKey?.trim() ??
-      const String.fromEnvironment('TELEBIRR_APP_KEY', defaultValue: '');
-
-  static String get telebirrPublicKey =>
-      _telebirrPublicKey?.trim() ??
-      const String.fromEnvironment('TELEBIRR_PUBLIC_KEY', defaultValue: '');
-
-  static String get telebirrShortCode =>
-      (_telebirrShortCode != null && _telebirrShortCode!.trim().isNotEmpty)
-          ? _telebirrShortCode!.trim()
-          : const String.fromEnvironment('TELEBIRR_SHORTCODE', defaultValue: '10011');
-
-  static bool get isTelebirrSandbox => _telebirrSandbox;
-
-  static bool get hasTelebirrKeys =>
-      telebirrAppId.isNotEmpty && telebirrAppKey.isNotEmpty;
-
-  static void setTelebirrConfig({
-    String? appId,
-    String? appKey,
+  static void setChapaConfig({
+    String? secretKey,
     String? publicKey,
-    String? shortCode,
     bool isSandbox = true,
   }) {
-    if (appId != null) {
-      _telebirrAppId = appId;
-      unawaited(_saveString(_prefTelebirrAppId, appId));
-    }
-    if (appKey != null) {
-      _telebirrAppKey = appKey;
-      unawaited(_saveString(_prefTelebirrAppKey, appKey));
+    if (secretKey != null) {
+      _chapaSecretKey = secretKey;
+      unawaited(_saveString(_prefChapaSecretKey, secretKey));
     }
     if (publicKey != null) {
-      _telebirrPublicKey = publicKey;
-      unawaited(_saveString(_prefTelebirrPublicKey, publicKey));
+      _chapaPublicKey = publicKey;
+      unawaited(_saveString(_prefChapaPublicKey, publicKey));
     }
-    if (shortCode != null) {
-      _telebirrShortCode = shortCode;
-      unawaited(_saveString(_prefTelebirrShortCode, shortCode));
-    }
-    _telebirrSandbox = isSandbox;
-    unawaited(_saveBool(_prefTelebirrSandbox, isSandbox));
+    _chapaSandbox = isSandbox;
+    unawaited(_saveBool(_prefChapaSandbox, isSandbox));
   }
 
-  static void clearTelebirrConfig() {
-    _telebirrAppId = null;
-    _telebirrAppKey = null;
-    _telebirrPublicKey = null;
-    _telebirrShortCode = null;
-    _telebirrSandbox = true;
-    unawaited(_saveString(_prefTelebirrAppId, null));
-    unawaited(_saveString(_prefTelebirrAppKey, null));
-    unawaited(_saveString(_prefTelebirrPublicKey, null));
-    unawaited(_saveString(_prefTelebirrShortCode, null));
-    unawaited(_saveBool(_prefTelebirrSandbox, true));
+  static void clearChapaConfig() {
+    _chapaSecretKey = null;
+    _chapaPublicKey = null;
+    _chapaSandbox = true;
+    unawaited(_saveString(_prefChapaSecretKey, null));
+    unawaited(_saveString(_prefChapaPublicKey, null));
+    unawaited(_saveBool(_prefChapaSandbox, true));
   }
 
   // ===========================================================================
-  // 4. OPENSTREETMAP & MAPPING CONFIGURATION
+  // 3. OPENSTREETMAP & MAPPING CONFIGURATION
   // ===========================================================================
   static String? _osmTileUrl;
   static String? _osmApiKey;
@@ -399,19 +254,10 @@ class ApiConfig {
   }
 
   // ===========================================================================
-  // 5. PRESET LOADER FOR FREE SANDBOX / TEST ENVIRONMENTS
+  // 4. PRESET LOADER FOR FREE SANDBOX / TEST ENVIRONMENTS
   // ===========================================================================
   /// Pre-loads standard sandbox development presets so developers & tourists can test right away
   static void loadSandboxPresets() {
-    setDarajaConfig(
-      shortCode: '174379',
-      passkey: 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919',
-      isSandbox: true,
-    );
-    setTelebirrConfig(
-      shortCode: '10011',
-      isSandbox: true,
-    );
     setOsmConfig(
       tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       routingUrl: 'https://router.project-osrm.org',
@@ -420,7 +266,7 @@ class ApiConfig {
   }
 
   // ===========================================================================
-  // 6. CROSS-DEVICE CLOUD FIRESTORE SYNC (`app_config/runtime_settings`)
+  // 5. CROSS-DEVICE CLOUD FIRESTORE SYNC (`app_config/runtime_settings`)
   // ===========================================================================
 
   /// Serializes current runtime API & gateway config for Cloud Firestore sync.
@@ -428,17 +274,9 @@ class ApiConfig {
     return {
       'geminiApiKey': geminiApiKey,
       'selectedGeminiModel': selectedGeminiModel,
-      'darajaConsumerKey': darajaConsumerKey,
-      'darajaConsumerSecret': darajaConsumerSecret,
-      'darajaPasskey': darajaPasskey,
-      'darajaShortCode': darajaShortCode,
-      'darajaSandbox': _darajaSandbox,
-      'darajaCallbackUrl': darajaCallbackUrl,
-      'telebirrAppId': telebirrAppId,
-      'telebirrAppKey': telebirrAppKey,
-      'telebirrPublicKey': telebirrPublicKey,
-      'telebirrShortCode': telebirrShortCode,
-      'telebirrSandbox': _telebirrSandbox,
+      'chapaSecretKey': chapaSecretKey,
+      'chapaPublicKey': chapaPublicKey,
+      'chapaSandbox': _chapaSandbox,
       'osmTileUrl': osmTileUrl,
       'osmApiKey': osmApiKey,
       'osrmRoutingUrl': osrmRoutingUrl,
@@ -470,63 +308,20 @@ class ApiConfig {
       if (persistLocally) unawaited(_saveString(_prefGeminiModel, gModel));
     }
 
-    final dKey = nonEmptyStr('darajaConsumerKey');
-    final dSecret = nonEmptyStr('darajaConsumerSecret');
-    final dPasskey = nonEmptyStr('darajaPasskey');
-    final dShort = nonEmptyStr('darajaShortCode');
-    final dCallback = nonEmptyStr('darajaCallbackUrl');
-    final dSandbox = data['darajaSandbox'];
-    if (dKey != null || dSecret != null || dPasskey != null || dShort != null || dCallback != null || dSandbox is bool) {
-      if (dKey != null) {
-        _darajaConsumerKey = dKey;
-        if (persistLocally) unawaited(_saveString(_prefDarajaKey, dKey));
-      }
-      if (dSecret != null) {
-        _darajaConsumerSecret = dSecret;
-        if (persistLocally) unawaited(_saveString(_prefDarajaSecret, dSecret));
-      }
-      if (dPasskey != null) {
-        _darajaPasskey = dPasskey;
-        if (persistLocally) unawaited(_saveString(_prefDarajaPasskey, dPasskey));
-      }
-      if (dShort != null) {
-        _darajaShortCode = dShort;
-        if (persistLocally) unawaited(_saveString(_prefDarajaShortCode, dShort));
-      }
-      if (dSandbox is bool) {
-        _darajaSandbox = dSandbox;
-        if (persistLocally) unawaited(_saveBool(_prefDarajaSandbox, dSandbox));
-      }
-      if (dCallback != null) {
-        _darajaCallbackUrl = dCallback;
-        if (persistLocally) unawaited(_saveString(_prefDarajaCallback, dCallback));
-      }
+    final cSecret = nonEmptyStr('chapaSecretKey');
+    final cPublic = nonEmptyStr('chapaPublicKey');
+    final cSandbox = data['chapaSandbox'];
+    if (cSecret != null) {
+      _chapaSecretKey = cSecret;
+      if (persistLocally) unawaited(_saveString(_prefChapaSecretKey, cSecret));
     }
-
-    final tId = nonEmptyStr('telebirrAppId');
-    final tKey = nonEmptyStr('telebirrAppKey');
-    final tPub = nonEmptyStr('telebirrPublicKey');
-    final tShort = nonEmptyStr('telebirrShortCode');
-    final tSandbox = data['telebirrSandbox'];
-    if (tId != null) {
-      _telebirrAppId = tId;
-      if (persistLocally) unawaited(_saveString(_prefTelebirrAppId, tId));
+    if (cPublic != null) {
+      _chapaPublicKey = cPublic;
+      if (persistLocally) unawaited(_saveString(_prefChapaPublicKey, cPublic));
     }
-    if (tKey != null) {
-      _telebirrAppKey = tKey;
-      if (persistLocally) unawaited(_saveString(_prefTelebirrAppKey, tKey));
-    }
-    if (tPub != null) {
-      _telebirrPublicKey = tPub;
-      if (persistLocally) unawaited(_saveString(_prefTelebirrPublicKey, tPub));
-    }
-    if (tShort != null) {
-      _telebirrShortCode = tShort;
-      if (persistLocally) unawaited(_saveString(_prefTelebirrShortCode, tShort));
-    }
-    if (tSandbox is bool) {
-      _telebirrSandbox = tSandbox;
-      if (persistLocally) unawaited(_saveBool(_prefTelebirrSandbox, tSandbox));
+    if (cSandbox is bool) {
+      _chapaSandbox = cSandbox;
+      if (persistLocally) unawaited(_saveBool(_prefChapaSandbox, cSandbox));
     }
 
     final oTile = nonEmptyStr('osmTileUrl');
@@ -649,17 +444,9 @@ class ApiConfig {
   static void resetForTest() {
     _customGeminiKey = null;
     _selectedGeminiModel = null;
-    _darajaConsumerKey = null;
-    _darajaConsumerSecret = null;
-    _darajaPasskey = null;
-    _darajaShortCode = null;
-    _darajaSandbox = true;
-    _darajaCallbackUrl = null;
-    _telebirrAppId = null;
-    _telebirrAppKey = null;
-    _telebirrPublicKey = null;
-    _telebirrShortCode = null;
-    _telebirrSandbox = true;
+    _chapaSecretKey = null;
+    _chapaPublicKey = null;
+    _chapaSandbox = true;
     _osmTileUrl = null;
     _osmApiKey = null;
     _osrmRoutingUrl = null;

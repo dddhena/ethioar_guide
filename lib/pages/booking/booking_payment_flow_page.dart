@@ -5,12 +5,13 @@ import '../../models/provider_service.dart';
 import '../../models/reservation.dart';
 import '../../models/payment.dart';
 import '../../services/auth_service.dart';
-import '../../services/daraja_service.dart';
+import '../../services/chapa_service.dart';
 import '../../services/payment_service.dart';
 import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/qr_ticket_modal.dart';
 import '../../widgets/snackbar_helper.dart';
+import '../payment/chapa_checkout_page.dart';
 import '../providers/my_reservations_page.dart';
 
 class BookingPaymentFlowPage extends StatefulWidget {
@@ -45,7 +46,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   final TextEditingController _specialRequestsCtrl = TextEditingController();
 
   // Step 3 Payment Data
-  String _selectedMethod = 'daraja_mpesa'; // 'daraja_mpesa', 'telebirr', 'cbe_birr', 'card'
+  String _selectedMethod = 'chapa'; // 'chapa', 'cbe_birr', 'card'
   final TextEditingController _paymentPhoneCtrl = TextEditingController();
 
   // Step 4 & 5 Processing / Result
@@ -85,7 +86,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         _touristEmailCtrl.text = user.email ?? '';
       }
     }
-    _paymentPhoneCtrl.text = '0770000000'; // Safaricom Ethiopia test prefix
+    _paymentPhoneCtrl.text = _touristPhoneCtrl.text.trim();
   }
 
   @override
@@ -181,112 +182,90 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
   Future<void> _processPayment() async {
     final phone = _paymentPhoneCtrl.text.trim();
-    if (phone.isEmpty && (_selectedMethod == 'daraja_mpesa' || _selectedMethod == 'telebirr')) {
-      SnackbarHelper.show(context, 'Please enter your phone number to receive the payment prompt.');
-      return;
-    }
-
-    if (_selectedMethod == 'daraja_mpesa' && !DarajaService.isValidEthiopianPhone(phone)) {
-      SnackbarHelper.show(context, 'Please enter a valid Ethiopian mobile number (07XXXXXXXX or +251 7...).');
+    if (phone.isEmpty && _selectedMethod == 'cbe_birr') {
+      SnackbarHelper.show(context, 'Please enter your phone number for CBE Birr.');
       return;
     }
 
     setState(() {
       _currentStep = 3;
-      _processingStatusText = _selectedMethod == 'daraja_mpesa'
-          ? 'Connecting to Safaricom Ethiopia M-Pesa ${ApiConfig.isDarajaSandbox ? "Sandbox" : "Live"} Gateway...'
-          : _selectedMethod == 'telebirr'
-              ? 'Connecting to Telebirr Developer ${ApiConfig.isTelebirrSandbox ? "Sandbox" : "Live"} Gateway...'
-              : 'Connecting to Payment Gateway...';
+      _processingStatusText = _selectedMethod == 'chapa'
+          ? 'Connecting to Chapa ${ApiConfig.isChapaSandbox ? "Test" : "Live"} Gateway...'
+          : 'Connecting to Payment Gateway...';
       _errorMessage = null;
     });
 
     try {
-      // Step A: STK push prompt initiation
-      if (_selectedMethod == 'daraja_mpesa') {
-        final darajaRes = await PaymentService().initiateDarajaStkPush(
-          phone: phone,
+      if (_selectedMethod == 'chapa' && ApiConfig.hasChapaKeys) {
+        // ── Real Chapa hosted checkout ──────────────────────────────
+        final txRef = ChapaService.generateTxRef('BOOKING');
+        final init = await PaymentService().initiateChapaPayment(
           amount: _calculatedTotal,
-          accountReference: widget.serviceItem.name,
-          description: 'Payment for ${widget.serviceItem.name} at ${widget.provider.businessName}',
+          email: _touristEmailCtrl.text.trim().isNotEmpty
+              ? _touristEmailCtrl.text.trim()
+              : 'guest@ethioar.guide',
+          firstName: _touristNameCtrl.text.trim().isNotEmpty
+              ? _touristNameCtrl.text.trim().split(' ').first
+              : 'Guest',
+          lastName: _touristNameCtrl.text.trim().split(' ').length > 1
+              ? _touristNameCtrl.text.trim().split(' ').sublist(1).join(' ')
+              : null,
+          phone: phone.isNotEmpty ? phone : null,
+          txRef: txRef,
+          title: 'Booking: ${widget.serviceItem.name}',
+          description:
+              'Payment for ${widget.serviceItem.name} at ${widget.provider.businessName}',
         );
 
         if (!mounted) return;
-
-        if (!darajaRes.success) {
+        if (!init.success || init.checkoutUrl == null) {
           setState(() {
             _paymentSuccess = false;
             _currentStep = 4;
-            _errorMessage = darajaRes.errorMessage ??
-                (darajaRes.responseDescription.isNotEmpty
-                    ? darajaRes.responseDescription
-                    : 'Safaricom Ethiopia Sandbox rejected the payment request.');
+            _errorMessage = init.message;
           });
           return;
         }
 
         setState(() {
-          _processingStatusText = darajaRes.isSandboxSimulation
-              ? 'Safaricom Ethiopia Simulator: STK Push sent to $phone! Enter PIN...'
-              : 'Safaricom Ethiopia Sandbox STK Push sent to $phone! Check phone & verify...';
+          _processingStatusText = 'Complete payment in Chapa secure checkout...';
         });
 
-        final authorized = darajaRes.isSandboxSimulation
-            ? await _showStkPinSimulationDialog(
-                title: 'Safaricom Ethiopia M-Pesa PIN',
-                subtitle: 'Developer Simulator (Ref: ${darajaRes.checkoutRequestId})',
-                isDaraja: true,
-              )
-            : await _showRealSandboxStkConfirmationDialog(darajaRes);
-
-        if (!authorized) {
-          if (!mounted) return;
-          setState(() {
-            _paymentSuccess = false;
-            _currentStep = 4;
-            _errorMessage = 'Payment was cancelled or not authorized on Safaricom M-Pesa.';
-          });
-          return;
-        }
-
-        _transactionId = darajaRes.isSandboxSimulation
-            ? PaymentService.generateTransactionReference('daraja_mpesa')
-            : (darajaRes.checkoutRequestId.isNotEmpty
-                ? darajaRes.checkoutRequestId
-                : PaymentService.generateTransactionReference('daraja_mpesa'));
-      } else if (_selectedMethod == 'telebirr') {
-        final telebirrRes = await PaymentService().initiateTelebirrPayment(
-          phone: phone,
-          amount: _calculatedTotal,
-          orderId: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
-          title: widget.serviceItem.name,
+        final paid = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => ChapaCheckoutPage(checkoutUrl: init.checkoutUrl!),
+          ),
         );
-
         if (!mounted) return;
-        setState(() {
-          _processingStatusText = telebirrRes.isSandboxSimulation
-              ? 'Telebirr Developer Sandbox: USSD Prompt sent to $phone! Enter PIN...'
-              : 'Telebirr prompt sent to $phone! Enter PIN...';
-        });
 
-        final authorized = await _showStkPinSimulationDialog(
-          title: 'Telebirr USSD PIN',
-          subtitle: 'Developer Sandbox Authorization',
-          isDaraja: false,
-        );
-
-        if (!authorized) {
-          if (!mounted) return;
+        if (paid != true) {
           setState(() {
             _paymentSuccess = false;
             _currentStep = 4;
-            _errorMessage = 'Telebirr authorization was cancelled.';
+            _errorMessage = 'Payment was cancelled before completion.';
           });
           return;
         }
 
-        _transactionId = telebirrRes.transactionId;
+        setState(() {
+          _processingStatusText = 'Verifying transaction with Chapa...';
+        });
+
+        final verify = await PaymentService().verifyChapaTransaction(txRef);
+        if (!mounted) return;
+        if (!verify.success) {
+          setState(() {
+            _paymentSuccess = false;
+            _currentStep = 4;
+            _errorMessage =
+                'Chapa payment was not completed (${verify.status}). ${verify.message}';
+          });
+          return;
+        }
+
+        _transactionId = txRef;
       } else {
+        // Simulated/manual gateways (CBE Birr, Card)
         await Future.delayed(const Duration(seconds: 2));
         _transactionId = PaymentService.generateTransactionReference(_selectedMethod);
       }
@@ -364,219 +343,6 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         _errorMessage = 'Gateway error: $e';
       });
     }
-  }
-
-  Future<bool> _showStkPinSimulationDialog({
-    String title = 'Safaricom M-Pesa PIN',
-    String subtitle = '',
-    bool isDaraja = true,
-  }) async {
-    final pinCtrl = TextEditingController();
-    bool confirmed = false;
-
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isDaraja ? Colors.green.shade50 : Colors.blue.shade50,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isDaraja ? Icons.phone_android : Icons.account_balance_wallet,
-                color: isDaraja ? Colors.green.shade700 : Colors.blue.shade700,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  if (subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pay ${_calculatedTotal.toStringAsFixed(2)} ETB to ${widget.provider.businessName}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Sent to: ${_paymentPhoneCtrl.text.trim()}',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: pinCtrl,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              maxLength: 4,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: isDaraja ? 'Enter 4-Digit M-Pesa PIN' : 'Enter 4-Digit Telebirr PIN',
-                hintText: '••••',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.lock_outline),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              confirmed = false;
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('Cancel', style: TextStyle(color: Colors.red)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isDaraja ? Colors.green.shade700 : Colors.blue.shade700,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              confirmed = true;
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('Authorize Payment'),
-          ),
-        ],
-      ),
-    );
-    return confirmed;
-  }
-
-  /// Shown when a real Safaricom Ethiopia Sandbox/Live STK Push is dispatched.
-  /// Allows querying actual M-Pesa status or confirming Sandbox test completion.
-  Future<bool> _showRealSandboxStkConfirmationDialog(DarajaStkResponse res) async {
-    bool confirmed = false;
-    bool checking = false;
-    String statusNote =
-        res.customerMessage.isNotEmpty ? res.customerMessage : 'STK Push dispatched to ${_paymentPhoneCtrl.text.trim()}.';
-
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.check_circle_outline, color: Colors.green.shade700),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Safaricom Ethiopia STK Sent', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Text('Real Sandbox API Response', style: TextStyle(fontSize: 11, color: Colors.green)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Amount: ${_calculatedTotal.toStringAsFixed(2)} ETB',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Checkout ID: ${res.checkoutRequestId}',
-                style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.grey.shade700),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.green.shade200),
-                ),
-                child: Text(statusNote, style: const TextStyle(fontSize: 12)),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                confirmed = false;
-                Navigator.of(ctx).pop();
-              },
-              child: const Text('Cancel', style: TextStyle(color: Colors.red)),
-            ),
-            OutlinedButton.icon(
-              onPressed: checking
-                  ? null
-                  : () async {
-                      setDialogState(() {
-                        checking = true;
-                        statusNote = 'Querying Safaricom Ethiopia Sandbox status...';
-                      });
-                      final q = await DarajaService().queryStkPushStatus(
-                        checkoutRequestId: res.checkoutRequestId,
-                      );
-                      if (!ctx.mounted) return;
-                      if (q.isCompleted) {
-                        confirmed = true;
-                        Navigator.of(ctx).pop();
-                      } else {
-                        setDialogState(() {
-                          checking = false;
-                          statusNote = q.resultDesc;
-                        });
-                      }
-                    },
-              icon: checking
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.sync, size: 16),
-              label: const Text('Check M-Pesa Status'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green.shade700,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                confirmed = true;
-                Navigator.of(ctx).pop();
-              },
-              child: const Text('Complete Sandbox Test'),
-            ),
-          ],
-        ),
-      ),
-    );
-    return confirmed;
   }
 
   // ==========================================
@@ -904,8 +670,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   }
 
   Widget _buildStep3PaymentMethod() {
-    final isDarajaSandbox = ApiConfig.isDarajaSandbox;
-    final isTelebirrSandbox = ApiConfig.isTelebirrSandbox;
+    final isChapaSandbox = ApiConfig.isChapaSandbox;
 
     return SingleChildScrollView(
       child: Column(
@@ -913,32 +678,21 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         children: [
           const Text('Select Payment Gateway', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           const SizedBox(height: 4),
-          Text('Supported Ethiopian mobile wallets and payment gateways:', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+          Text('Secure checkout powered by Chapa — cards, Telebirr, CBE Birr & bank transfers:', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
           const SizedBox(height: 14),
 
-          // 1. Safaricom Ethiopia M-Pesa
+          // 1. Chapa (primary gateway)
           _paymentMethodTile(
-            id: 'daraja_mpesa',
-            title: 'Safaricom M-Pesa Ethiopia',
-            subtitle: 'Instant STK Push for 07XXXXXXXX',
-            icon: Icons.flash_on,
-            iconColor: Colors.green.shade700,
-            bgColor: Colors.green.shade50,
-            badge: isDarajaSandbox ? '🟢 Safaricom ET Sandbox' : '🟢 Live',
+            id: 'chapa',
+            title: 'Chapa',
+            subtitle: 'Cards, Telebirr, CBE Birr & Bank Transfer — secure checkout',
+            icon: Icons.bolt,
+            iconColor: Colors.teal.shade700,
+            bgColor: Colors.teal.shade50,
+            badge: isChapaSandbox ? '🧪 Test Mode' : '🟢 Live',
           ),
 
-          // 2. Telebirr
-          _paymentMethodTile(
-            id: 'telebirr',
-            title: 'Telebirr',
-            subtitle: 'Ethio Telecom Mobile Money',
-            icon: Icons.account_balance_wallet,
-            iconColor: Colors.blue.shade700,
-            bgColor: Colors.blue.shade50,
-            badge: isTelebirrSandbox ? '📱 Telebirr Dev' : '📱 Live',
-          ),
-
-          // 3. CBE Birr
+          // 2. CBE Birr
           _paymentMethodTile(
             id: 'cbe_birr',
             title: 'CBE Birr',
@@ -948,7 +702,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             bgColor: Colors.purple.shade50,
           ),
 
-          // 4. Card
+          // 3. Card
           _paymentMethodTile(
             id: 'card',
             title: 'Debit / Credit Card',
@@ -960,80 +714,23 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
           const SizedBox(height: 16),
 
-          // Phone / details input for selected method
-          if (_selectedMethod == 'daraja_mpesa' || _selectedMethod == 'telebirr' || _selectedMethod == 'cbe_birr') ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _selectedMethod == 'daraja_mpesa'
-                      ? 'Safaricom Ethiopia Phone for STK Push:'
-                      : 'Mobile Number for ${_selectedMethod == 'telebirr' ? 'Telebirr' : 'CBE Birr'}:',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-                if (_selectedMethod == 'daraja_mpesa')
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.green.shade300),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.flash_on, size: 12, color: Colors.green),
-                        const SizedBox(width: 4),
-                        Text(
-                          ApiConfig.isDarajaSandbox ? 'Safaricom ET Sandbox' : 'Live Gateway',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green.shade900),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+          // Phone input (only needed for CBE Birr)
+          if (_selectedMethod == 'cbe_birr') ...[
+            const Text(
+              'CBE Birr Mobile Number:',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _paymentPhoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.phone_android),
-                hintText: _selectedMethod == 'daraja_mpesa' ? '07XXXXXXXX or +251 7...' : '09XXXXXXXX',
-                border: const OutlineInputBorder(),
-                helperText: _selectedMethod == 'daraja_mpesa'
-                    ? 'Enter Ethiopian Safaricom phone (07...); you will receive an instant STK prompt'
-                    : 'You will receive an instant push prompt to enter your PIN',
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.phone_android),
+                hintText: '09XXXXXXXX',
+                border: OutlineInputBorder(),
+                helperText: 'You will receive a payment prompt on this number',
               ),
             ),
-            if (_selectedMethod == 'daraja_mpesa') ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text('Test Numbers: ', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600)),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      ActionChip(
-                        label: const Text('0770000000', style: TextStyle(fontSize: 11)),
-                        backgroundColor: Colors.green.shade50,
-                        onPressed: () => setState(() => _paymentPhoneCtrl.text = '0770000000'),
-                      ),
-                      ActionChip(
-                        label: const Text('251700000000', style: TextStyle(fontSize: 11)),
-                        backgroundColor: Colors.green.shade50,
-                        onPressed: () => setState(() => _paymentPhoneCtrl.text = '251700000000'),
-                      ),
-                      ActionChip(
-                        label: const Text('0712345678', style: TextStyle(fontSize: 11)),
-                        backgroundColor: Colors.green.shade50,
-                        onPressed: () => setState(() => _paymentPhoneCtrl.text = '0712345678'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
             const SizedBox(height: 20),
           ],
 
@@ -1052,7 +749,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 flex: 2,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _selectedMethod == 'daraja_mpesa' ? Colors.green.shade700 : Colors.teal.shade700,
+                    backgroundColor: Colors.teal.shade700,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1176,63 +873,9 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               ),
             ),
             const SizedBox(height: 16),
-            _buildLiveDebugLogsViewer(),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildLiveDebugLogsViewer() {
-    return StreamBuilder<List<DarajaDebugLog>>(
-      stream: DarajaService.logStream,
-      initialData: DarajaService.debugLogs,
-      builder: (context, snapshot) {
-        final logs = snapshot.data ?? [];
-        if (logs.isEmpty) return const SizedBox.shrink();
-
-        return Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxHeight: 140),
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E1E1E),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.bug_report, size: 14, color: Colors.greenAccent),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'Safaricom Gateway Debug Trace',
-                    style: TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: logs.length,
-                  itemBuilder: (ctx, i) {
-                    final log = logs[logs.length - 1 - i];
-                    return Text(
-                      '[${log.formattedTime}] [${log.level}] ${log.title}: ${log.details}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 10, fontFamily: 'monospace'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -1340,7 +983,6 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
               ),
               const SizedBox(height: 16),
-              _buildLiveDebugLogsViewer(),
               const SizedBox(height: 24),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
@@ -1409,7 +1051,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   const Divider(height: 20),
                   _summaryRow('Transaction ID', _transactionId),
                   if (_createdPaymentId.isNotEmpty) _summaryRow('Payment ID', _createdPaymentId),
-                  _summaryRow('Method', _selectedMethod == 'daraja_mpesa' ? 'Safaricom M-Pesa Ethiopia' : _selectedMethod.toUpperCase()),
+                  _summaryRow('Method', _selectedMethod == 'chapa' ? 'Chapa' : _selectedMethod.toUpperCase()),
                   _summaryRow('Amount Paid', '${_calculatedTotal.toStringAsFixed(2)} ETB'),
                   _summaryRow('Status', 'PAID / CONFIRMED'),
                   _summaryRow('QR Entry Pass', 'Active (Single-Use)'),
@@ -1418,7 +1060,6 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             ),
           ),
           const SizedBox(height: 14),
-          _buildLiveDebugLogsViewer(),
           const SizedBox(height: 20),
 
           ElevatedButton.icon(

@@ -954,7 +954,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
               '• 100% Free OpenStreetMap & Offline Ready\n'
               '• Certified Local Guide Integration\n'
               '• Real-Time Spatial AR Directions\n'
-              '• Telebirr & M-Pesa Supported',
+              '• Chapa Payments — Cards, Telebirr & CBE Birr',
               style: TextStyle(fontSize: 12.5, height: 1.6),
             ),
           ],

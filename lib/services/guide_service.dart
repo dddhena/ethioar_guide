@@ -280,8 +280,7 @@ class GuideService {
     });
 
     // Record payment document for audit & receipts
-    final isSandbox = (paymentMethod == 'daraja_mpesa' && ApiConfig.isDarajaSandbox) ||
-        (paymentMethod == 'telebirr' && ApiConfig.isTelebirrSandbox);
+    final isSandbox = (paymentMethod == 'chapa' && ApiConfig.isChapaSandbox);
     try {
       await _db.collection('payments').add({
         'userId': booking.touristId,

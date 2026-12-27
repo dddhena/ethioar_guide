@@ -61,7 +61,7 @@ class TouristPaymentsPage extends StatelessWidget {
                     const Text('No Payments Found', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text(
-                      'When you book and pay for hotel stays, dining, or tours using Safaricom M-Pesa or Telebirr, receipts will show up here.',
+                      'When you book and pay for hotel stays, dining, or tours via Chapa, receipts will show up here.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                     ),

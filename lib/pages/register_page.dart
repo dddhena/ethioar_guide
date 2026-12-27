@@ -5,6 +5,7 @@ import '../services/session_service.dart';
 import '../theme/ethio_theme.dart';
 import '../widgets/ethio_brand_logo.dart';
 import '../widgets/snackbar_helper.dart';
+import 'tourist_home_router.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -69,15 +70,17 @@ class _RegisterPageState extends State<RegisterPage> {
         role: _selectedRole,
       );
       if (user != null) {
-        await SessionService().recordLogin(user.uid);
+        await SessionService().recordLogin(user.uid, role: _selectedRole);
         if (!mounted) return;
         SnackbarHelper.show(context, 'Registration successful! Welcome aboard.');
-        Navigator.of(context).pop();
+        await TouristHomeRouter.navigateAfterLogin(context);
       } else {
         if (mounted) SnackbarHelper.show(context, 'Firebase not available or registration failed.');
       }
     } on FirebaseAuthException catch (e) {
-      if (mounted) SnackbarHelper.show(context, _friendlyAuthError(e.code));
+      // ignore: avoid_print
+      print('Register FirebaseAuthException: ${e.code} - ${e.message}');
+      if (mounted) SnackbarHelper.show(context, _friendlyAuthError(e));
     } catch (e) {
       if (mounted) SnackbarHelper.show(context, 'Unexpected error: ${e.toString()}');
     } finally {
@@ -85,16 +88,32 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
-  String _friendlyAuthError(String code) {
-    switch (code) {
+  String _friendlyAuthError(FirebaseAuthException e) {
+    final detail = e.message ?? '';
+    switch (e.code) {
       case 'email-already-in-use':
         return 'This email is already registered. Please log in or use another email.';
       case 'invalid-email':
         return 'The email address is not valid.';
       case 'weak-password':
         return 'Password is too weak. Use at least 6 characters.';
+      case 'network-request-failed':
+        return 'No internet connection. Check your network and try again.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a few minutes and try again.';
+      case 'operation-not-allowed':
+        return 'Email/password registration is disabled in Firebase Console.';
+      case 'unknown':
+        return 'Connection to the registration server was blocked (403/network). '
+            'If you have a VPN or proxy active (such as Psiphon), turn it off or switch networks and try again.';
       default:
-        return 'Registration failed ($code). Please try again.';
+        if (detail.contains('403') ||
+            detail.contains('Forbidden') ||
+            detail.contains('internal error')) {
+          return 'Connection to the registration server was blocked (403/network). '
+              'If you have a VPN or proxy active (such as Psiphon), turn it off or switch networks and try again.';
+        }
+        return 'Registration failed (${e.code}). Please try again.';
     }
   }
 

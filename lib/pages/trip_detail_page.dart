@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../config/api_config.dart';
 import '../models/landmark.dart';
 import '../models/payment.dart';
 import '../models/trip.dart';
 import '../services/auth_service.dart';
+import '../services/chapa_service.dart';
 import '../services/firestore_service.dart';
 import '../services/payment_service.dart';
 import '../services/trip_service.dart';
@@ -13,6 +15,7 @@ import '../widgets/entry_verification_letter_dialog.dart';
 import '../widgets/place_image.dart';
 import 'landmark_detail_page.dart';
 import 'landmarks_page.dart';
+import 'payment/chapa_checkout_page.dart';
 
 class TripDetailPage extends StatefulWidget {
   final TouristTrip trip;
@@ -186,7 +189,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    String selectedMethod = 'telebirr';
+    String selectedMethod = 'chapa';
     final txController = TextEditingController(
       text: PaymentService.generateTransactionReference(selectedMethod),
     );
@@ -288,26 +291,12 @@ class _TripDetailPageState extends State<TripDetailPage> {
                     children: [
                       Expanded(
                         child: _PayMethodButton(
-                          label: 'Telebirr',
-                          icon: '📱',
-                          selected: selectedMethod == 'telebirr',
+                          label: 'Chapa',
+                          icon: '⚡',
+                          selected: selectedMethod == 'chapa',
                           onTap: () {
                             setModalState(() {
-                              selectedMethod = 'telebirr';
-                              txController.text = PaymentService.generateTransactionReference(selectedMethod);
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _PayMethodButton(
-                          label: 'M-Pesa',
-                          icon: '🟢',
-                          selected: selectedMethod == 'daraja_mpesa',
-                          onTap: () {
-                            setModalState(() {
-                              selectedMethod = 'daraja_mpesa';
+                              selectedMethod = 'chapa';
                               txController.text = PaymentService.generateTransactionReference(selectedMethod);
                             });
                           },
@@ -327,13 +316,28 @@ class _TripDetailPageState extends State<TripDetailPage> {
                           },
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _PayMethodButton(
+                          label: 'Card',
+                          icon: '💳',
+                          selected: selectedMethod == 'card',
+                          onTap: () {
+                            setModalState(() {
+                              selectedMethod = 'card';
+                              txController.text = PaymentService.generateTransactionReference(selectedMethod);
+                            });
+                          },
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
 
-                  // Transaction Reference Field
-                  TextField(
-                    controller: txController,
+                  // Transaction Reference Field (manual reference for non-Chapa methods)
+                  if (selectedMethod != 'chapa')
+                    TextField(
+                      controller: txController,
                     decoration: InputDecoration(
                       labelText: 'Transaction Reference ID',
                       prefixIcon: const Icon(Icons.receipt_long),
@@ -393,11 +397,44 @@ class _TripDetailPageState extends State<TripDetailPage> {
                     onPressed: submitting
                         ? null
                         : () async {
-                            final txId = txController.text.trim();
-                            if (txId.isEmpty) return;
+                            var txId = txController.text.trim();
+                            if (selectedMethod != 'chapa' && txId.isEmpty) return;
 
                             setModalState(() => submitting = true);
                             try {
+                              // Chapa: run the real hosted checkout + verify flow
+                              if (selectedMethod == 'chapa' && ApiConfig.hasChapaKeys) {
+                                final txRef = ChapaService.generateTxRef('TRIP');
+                                final init = await _paymentService.initiateChapaPayment(
+                                  amount: totalFee,
+                                  email: user.email ?? 'guest@ethioar.guide',
+                                  firstName: user.displayName ?? 'Tourist',
+                                  phone: phoneController.text.trim(),
+                                  txRef: txRef,
+                                  title: 'Entrance Tickets: ${_trip.name}',
+                                );
+                                if (!init.success || init.checkoutUrl == null) {
+                                  throw Exception(init.message);
+                                }
+                                if (!mounted) return;
+                                final paid = await Navigator.of(context).push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => ChapaCheckoutPage(checkoutUrl: init.checkoutUrl!),
+                                  ),
+                                );
+                                if (paid != true) {
+                                  setModalState(() => submitting = false);
+                                  return;
+                                }
+                                final verify = await _paymentService.verifyChapaTransaction(txRef);
+                                if (!verify.success) {
+                                  throw Exception('Chapa payment was not completed (${verify.status}).');
+                                }
+                                txId = txRef;
+                              } else if (selectedMethod == 'chapa') {
+                                txId = PaymentService.generateTransactionReference('chapa');
+                              }
+
                               final paymentId = await _paymentService.createEntrancePayment(
                                 userId: user.uid,
                                 amount: totalFee,
