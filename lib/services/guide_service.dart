@@ -174,7 +174,36 @@ class GuideService {
     await _db.collection('tour_packages').doc(tour.id).update(tour.toMap());
   }
 
+  /// Delete a tour package.
+  /// Cascades to bookings made against it and their payment records.
   Future<void> deleteTour(String tourId) async {
+    // 1. Find bookings referencing this tour package
+    final bookingsSnap = await _db
+        .collection('bookings')
+        .where('tourId', isEqualTo: tourId)
+        .get();
+    final bookingIds = bookingsSnap.docs.map((d) => d.id).toList();
+
+    // 2. Delete payment records linked to those bookings
+    for (var i = 0; i < bookingIds.length; i += 30) {
+      final end = i + 30 > bookingIds.length ? bookingIds.length : i + 30;
+      final pays = await _db
+          .collection('payments')
+          .where('bookingId', whereIn: bookingIds.sublist(i, end))
+          .get();
+      final batch = _db.batch();
+      for (final p in pays.docs) {
+        batch.delete(p.reference);
+      }
+      if (pays.docs.isNotEmpty) await batch.commit();
+    }
+
+    // 3. Delete the bookings themselves
+    for (final d in bookingsSnap.docs) {
+      await d.reference.delete();
+    }
+
+    // 4. Delete the tour package
     await _db.collection('tour_packages').doc(tourId).delete();
   }
 

@@ -17,12 +17,17 @@ import '../providers/my_reservations_page.dart';
 class BookingPaymentFlowPage extends StatefulWidget {
   final ServiceProvider provider;
   final ProviderService serviceItem;
+
+  /// Extra services the tourist selected alongside [serviceItem].
+  /// All items are summed into a single reservation & payment.
+  final List<ProviderService>? additionalServiceItems;
   final Reservation? existingReservation;
 
   const BookingPaymentFlowPage({
     super.key,
     required this.provider,
     required this.serviceItem,
+    this.additionalServiceItems,
     this.existingReservation,
   });
 
@@ -99,6 +104,21 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
     super.dispose();
   }
 
+  /// All services included in this booking (primary + extras).
+  List<ProviderService> get _allServiceItems => [
+        widget.serviceItem,
+        ...?widget.additionalServiceItems,
+      ];
+
+  String get _serviceLabel =>
+      _allServiceItems.map((s) => s.name).join(' + ');
+
+  String get _serviceIdsCsv =>
+      _allServiceItems.map((s) => s.id).where((id) => id.isNotEmpty).join(',');
+
+  double get _baseUnitPrice =>
+      _allServiceItems.fold(0.0, (sum, s) => sum + s.price);
+
   int get _nights {
     if (_checkOutDate == null) return 1;
     final diff = _checkOutDate!.difference(_checkInDate).inDays;
@@ -109,7 +129,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
     if (widget.existingReservation != null) {
       return widget.existingReservation!.totalAmount;
     }
-    final basePrice = widget.serviceItem.price;
+    final basePrice = _baseUnitPrice;
     if (widget.provider.businessType == 'hotel') {
       return basePrice * _nights;
     }
@@ -127,18 +147,20 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
     setState(() => _submittingRequest = true);
     try {
-      final availErr = await _service.checkServiceAvailability(
-        serviceItem: widget.serviceItem,
-        touristId: user.uid,
-        checkInDate: _checkInDate,
-        checkOutDate: _checkOutDate,
-        numberOfGuests: _guests,
-      );
-      if (!mounted) return;
-      if (availErr != null) {
-        setState(() => _submittingRequest = false);
-        SnackbarHelper.show(context, availErr);
-        return;
+      for (final item in _allServiceItems) {
+        final availErr = await _service.checkServiceAvailability(
+          serviceItem: item,
+          touristId: user.uid,
+          checkInDate: _checkInDate,
+          checkOutDate: _checkOutDate,
+          numberOfGuests: _guests,
+        );
+        if (!mounted) return;
+        if (availErr != null) {
+          setState(() => _submittingRequest = false);
+          SnackbarHelper.show(context, availErr);
+          return;
+        }
       }
 
       final reservation = Reservation(
@@ -149,8 +171,8 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         touristPhone: _touristPhoneCtrl.text.trim(),
         providerId: widget.provider.id,
         providerName: widget.provider.businessName,
-        serviceId: widget.serviceItem.id,
-        serviceName: widget.serviceItem.name,
+        serviceId: _serviceIdsCsv,
+        serviceName: _serviceLabel,
         serviceType: widget.provider.businessType,
         checkInDate: _checkInDate,
         checkOutDate: _checkOutDate,
@@ -212,9 +234,9 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               : null,
           phone: phone.isNotEmpty ? phone : null,
           txRef: txRef,
-          title: 'Booking: ${widget.serviceItem.name}',
+          title: 'Booking: $_serviceLabel',
           description:
-              'Payment for ${widget.serviceItem.name} at ${widget.provider.businessName}',
+              'Payment for $_serviceLabel at ${widget.provider.businessName}',
         );
 
         if (!mounted) return;
@@ -297,8 +319,8 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           touristPhone: _touristPhoneCtrl.text.trim(),
           providerId: widget.provider.id,
           providerName: widget.provider.businessName,
-          serviceId: widget.serviceItem.id,
-          serviceName: widget.serviceItem.name,
+          serviceId: _serviceIdsCsv,
+          serviceName: _serviceLabel,
           serviceType: widget.provider.businessType,
           checkInDate: _checkInDate,
           checkOutDate: _checkOutDate,
@@ -385,7 +407,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.serviceItem.name,
+                          _serviceLabel,
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         const SizedBox(height: 2),
@@ -395,7 +417,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${widget.serviceItem.formattedPrice} • ${widget.serviceItem.capacityLabel}',
+                          '${_allServiceItems.length} option${_allServiceItems.length == 1 ? '' : 's'} • ${_baseUnitPrice.toStringAsFixed(0)} ETB base',
                           style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                         ),
                       ],
@@ -575,7 +597,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                     ],
                   ),
                   const Divider(height: 24),
-                  _summaryRow('Service', widget.serviceItem.name),
+                  _summaryRow('Service', _serviceLabel),
                   _summaryRow('Provider', widget.provider.businessName),
                   _summaryRow('Tourist Name', _touristNameCtrl.text.trim()),
                   _summaryRow('Dates', widget.provider.businessType == 'hotel'
@@ -585,7 +607,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   if (_specialRequestsCtrl.text.trim().isNotEmpty)
                     _summaryRow('Special Note', _specialRequestsCtrl.text.trim()),
                   const Divider(height: 24),
-                  _summaryRow('Base Price', '${widget.serviceItem.price.toStringAsFixed(2)} ETB'),
+                  _summaryRow('Base Price', '${_baseUnitPrice.toStringAsFixed(2)} ETB'),
                   _summaryRow('Service Fee (5%)', '${(_calculatedTotal * 0.05).toStringAsFixed(2)} ETB'),
                   const SizedBox(height: 10),
                   Container(
@@ -903,7 +925,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Your request for ${widget.serviceItem.name} at ${widget.provider.businessName} is waiting for provider acceptance. Once accepted, you can pay in My Reservations to unlock your single-use QR Pass.',
+                    'Your request for $_serviceLabel at ${widget.provider.businessName} is waiting for provider acceptance. Once accepted, you can pay in My Reservations to unlock your single-use QR Pass.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: Colors.teal.shade900),
                   ),
@@ -922,7 +944,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                     const Text('Request Summary', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     const Divider(height: 20),
                     _summaryRow('Request ID', _createdReservationId),
-                    _summaryRow('Service', widget.serviceItem.name),
+                    _summaryRow('Service', _serviceLabel),
                     _summaryRow('Dates', widget.provider.businessType == 'hotel' && _checkOutDate != null
                         ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)}'
                         : _formatDate(_checkInDate)),
@@ -1078,7 +1100,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               QrTicketModal.show(
                 context: context,
                 ticketId: token,
-                title: widget.serviceItem.name,
+                title: _serviceLabel,
                 providerName: widget.provider.businessName,
                 touristName: _touristNameCtrl.text.trim(),
                 dateLabel: widget.provider.businessType == 'hotel' && _checkOutDate != null

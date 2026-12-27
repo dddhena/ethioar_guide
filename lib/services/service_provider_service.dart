@@ -179,7 +179,46 @@ class ServiceProviderService {
   }
 
   /// Delete a service.
+  /// Cascades to reservations made against it, their payment records,
+  /// and reviews targeting the service.
   Future<void> deleteService(String serviceId) async {
+    // 1. Find reservations booked against this service
+    final resSnap = await _db
+        .collection('reservations')
+        .where('serviceId', isEqualTo: serviceId)
+        .get();
+    final resIds = resSnap.docs.map((d) => d.id).toList();
+
+    // 2. Delete payment records linked to those reservations
+    for (var i = 0; i < resIds.length; i += 30) {
+      final chunk = resIds.sublist(i, i + 30 > resIds.length ? resIds.length : i + 30);
+      final pays = await _db
+          .collection('payments')
+          .where('bookingId', whereIn: chunk)
+          .get();
+      final batch = _db.batch();
+      for (final p in pays.docs) {
+        batch.delete(p.reference);
+      }
+      if (pays.docs.isNotEmpty) await batch.commit();
+    }
+
+    // 3. Delete the reservations themselves
+    for (final d in resSnap.docs) {
+      await d.reference.delete();
+    }
+
+    // 4. Delete reviews targeting this service
+    final reviews = await _db
+        .collection('reviews')
+        .where('targetType', isEqualTo: 'service')
+        .where('targetId', isEqualTo: serviceId)
+        .get();
+    for (final d in reviews.docs) {
+      await d.reference.delete();
+    }
+
+    // 5. Delete the service
     await _db.collection('services').doc(serviceId).delete();
   }
 
@@ -200,6 +239,17 @@ class ServiceProviderService {
 
     // Fallback sample services
     return _demoServices.where((s) => s.providerId == providerId).toList();
+  }
+
+  /// Live count of services actually registered in Firestore for a provider.
+  /// Unlike [getServicesStream], this does NOT fall back to demo data — used
+  /// to enforce that verified providers must list services before booking.
+  Stream<int> getServiceCountStream(String providerId) {
+    return _db
+        .collection('services')
+        .where('providerId', isEqualTo: providerId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.length);
   }
 
   /// Stream of services for a provider.

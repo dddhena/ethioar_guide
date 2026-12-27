@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../models/reservation.dart';
 import '../../services/auth_service.dart';
 import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
+import '../../widgets/qr_ticket_modal.dart';
 import '../../widgets/snackbar_helper.dart';
 
 class ProviderQRScannerPage extends StatefulWidget {
@@ -28,6 +30,7 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
 
   late AnimationController _laserController;
   late Animation<double> _laserAnimation;
+  final MobileScannerController _scannerController = MobileScannerController();
 
   bool _isProcessing = false;
   String? _selectedSimId;
@@ -58,8 +61,25 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
   @override
   void dispose() {
     _laserController.dispose();
+    _scannerController.dispose();
     _manualCodeCtrl.dispose();
     super.dispose();
+  }
+
+  /// Real camera QR detection — extracts the EthioAR ticket code and runs
+  /// the same verification pipeline as manual entry.
+  void _onBarcodeDetect(BarcodeCapture capture) {
+    if (_isProcessing || _showResult) return;
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue;
+      if (raw == null || raw.isEmpty) continue;
+      final code = EthioQr.extractTicketCode(raw);
+      if (code != null) {
+        _manualCodeCtrl.text = code;
+        _processScan(code);
+        return;
+      }
+    }
   }
 
   Future<void> _processScan(String reservationId) async {
@@ -120,10 +140,19 @@ class _ProviderQRScannerPageState extends State<ProviderQRScannerPage> with Sing
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      const Positioned.fill(
-                        child: ArCameraBackgroundView(
-                          autoInitCamera: true,
-                          showScanEffect: false,
+                      Positioned.fill(
+                        child: MobileScanner(
+                          controller: _scannerController,
+                          onDetect: _onBarcodeDetect,
+                          errorBuilder: (context, error) {
+                            // Camera unavailable / permission denied — fall back
+                            // to the simulated viewfinder so manual entry still works.
+                            debugPrint('QR scanner camera error: $error');
+                            return const ArCameraBackgroundView(
+                              autoInitCamera: true,
+                              showScanEffect: false,
+                            );
+                          },
                         ),
                       ),
                       // Viewfinder Frame

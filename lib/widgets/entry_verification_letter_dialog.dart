@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../models/payment.dart';
 import '../theme/ethio_theme.dart';
 import 'qr_ticket_modal.dart';
@@ -457,9 +458,22 @@ class EntryVerificationLetterDialog extends StatelessWidget {
                                 ),
                                 child: Opacity(
                                   opacity: data.isCurrentlyValid ? 1.0 : 0.35,
-                                  child: CustomPaint(
-                                    size: const Size(86, 86),
-                                    painter: QrMockPainter(seedText: data.gateQrPayload),
+                                  child: QrImageView(
+                                    data: EthioQr.ticketPayload(
+                                      data.gateQrPayload,
+                                      kind: 'PAY',
+                                    ),
+                                    version: QrVersions.auto,
+                                    size: 74,
+                                    backgroundColor: Colors.white,
+                                    eyeStyle: const QrEyeStyle(
+                                      eyeShape: QrEyeShape.square,
+                                      color: Colors.black,
+                                    ),
+                                    dataModuleStyle: const QrDataModuleStyle(
+                                      dataModuleShape: QrDataModuleShape.square,
+                                      color: Colors.black,
+                                    ),
                                   ),
                                 ),
                               ),

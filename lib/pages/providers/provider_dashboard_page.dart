@@ -33,6 +33,8 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> {
   bool _loading = true;
   String _selectedPeriod = 'Today'; // 'Today', 'This Week', 'All Time'
   StreamSubscription<Map<String, dynamic>>? _statsSub;
+  StreamSubscription<int>? _servicesCountSub;
+  int _servicesCount = -1; // -1 = not loaded yet
 
   Map<String, dynamic> _dashboardStats = {
     'reservationsCount': 0,
@@ -77,6 +79,7 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> {
   @override
   void dispose() {
     _statsSub?.cancel();
+    _servicesCountSub?.cancel();
     super.dispose();
   }
 
@@ -87,6 +90,12 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> {
         setState(() {
           _dashboardStats = stats;
         });
+      }
+    });
+    _servicesCountSub?.cancel();
+    _servicesCountSub = _service.getServiceCountStream(providerId).listen((count) {
+      if (mounted) {
+        setState(() => _servicesCount = count);
       }
     });
   }
@@ -374,6 +383,37 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> {
                               : 'Your business is pending admin approval. You can add rooms/menus/vehicles in Manage Services while verification completes.',
                           style: TextStyle(fontSize: 12, color: statusColor),
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            // Verified providers must register services before tourists can book.
+            if (isApproved && _servicesCount == 0) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.teal.shade50,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: Colors.teal.shade300),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.design_services_outlined, color: Colors.teal.shade800),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Your business is verified! Add your services (rooms, menus, vehicles) so tourists can find and book you.',
+                          style: TextStyle(fontSize: 12, color: Colors.teal.shade900),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _openServices,
+                        child: const Text('Add Services', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
