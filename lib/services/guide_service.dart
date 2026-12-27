@@ -7,6 +7,7 @@ import '../models/booking.dart';
 import '../models/user_profile.dart';
 import 'notification_service.dart';
 import 'chat_service.dart';
+import 'payment_service.dart';
 
 class GuideService {
   static final GuideService _instance = GuideService._internal();
@@ -238,6 +239,17 @@ class GuideService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
+    // Cancellation of a paid booking triggers a real refund (Chapa API
+    // for Chapa payments, manual-refund flag for other methods).
+    if (status == 'cancelled' && booking.isPaid) {
+      try {
+        await PaymentService().refundPaymentsForBooking(
+          booking.id,
+          reason: 'Tour booking cancelled: ${booking.tourName}',
+        );
+      } catch (_) {}
+    }
+
     if (booking.touristId.isEmpty) return;
 
     final title = status == 'confirmed'
@@ -287,6 +299,69 @@ class GuideService {
         relatedId: booking.id,
       );
     }
+  }
+
+  /// Tourist cancels their own tour booking — allowed any time before the
+  /// tour is completed/checked in. Paid bookings are refunded via
+  /// [PaymentService.refundPaymentsForBooking].
+  /// Returns a human-readable refund note for the UI.
+  Future<String> cancelBookingByTourist({
+    required String bookingId,
+    required String touristId,
+  }) async {
+    final ref = _db.collection('bookings').doc(bookingId);
+    final snap = await ref.get();
+    if (!snap.exists || snap.data() == null) {
+      throw Exception('Booking not found.');
+    }
+    final b = Booking.fromMap(snap.id, snap.data()!);
+    if (b.touristId != touristId) {
+      throw Exception('This booking does not belong to you.');
+    }
+    if (b.isCompleted || b.qrUsed) {
+      throw Exception('This tour was already completed and cannot be cancelled.');
+    }
+    if (b.isCancelled) {
+      throw Exception('This booking is already cancelled.');
+    }
+
+    await ref.update({
+      'status': 'cancelled',
+      'cancelledBy': 'tourist',
+      'cancelledAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    String refundNote = '';
+    if (b.isPaid) {
+      final outcome = await PaymentService().refundPaymentsForBooking(
+        bookingId,
+        reason: 'Tourist cancelled tour booking: ${b.tourName}',
+      );
+      refundNote = outcome == 'refunded'
+          ? ' Your payment of ${b.formattedTotal} was refunded.'
+          : ' Your refund of ${b.formattedTotal} is being processed.';
+    }
+
+    // Notify the guide
+    try {
+      final guide = await getGuideById(b.guideId);
+      final recipientUid = (guide != null && guide.userId.isNotEmpty)
+          ? guide.userId
+          : b.guideId;
+      if (recipientUid.isNotEmpty) {
+        await NotificationService().sendNotification(
+          userId: recipientUid,
+          title: 'Tour Booking Cancelled by Tourist',
+          message:
+              '${b.touristName.isNotEmpty ? b.touristName : 'A tourist'} cancelled their booking for ${b.tourName} on ${b.formattedTourDate}.$refundNote',
+          type: 'booking_cancelled',
+          relatedId: bookingId,
+        );
+      }
+    } catch (_) {}
+
+    return refundNote;
   }
 
   /// Step 3 of workflow: Tourist pays for the accepted tour and receives a single-use QR Pass.

@@ -70,6 +70,49 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
     );
   }
 
+  Future<void> _cancelBooking(Booking b, String touristUid) async {
+    final wasPaid = b.isPaid;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Tour Booking'),
+        content: Text(
+          wasPaid
+              ? 'Are you sure you want to cancel this tour booking? Your payment of ${b.formattedTotal} will be refunded.'
+              : 'Are you sure you want to cancel this tour booking request?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('No')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Cancel Booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final refundNote = await _guideService.cancelBookingByTourist(
+        bookingId: b.id,
+        touristId: touristUid,
+      );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            refundNote.isNotEmpty
+                ? 'Booking cancelled.$refundNote'
+                : 'Booking cancelled.',
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not cancel: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = AuthService().currentUser;
@@ -172,6 +215,13 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                               user.displayName ?? 'Tourist',
                             ),
                           ),
+                          if (!b.isCompleted && !b.qrUsed && !b.isCancelled)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                              icon: const Icon(Icons.cancel_outlined, size: 16),
+                              label: const Text('Cancel'),
+                              onPressed: () => _cancelBooking(b, user.uid),
+                            ),
                           if (b.isAwaitingPayment)
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(

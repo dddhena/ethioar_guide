@@ -242,12 +242,20 @@ class _MyReservationsPageState extends State<MyReservationsPage> {
       statusBg = Colors.red.shade50;
       statusText = Colors.red.shade800;
       statusIcon = Icons.cancel;
-      statusLabel = r.isRefunded ? 'DECLINED • REFUNDED' : 'DECLINED';
+      statusLabel = r.isRefunded
+          ? 'DECLINED • REFUNDED'
+          : r.paymentStatus == 'refund_pending'
+              ? 'DECLINED • REFUND PENDING'
+              : 'DECLINED';
     } else if (r.isCancelled) {
       statusBg = Colors.grey.shade200;
       statusText = Colors.grey.shade700;
       statusIcon = Icons.remove_circle;
-      statusLabel = r.isRefunded ? 'CANCELLED • REFUNDED' : 'CANCELLED';
+      statusLabel = r.isRefunded
+          ? 'CANCELLED • REFUNDED'
+          : r.paymentStatus == 'refund_pending'
+              ? 'CANCELLED • REFUND PENDING'
+              : 'CANCELLED';
     } else {
       statusBg = Colors.amber.shade50;
       statusText = Colors.amber.shade900;
@@ -407,18 +415,25 @@ class _MyReservationsPageState extends State<MyReservationsPage> {
                     );
                   },
                 ),
-                if (r.isPending || r.isAwaitingPayment)
+                if (r.isPending ||
+                    r.isAwaitingPayment ||
+                    (r.isPaid && !r.isCompleted && !r.qrUsed))
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
                     icon: const Icon(Icons.cancel_outlined, size: 16),
-                    label: const Text('Cancel Request'),
+                    label: const Text('Cancel'),
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
+                      final wasPaid = r.isPaid;
                       final confirm = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
                           title: const Text('Cancel Reservation'),
-                          content: const Text('Are you sure you want to cancel this reservation request?'),
+                          content: Text(
+                            wasPaid
+                                ? 'Are you sure you want to cancel this reservation? Your payment of ${r.formattedTotal} will be refunded.'
+                                : 'Are you sure you want to cancel this reservation request?',
+                          ),
                           actions: [
                             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('No')),
                             ElevatedButton(
@@ -431,11 +446,27 @@ class _MyReservationsPageState extends State<MyReservationsPage> {
                       );
 
                       if (confirm == true) {
-                        await _service.updateReservationStatus(r.id, 'cancelled');
-                        if (!mounted) return;
-                        messenger.showSnackBar(
-                          const SnackBar(content: Text('Reservation cancelled.')),
-                        );
+                        try {
+                          final refundNote = await _service.cancelReservationByTourist(
+                            reservationId: r.id,
+                            touristId: user.uid,
+                          );
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                refundNote.isNotEmpty
+                                    ? 'Reservation cancelled.$refundNote'
+                                    : 'Reservation cancelled.',
+                              ),
+                            ),
+                          );
+                        } catch (e) {
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('Could not cancel: $e')),
+                          );
+                        }
                       }
                     },
                   ),

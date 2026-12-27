@@ -24,6 +24,7 @@ class ChapaVerifyResult {
   final String status; // 'success', 'pending', 'failed'
   final double? amount;
   final String? currency;
+  final String? chapaReference;
   final String message;
 
   ChapaVerifyResult({
@@ -32,6 +33,21 @@ class ChapaVerifyResult {
     required this.message,
     this.amount,
     this.currency,
+    this.chapaReference,
+  });
+}
+
+class ChapaRefundResult {
+  final bool success;
+  final String status; // e.g. 'PENDING', 'SUCCESS', 'FAILED'
+  final String? refundReference;
+  final String message;
+
+  ChapaRefundResult({
+    required this.success,
+    required this.status,
+    required this.message,
+    this.refundReference,
   });
 }
 
@@ -193,6 +209,7 @@ class ChapaService {
         status: txStatus.isEmpty ? 'unknown' : txStatus,
         amount: cents != null ? cents / 100 : null,
         currency: data?['currency']?.toString(),
+        chapaReference: data?['chapa_reference']?.toString(),
         message: paid
             ? 'Payment verified successfully.'
             : 'Transaction status: ${txStatus.isEmpty ? 'unknown' : txStatus}',
@@ -202,6 +219,78 @@ class ChapaService {
         success: false,
         status: 'unknown',
         message: 'Verification failed: $e',
+      );
+    }
+  }
+
+  /// Creates a refund for a successfully completed payment.
+  /// POST /v2/refunds — [paymentReference] accepts the Chapa reference or the
+  /// merchant reference; [amount] is in major units (ETB), omit for a full
+  /// refund. Docs: https://docs.chapa.global/docs/v2/refunds/refunds
+  Future<ChapaRefundResult> refundPayment({
+    required String paymentReference,
+    double? amount,
+    String? reason,
+    String? merchantReference,
+  }) async {
+    if (!ApiConfig.hasChapaKeys) {
+      return ChapaRefundResult(
+        success: false,
+        status: 'unconfigured',
+        message: 'Chapa is not configured.',
+      );
+    }
+    final ref = (merchantReference != null && merchantReference.isNotEmpty)
+        ? merchantReference
+        : generateTxRef('RFND');
+    try {
+      final payload = <String, dynamic>{
+        'payment_reference': paymentReference,
+        'merchant_reference': ref,
+        if (amount != null) 'amount': (amount * 100).round(),
+        if (reason != null && reason.trim().isNotEmpty)
+          'reason': reason.trim(),
+      };
+
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/refunds'),
+            headers: {
+              ..._headers,
+              'Idempotency-Key': ref,
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final body = jsonDecode(response.body);
+      final data = body['data'] is Map ? body['data'] as Map : null;
+      final refundStatus =
+          (data?['status'] ?? body['status'] ?? '').toString();
+
+      if (response.statusCode == 200 &&
+          body['status']?.toString() == 'success' &&
+          data != null) {
+        return ChapaRefundResult(
+          success: true,
+          status: refundStatus.isEmpty ? 'PENDING' : refundStatus,
+          refundReference: (data['chapa_reference'] ?? data['reference'])
+              ?.toString(),
+          message: body['message']?.toString() ?? 'Refund submitted.',
+        );
+      }
+
+      return ChapaRefundResult(
+        success: false,
+        status: refundStatus.isEmpty ? 'error' : refundStatus,
+        message: body['message']?.toString() ??
+            'Chapa refund failed (${response.statusCode}).',
+      );
+    } catch (e) {
+      return ChapaRefundResult(
+        success: false,
+        status: 'error',
+        message: 'Refund request failed: $e',
       );
     }
   }

@@ -9,6 +9,7 @@ import '../models/review.dart';
 import 'notification_service.dart';
 import 'chat_service.dart';
 import 'location_service.dart';
+import 'payment_service.dart';
 
 class NearbyServiceEntry {
   final ServiceProvider provider;
@@ -527,22 +528,11 @@ class ServiceProviderService {
 
     if (shouldRefund) {
       try {
-        if (existing.paymentId.isNotEmpty) {
-          await _db.collection('payments').doc(existing.paymentId).update({
-            'status': 'refunded',
-            'adminNotes': 'Auto-refunded on reservation $status',
-          });
-        }
-        final linkedPayments = await _db
-            .collection('payments')
-            .where('bookingId', isEqualTo: reservationId)
-            .get();
-        for (final pDoc in linkedPayments.docs) {
-          await pDoc.reference.update({
-            'status': 'refunded',
-            'adminNotes': 'Auto-refunded on reservation $status',
-          });
-        }
+        // Real gateway refund (Chapa) / manual-refund flag for other methods.
+        await PaymentService().refundPaymentsForBooking(
+          reservationId,
+          reason: 'Reservation $status by provider',
+        );
       } catch (_) {}
     }
 
@@ -583,6 +573,72 @@ class ServiceProviderService {
         );
       }
     } catch (_) {}
+  }
+
+  /// Tourist cancels their own reservation — allowed any time before
+  /// check-in/completion. If the reservation was paid, all linked payments
+  /// are refunded (Chapa API for Chapa payments, manual flag otherwise).
+  /// Returns a human-readable outcome message for the UI.
+  Future<String> cancelReservationByTourist({
+    required String reservationId,
+    required String touristId,
+  }) async {
+    final resRef = _db.collection('reservations').doc(reservationId);
+    final snap = await resRef.get();
+    if (!snap.exists || snap.data() == null) {
+      throw Exception('Reservation not found.');
+    }
+    final r = Reservation.fromMap(snap.id, snap.data()!);
+    if (r.touristId != touristId) {
+      throw Exception('This reservation does not belong to you.');
+    }
+    if (r.isCompleted || r.qrUsed) {
+      throw Exception('This reservation was already checked in and cannot be cancelled.');
+    }
+    if (r.isCancelled) {
+      throw Exception('This reservation is already cancelled.');
+    }
+
+    final wasPaid = r.isPaid || r.paymentId.isNotEmpty || r.paymentStatus == 'paid';
+
+    await resRef.update({
+      'status': 'cancelled',
+      'paymentStatus': wasPaid ? 'refund_pending' : r.paymentStatus,
+      'cancelledBy': 'tourist',
+      'cancelledAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    String refundNote = '';
+    if (wasPaid) {
+      final outcome = await PaymentService().refundPaymentsForBooking(
+        reservationId,
+        reason: 'Tourist cancelled reservation: ${r.serviceName}',
+      );
+      final paymentStatus =
+          outcome == 'refunded' ? 'refunded' : 'refund_pending';
+      await resRef.update({'paymentStatus': paymentStatus});
+      refundNote = outcome == 'refunded'
+          ? ' Your payment of ${r.formattedTotal} was refunded.'
+          : ' Your refund of ${r.formattedTotal} is being processed.';
+    }
+
+    // Notify the provider
+    try {
+      final provUserId = await _resolveProviderUserId(r.providerId);
+      if (provUserId.isNotEmpty) {
+        await NotificationService().sendNotification(
+          userId: provUserId,
+          title: 'Reservation Cancelled by Tourist',
+          message:
+              '${r.touristName.isNotEmpty ? r.touristName : 'A tourist'} cancelled their reservation for ${r.serviceName}.$refundNote',
+          type: 'reservation_cancelled',
+          relatedId: reservationId,
+        );
+      }
+    } catch (_) {}
+
+    return refundNote;
   }
 
   /// Step 4 of workflow: Provider atomically verifies & redeems a single-use QR ticket
