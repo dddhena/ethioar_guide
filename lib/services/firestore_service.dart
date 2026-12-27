@@ -130,13 +130,19 @@ class FirestoreService {
   }
 
   /// Get total entrance payments amount (admin statistics helper).
+  /// Only counts entrance-fee payments — provider service and tour-guide
+  /// payments are excluded so the figure matches the Entrance Payments page.
   Future<double> getTotalEntrancePayments() async {
     final snapshot = await _db.collection('payments').get();
     double total = 0.0;
     for (final doc in snapshot.docs) {
-      final amount = doc.data()['amount'] as num? ?? 0;
-      final status = doc.data()['status'] as String? ?? '';
-      if (status == 'verified' || status == 'completed') {
+      final data = doc.data();
+      final amount = data['amount'] as num? ?? 0;
+      final status = data['status'] as String? ?? '';
+      final paymentType = data['paymentType'] as String? ?? '';
+      final tripId = data['tripId'] as String? ?? '';
+      final isEntrance = paymentType == 'entrance_fee' || tripId.isNotEmpty;
+      if (isEntrance && (status == 'verified' || status == 'completed')) {
         total += amount.toDouble();
       }
     }
@@ -282,8 +288,78 @@ class FirestoreService {
   }
 
   /// Delete a landmark by document id.
+  /// Cascades to every document related to the landmark:
+  /// entrance-fee payments, reviews, user interactions, gallery photos,
+  /// and removes the landmark from any trip place lists.
   Future<void> deleteLandmark(String id) async {
+    // 1. Payments tied to this landmark (entrance fees)
+    await _deleteMatchingDocs(
+      _db.collection('payments').where('landmarkId', isEqualTo: id),
+    );
+
+    // 2. Reviews targeting this landmark
+    await _deleteMatchingDocs(
+      _db
+          .collection('reviews')
+          .where('targetType', isEqualTo: 'landmark')
+          .where('targetId', isEqualTo: id),
+    );
+
+    // 3. User interaction history referencing this attraction
+    await _deleteMatchingDocs(
+      _db.collection('user_interactions').where('attractionId', isEqualTo: id),
+    );
+
+    // 4. Shared site gallery photos for this landmark
+    await _deleteMatchingDocs(
+      _db.collection('site_gallery_photos').where('landmarkKey', isEqualTo: id),
+    );
+
+    // 5. Photos inside the landmark's own gallery subcollection
+    try {
+      final gallery = await _db
+          .collection('landmarks')
+          .doc(id)
+          .collection('gallery')
+          .get();
+      for (final d in gallery.docs) {
+        await d.reference.delete();
+      }
+    } catch (_) {}
+
+    // 6. Remove the landmark from every trip's placeIds list (trips survive)
+    try {
+      final trips = await _db
+          .collectionGroup('trips')
+          .where('placeIds', arrayContains: id)
+          .get();
+      for (final d in trips.docs) {
+        await d.reference.update({
+          'placeIds': FieldValue.arrayRemove([id]),
+        });
+      }
+    } catch (_) {}
+
+    // 7. Finally delete the landmark itself
     await _db.collection('landmarks').doc(id).delete();
+  }
+
+  /// Deletes all documents matching [query] in batches (Firestore batch limit is 500).
+  Future<void> _deleteMatchingDocs(Query<Map<String, dynamic>> query) async {
+    try {
+      final snapshot = await query.get();
+      var batch = _db.batch();
+      var count = 0;
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+        count++;
+        if (count % 400 == 0) {
+          await batch.commit();
+          batch = _db.batch();
+        }
+      }
+      await batch.commit();
+    } catch (_) {}
   }
 
   Future<List<Landmark>> fetchLandmarks() async {

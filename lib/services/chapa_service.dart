@@ -35,9 +35,14 @@ class ChapaVerifyResult {
   });
 }
 
-/// Chapa (chapa.co) payment gateway integration.
-/// Docs: https://developer.chapa.co — initialize a transaction to get a
-/// hosted checkout URL, then verify the tx_ref after the customer pays.
+/// Chapa payment gateway integration — API v2 (api.chapa.global).
+/// Docs: https://docs.chapa.global/docs/v2
+/// Flow: POST /v2/payments/hosted -> checkout_url -> customer pays ->
+/// GET /v2/payments/{merchant_reference}/verify confirms the payment.
+///
+/// Keys: private key (CHAPA_TEST_PRIV_... / CHAPA_LIVE_PRIV_...) goes in the
+/// secret-key field; public key (CHAPA_TEST_PUB_...) is stored for reference.
+/// Legacy v1 keys (CHASECK_/CHAPUB_) are NOT compatible with this service.
 class ChapaService {
   String get _baseUrl => ApiConfig.chapaBaseUrl;
 
@@ -46,14 +51,23 @@ class ChapaService {
         'Content-Type': 'application/json',
       };
 
-  /// Generates a unique Chapa transaction reference.
+  /// Generates a unique merchant reference (max 20 chars, Chapa v2 limit).
+  /// Format: PREFIX-XXXXXX-RAND  e.g. BOOK-A1B2C3-9X4K
   static String generateTxRef([String prefix = 'ETHIOAR']) {
-    final random = Random().nextInt(900000) + 100000;
-    return '$prefix-${DateTime.now().millisecondsSinceEpoch}-$random';
+    final cleanPrefix =
+        prefix.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final shortPrefix =
+        cleanPrefix.length > 4 ? cleanPrefix.substring(0, 4) : cleanPrefix;
+    final ms = DateTime.now().millisecondsSinceEpoch;
+    final stamp = ms.toRadixString(36).toUpperCase();
+    final shortStamp =
+        stamp.length > 6 ? stamp.substring(stamp.length - 6) : stamp;
+    final random = Random().nextInt(9000) + 1000;
+    return '$shortPrefix-$shortStamp-$random';
   }
 
-  /// Initializes a hosted checkout transaction.
-  /// Returns a [ChapaInitResult] containing the checkout URL to open.
+  /// Initializes a hosted checkout session (POST /v2/payments/hosted).
+  /// [amount] is in major units (ETB); the API expects integer cents.
   Future<ChapaInitResult> initializeTransaction({
     required double amount,
     required String email,
@@ -71,21 +85,24 @@ class ChapaService {
         success: false,
         txRef: txRef,
         message:
-            'Chapa is not configured. Add your Chapa secret key in System Configuration.',
+            'Chapa is not configured. Add your Chapa private key in System Configuration.',
       );
     }
 
     try {
       final payload = <String, dynamic>{
-        'amount': amount.toStringAsFixed(2),
+        'amount': (amount * 100).round(), // v2 expects integer cents
         'currency': 'ETB',
-        'email': email.trim().isNotEmpty ? email.trim() : 'guest@ethioar.guide',
-        'first_name': firstName.trim().isNotEmpty ? firstName.trim() : 'Guest',
-        'tx_ref': txRef,
-        'callback_url':
-            (callbackUrl != null && callbackUrl.isNotEmpty)
-                ? callbackUrl
-                : ApiConfig.chapaDefaultCallbackUrl,
+        'merchant_reference': txRef,
+        'customer': {
+          'first_name': firstName.trim().isNotEmpty ? firstName.trim() : 'Guest',
+          'email':
+              email.trim().isNotEmpty ? email.trim() : 'guest@ethioar.guide',
+          if (lastName != null && lastName.trim().isNotEmpty)
+            'last_name': lastName.trim(),
+          if (phone != null && phone.trim().isNotEmpty)
+            'phone_number': phone.trim(),
+        },
         'return_url':
             (returnUrl != null && returnUrl.isNotEmpty)
                 ? returnUrl
@@ -95,17 +112,17 @@ class ChapaService {
           'description': description ?? title,
         },
       };
-      if (lastName != null && lastName.trim().isNotEmpty) {
-        payload['last_name'] = lastName.trim();
-      }
-      if (phone != null && phone.trim().isNotEmpty) {
-        payload['phone_number'] = phone.trim();
+      if (callbackUrl != null && callbackUrl.isNotEmpty) {
+        payload['callback_url'] = callbackUrl;
       }
 
       final response = await http
           .post(
-            Uri.parse('$_baseUrl/transaction/initialize'),
-            headers: _headers,
+            Uri.parse('$_baseUrl/payments/hosted'),
+            headers: {
+              ..._headers,
+              'Idempotency-Key': txRef,
+            },
             body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 15));
@@ -115,13 +132,13 @@ class ChapaService {
       final data = body['data'] is Map ? body['data'] as Map : null;
 
       if (response.statusCode == 200 &&
-          (status == 'success' || status == 'pending') &&
+          status == 'success' &&
           data != null &&
           data['checkout_url'] != null) {
         return ChapaInitResult(
           success: true,
           checkoutUrl: data['checkout_url'].toString(),
-          txRef: (data['tx_ref'] ?? txRef).toString(),
+          txRef: (data['merchant_reference'] ?? txRef).toString(),
           message: body['message']?.toString() ?? 'Checkout initialized.',
         );
       }
@@ -141,7 +158,8 @@ class ChapaService {
     }
   }
 
-  /// Verifies a transaction by its tx_ref after checkout completes.
+  /// Verifies a payment by merchant_reference after checkout completes.
+  /// GET /v2/payments/{reference}/verify — paid when data.status == 'SUCCESS'.
   Future<ChapaVerifyResult> verifyTransaction(String txRef) async {
     if (!ApiConfig.hasChapaKeys) {
       return ChapaVerifyResult(
@@ -154,24 +172,27 @@ class ChapaService {
     try {
       final response = await http
           .get(
-            Uri.parse('$_baseUrl/transaction/verify/$txRef'),
+            Uri.parse('$_baseUrl/payments/$txRef/verify'),
             headers: _headers,
           )
           .timeout(const Duration(seconds: 15));
 
       final body = jsonDecode(response.body);
       final data = body['data'] is Map ? body['data'] as Map : null;
-      final charge =
-          data != null && data['charge'] is Map ? data['charge'] as Map : null;
-      final txStatus =
-          (charge?['status'] ?? data?['status'] ?? '').toString().toLowerCase();
-
+      final txStatus = (data?['status'] ?? '').toString().toLowerCase();
       final paid = txStatus == 'success';
+
+      // v2 amounts are integer cents
+      final rawAmount = data?['amount'];
+      final cents = rawAmount is num
+          ? rawAmount.toDouble()
+          : double.tryParse(rawAmount?.toString() ?? '');
+
       return ChapaVerifyResult(
         success: paid,
         status: txStatus.isEmpty ? 'unknown' : txStatus,
-        amount: double.tryParse((charge?['amount'] ?? data?['amount'])?.toString() ?? ''),
-        currency: (charge?['currency'] ?? data?['currency'])?.toString(),
+        amount: cents != null ? cents / 100 : null,
+        currency: data?['currency']?.toString(),
         message: paid
             ? 'Payment verified successfully.'
             : 'Transaction status: ${txStatus.isEmpty ? 'unknown' : txStatus}',
@@ -185,23 +206,26 @@ class ChapaService {
     }
   }
 
-  /// Tests the configured secret key against Chapa's banks endpoint.
+  /// Tests the configured private key via GET /v2/payments/methods.
   Future<Map<String, dynamic>> testConnection() async {
     if (!ApiConfig.hasChapaKeys) {
       return {
         'success': false,
-        'message': 'Please enter your Chapa secret key (CHASECK_...) first.',
+        'message':
+            'Please enter your Chapa private key (CHAPA_TEST_PRIV_...) first.',
       };
     }
     try {
       final response = await http
-          .get(Uri.parse('$_baseUrl/banks'), headers: _headers)
+          .get(Uri.parse('$_baseUrl/payments/methods'), headers: _headers)
           .timeout(const Duration(seconds: 12));
       if (response.statusCode == 200) {
+        final methods = jsonDecode(response.body)['data'];
+        final count = methods is List ? methods.length : 0;
         return {
           'success': true,
           'message':
-              'Chapa connected successfully (${ApiConfig.isChapaSandbox ? "Test keys" : "Live keys"}).',
+              'Chapa connected successfully — $count payment method(s) enabled (${ApiConfig.isChapaSandbox ? "Test keys" : "Live keys"}).',
         };
       }
       String detail = '';
@@ -210,7 +234,8 @@ class ChapaService {
       } catch (_) {}
       return {
         'success': false,
-        'message': 'Chapa rejected the key (${response.statusCode})${detail.isNotEmpty ? ': $detail' : ''}',
+        'message':
+            'Chapa rejected the key (${response.statusCode})${detail.isNotEmpty ? ': $detail' : ''}',
       };
     } catch (e) {
       return {'success': false, 'message': 'Could not reach Chapa: $e'};

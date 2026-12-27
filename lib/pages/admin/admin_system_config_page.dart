@@ -530,9 +530,12 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               if (_availableGeminiModels.isNotEmpty)
-                Text(
-                  '${_availableGeminiModels.length} models discovered',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                Flexible(
+                  child: Text(
+                    '${_availableGeminiModels.length} models discovered',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                  ),
                 ),
             ],
           ),
@@ -716,7 +719,7 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Create API keys on the Chapa dashboard. Test keys start with CHAPUB_TEST_ / CHASECK_TEST_; live keys start with CHAPUB_ / CHASECK_.',
+                      'Create API keys on the Chapa dashboard (Settings → API Keys). Test keys start with CHAPA_TEST_PRIV_ / CHAPA_TEST_PUB_; live keys start with CHAPA_LIVE_PRIV_ / CHAPA_LIVE_PUB_. (Legacy v1 keys CHASECK_/CHAPUB_ are not supported.)',
                       style: TextStyle(fontSize: 12, color: Colors.black87),
                     ),
                     const SizedBox(height: 10),
@@ -778,11 +781,15 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
               const SizedBox(height: 18),
 
               // Mode chips
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   const Text('Mode:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       ChoiceChip(
                         label: const Text('Test Keys'),
@@ -803,31 +810,42 @@ class _AdminSystemConfigPageState extends State<AdminSystemConfigPage>
               ),
               const SizedBox(height: 14),
 
-              const Text('Secret Key (CHASECK_...)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const Text('Private Key (secret — CHAPA_*_PRIV_...)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               const SizedBox(height: 4),
               TextField(
                 controller: _chapaSecretKeyCtrl,
                 obscureText: true,
                 decoration: InputDecoration(
-                  hintText: 'CHASECK_TEST-XXXXXXXXXXXXXXXXXXXXXXXXX',
+                  hintText: 'CHAPA_TEST_PRIV-XXXXXXXXXXXXXXXXXXXXXXXXX',
                   prefixIcon: const Icon(Icons.key, size: 18),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   isDense: true,
+                  errorText: _chapaSecretKeyCtrl.text.trim().isNotEmpty &&
+                          !RegExp(r'^(CHASECK|CHAPA_(TEST|LIVE)_PRIV)')
+                              .hasMatch(_chapaSecretKeyCtrl.text.trim())
+                      ? 'Must be a private key (CHAPA_TEST_PRIV_... or CHASECK_...)'
+                      : null,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
 
-              const Text('Public Key (CHAPUB_...)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const Text('Public Key (CHAPA_*_PUB_...)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               const SizedBox(height: 4),
               TextField(
                 controller: _chapaPublicKeyCtrl,
                 decoration: InputDecoration(
-                  hintText: 'CHAPUB_TEST-XXXXXXXXXXXXXXXXXXXXXXXXX',
+                  hintText: 'CHAPA_TEST_PUB-XXXXXXXXXXXXXXXXXXXXXXXXX',
                   prefixIcon: const Icon(Icons.public, size: 18),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   isDense: true,
+                  errorText: _chapaPublicKeyCtrl.text.trim().isNotEmpty &&
+                          !RegExp(r'^(CHAPUB|CHAPA_(TEST|LIVE)_PUB)')
+                              .hasMatch(_chapaPublicKeyCtrl.text.trim())
+                      ? 'Must be a public key (CHAPA_TEST_PUB_... or CHAPUB_...)'
+                      : null,
                 ),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 16),
 

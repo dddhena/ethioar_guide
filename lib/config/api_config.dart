@@ -98,8 +98,10 @@ class ApiConfig {
   // ===========================================================================
   // 2. CHAPA PAYMENT GATEWAY CONFIGURATION (chapa.co)
   // ===========================================================================
-  static const String chapaBaseUrl = 'https://api.chapa.co/v1';
-  static const String chapaPortalUrl = 'https://dashboard.chapa.co';
+  // Chapa API v2 (accounts created at chapa.co / dashboard.chapa.global).
+  // Legacy v1 keys (CHASECK_/CHAPUB_) use https://api.chapa.co/v1 instead.
+  static const String chapaBaseUrl = 'https://api.chapa.global/v2';
+  static const String chapaPortalUrl = 'https://dashboard.chapa.global';
   static const String chapaDefaultReturnUrl =
       'https://ethioar-guide.firebaseapp.com/chapa/return';
   static const String chapaDefaultCallbackUrl =

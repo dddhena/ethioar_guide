@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/landmark.dart';
+import '../../models/service_provider.dart';
 import '../../services/audio_narration_service.dart';
 import '../../services/landmark_narration_builder.dart';
 import '../../services/firestore_service.dart';
 import '../../services/gemini_service.dart';
 import '../../services/location_service.dart';
+import '../../services/service_provider_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/explore_categories.dart';
 import '../../widgets/navigation/ar_camera_background_view.dart';
@@ -19,6 +21,7 @@ import '../emergency/emergency_sos_dialog.dart';
 import '../landmark_detail_page.dart';
 import '../navigation/route_preview_page.dart';
 import '../nearby_landmarks_page.dart';
+import '../providers/provider_details_page.dart';
 import 'ar_destination_preview_page.dart';
 import 'ar_marker_scanner_sheet.dart';
 import 'cultural_ar_camera_page.dart';
@@ -78,6 +81,11 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
   List<NearbyLandmark> _nearbyLandmarks = [];
   NearbyLandmark? _selectedPin;
   bool _loadingLandmarks = true;
+
+  // Nearby verified service providers (hotels, restaurants, transport)
+  final ServiceProviderService _providerService = ServiceProviderService();
+  List<ServiceProvider> _allProviders = [];
+  List<NearbyServiceEntry> _nearbyProviders = [];
 
   // AI Visual Identify State
   bool _isIdentifying = false;
@@ -169,6 +177,12 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
       final allLandmarks = await _firestoreService.fetchLandmarks();
       _recomputeNearby(allLandmarks);
 
+      // Load admin-verified service providers for the AR "Nearby Services" row
+      try {
+        _allProviders = await _providerService.fetchApprovedProviders();
+        _recomputeNearbyProviders();
+      } catch (_) {}
+
       // Listen for live GPS & heading updates while walking
       try {
         final permission = await Geolocator.checkPermission();
@@ -187,6 +201,7 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
               _compassHeading = p.heading;
             }
             _recomputeNearby(allLandmarks);
+            _recomputeNearbyProviders();
           });
         }
       } catch (_) {}
@@ -228,6 +243,25 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
     });
 
     _announceOrientationOnce();
+  }
+
+  /// Re-filters admin-verified providers to those within
+  /// [ServiceProviderService.defaultNearbyRadiusKm] of the tourist,
+  /// nearest first. Runs on init and every GPS update.
+  void _recomputeNearbyProviders() {
+    if (_allProviders.isEmpty) return;
+    final sorted = ServiceProviderService.filterNearbyProviders(
+      providers: _allProviders,
+      originLatitude: _userLat,
+      originLongitude: _userLon,
+    );
+    if (!mounted) return;
+    setState(() => _nearbyProviders = sorted);
+  }
+
+  String _formatProviderDistance(double km) {
+    if (km < 1) return '${(km * 1000).round()} m';
+    return '${km.toStringAsFixed(1)} km';
   }
 
   /// Speaks a one-time "you are here / nearest attraction" orientation so the
@@ -1282,31 +1316,70 @@ class _ArTouristLensPageState extends State<ArTouristLensPage>
       mainAxisSize: MainAxisSize.min,
       children: [
         // Contextual Action Row per Mode
-        if (_activeMode == ArLensMode.discover && _nearbyLandmarks.isNotEmpty)
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: math.min(5, _nearbyLandmarks.length),
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final item = _nearbyLandmarks[index];
-                final isSelected = _selectedPin?.landmark.id == item.landmark.id;
-                return ActionChip(
-                  backgroundColor: isSelected ? EthioColors.forest : Colors.black.withValues(alpha: 0.78),
-                  side: BorderSide(color: isSelected ? Colors.greenAccent : Colors.white24),
-                  avatar: Text(ExploreCategories.emojiForCategory(item.landmark.category)),
-                  label: Text(
-                    '${item.landmark.name} (${item.formattedDistance})',
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+        if (_activeMode == ArLensMode.discover &&
+            (_nearbyLandmarks.isNotEmpty || _nearbyProviders.isNotEmpty))
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_nearbyLandmarks.isNotEmpty)
+                SizedBox(
+                  height: 44,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: math.min(5, _nearbyLandmarks.length),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final item = _nearbyLandmarks[index];
+                      final isSelected = _selectedPin?.landmark.id == item.landmark.id;
+                      return ActionChip(
+                        backgroundColor: isSelected ? EthioColors.forest : Colors.black.withValues(alpha: 0.78),
+                        side: BorderSide(color: isSelected ? Colors.greenAccent : Colors.white24),
+                        avatar: Text(ExploreCategories.emojiForCategory(item.landmark.category)),
+                        label: Text(
+                          '${item.landmark.name} (${item.formattedDistance})',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                        onPressed: () {
+                          setState(() => _compassHeading = item.bearingDegrees);
+                          _openLandmarkQuickSheet(item);
+                        },
+                      );
+                    },
                   ),
-                  onPressed: () {
-                    setState(() => _compassHeading = item.bearingDegrees);
-                    _openLandmarkQuickSheet(item);
-                  },
-                );
-              },
-            ),
+                ),
+              if (_nearbyLandmarks.isNotEmpty && _nearbyProviders.isNotEmpty)
+                const SizedBox(height: 6),
+              // Verified service providers near the tourist (AR Discover mode)
+              if (_nearbyProviders.isNotEmpty)
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: math.min(8, _nearbyProviders.length),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final entry = _nearbyProviders[index];
+                      final p = entry.provider;
+                      return ActionChip(
+                        backgroundColor: Colors.teal.shade900.withValues(alpha: 0.85),
+                        side: const BorderSide(color: Colors.tealAccent),
+                        avatar: Text(p.typeIcon, style: const TextStyle(fontSize: 15)),
+                        label: Text(
+                          '${p.businessName} • ${_formatProviderDistance(entry.distanceKm)}',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProviderDetailsPage(provider: p),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+            ],
           )
         else if (_activeMode == ArLensMode.identify)
           Row(

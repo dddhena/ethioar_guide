@@ -32,6 +32,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
 
   bool _loadingServices = true;
   List<ProviderService> _services = [];
+  final Set<String> _selectedServiceIds = {};
 
   @override
   void initState() {
@@ -98,15 +99,40 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
     }
   }
 
-  void _showBookingSheet(ProviderService serviceItem) {
+  void _showBookingSheet(
+    ProviderService serviceItem, {
+    List<ProviderService>? additionalItems,
+  }) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookingPaymentFlowPage(
           provider: widget.provider,
           serviceItem: serviceItem,
+          additionalServiceItems: additionalItems,
         ),
       ),
     );
+  }
+
+  void _bookSelectedServices() {
+    final selected = _services
+        .where((s) => _selectedServiceIds.contains(s.id))
+        .toList();
+    if (selected.isEmpty) return;
+    _showBookingSheet(
+      selected.first,
+      additionalItems: selected.skip(1).toList(),
+    );
+  }
+
+  void _toggleServiceSelection(ProviderService item) {
+    setState(() {
+      if (_selectedServiceIds.contains(item.id)) {
+        _selectedServiceIds.remove(item.id);
+      } else {
+        _selectedServiceIds.add(item.id);
+      }
+    });
   }
 
   @override
@@ -127,7 +153,10 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
           onPressed: _openDirections,
         ),
       ],
-      body: ListView(
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
         children: [
           if (p.images.isNotEmpty) ...[
             SizedBox(
@@ -320,23 +349,18 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.info_outline, color: Colors.grey, size: 36),
+                      const Icon(Icons.design_services_outlined, color: Colors.grey, size: 36),
                       const SizedBox(height: 8),
-                      const Text('No individual service packages listed yet.'),
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        onPressed: () {
-                          _showBookingSheet(
-                            ProviderService(
-                              id: 'general-booking',
-                              providerId: p.id,
-                              name: 'General Reservation',
-                              price: 0,
-                              capacity: 4,
-                            ),
-                          );
-                        },
-                        child: const Text('Book General Reservation'),
+                      const Text(
+                        'This provider has not listed any services yet.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Verified providers must register their services (rooms, menus, vehicles) before tourists can book them.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                       ),
                     ],
                   ),
@@ -355,6 +379,66 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
           ),
           const SizedBox(height: 20),
         ],
+            ),
+          ),
+          if (_selectedServiceIds.isNotEmpty) _buildSelectedBookingBar(),
+        ],
+      ),
+    );
+  }
+
+  /// Sticky bottom bar shown when the tourist has ticked one or more
+  /// service options — books all selected items in a single payment.
+  Widget _buildSelectedBookingBar() {
+    final selected = _services
+        .where((s) => _selectedServiceIds.contains(s.id))
+        .toList();
+    final total = selected.fold<double>(0, (sum, s) => sum + s.price);
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Colors.grey.shade300)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${selected.length} service${selected.length == 1 ? '' : 's'} selected',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  Text(
+                    'Base total: ${total.toStringAsFixed(0)} ETB',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  ),
+                ],
+              ),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.teal.shade700,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.shopping_cart_checkout, size: 18),
+              label: const Text('Book Selected', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: _bookSelectedServices,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -372,69 +456,85 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
   }
 
   Widget _buildServiceCard(ProviderService serviceItem) {
+    final isSelected = _selectedServiceIds.contains(serviceItem.id);
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6.0),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    serviceItem.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: isSelected
+            ? const BorderSide(color: Colors.teal, width: 1.5)
+            : BorderSide.none,
+      ),
+      elevation: isSelected ? 3 : 2,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _toggleServiceSelection(serviceItem),
+        child: Padding(
+          padding: const EdgeInsets.all(14.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Checkbox(
+                    value: isSelected,
+                    activeColor: Colors.teal.shade700,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (_) => _toggleServiceSelection(serviceItem),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.teal.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.teal.shade300),
+                  Expanded(
+                    child: Text(
+                      serviceItem.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
                   ),
-                  child: Text(
-                    serviceItem.formattedPrice,
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal.shade900, fontSize: 13),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.teal.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.teal.shade300),
+                    ),
+                    child: Text(
+                      serviceItem.formattedPrice,
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal.shade900, fontSize: 13),
+                    ),
                   ),
+                ],
+              ),
+              if (serviceItem.description.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  serviceItem.description,
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
                 ),
               ],
-            ),
-            if (serviceItem.description.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                serviceItem.description,
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.people_outline, size: 16, color: Colors.grey.shade600),
+                      const SizedBox(width: 4),
+                      Text(serviceItem.capacityLabel, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    ),
+                    icon: const Icon(Icons.bookmark_add, size: 16),
+                    label: const Text('Reserve Only This', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    onPressed: () => _showBookingSheet(serviceItem),
+                  ),
+                ],
               ),
             ],
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.people_outline, size: 16, color: Colors.grey.shade600),
-                    const SizedBox(width: 4),
-                    Text(serviceItem.capacityLabel, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-                  ],
-                ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  ),
-                  icon: const Icon(Icons.bookmark_add, size: 16),
-                  label: const Text('Reserve This Option', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  onPressed: () => _showBookingSheet(serviceItem),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

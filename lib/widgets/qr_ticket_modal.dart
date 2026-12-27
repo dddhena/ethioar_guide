@@ -1,6 +1,26 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+/// Builds the payload encoded into every EthioAR QR pass/payment code.
+/// Format: `ETHIOAR|kind|id` — parsable by the provider QR scanner.
+class EthioQr {
+  static String ticketPayload(String ticketId, {String kind = 'RES'}) =>
+      'ETHIOAR|$kind|$ticketId';
+
+  /// Extracts the ticket code from a scanned QR payload.
+  /// Accepts raw "ETHIOAR|RES|CODE" or a bare "ETHIOAR-RES-..." code.
+  static String? extractTicketCode(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.startsWith('ETHIOAR|')) {
+      final parts = trimmed.split('|');
+      if (parts.length >= 3) return parts.sublist(2).join('|');
+      return null;
+    }
+    if (trimmed.startsWith('ETHIOAR')) return trimmed;
+    return null;
+  }
+}
 
 class QrTicketModal {
   static void show({
@@ -74,9 +94,19 @@ class QrTicketModal {
                       ),
                       child: Opacity(
                         opacity: isUsed ? 0.35 : 1.0,
-                        child: CustomPaint(
-                          size: const Size(180, 180),
-                          painter: QrMockPainter(seedText: ticketId),
+                        child: QrImageView(
+                          data: EthioQr.ticketPayload(ticketId),
+                          version: QrVersions.auto,
+                          size: 180,
+                          backgroundColor: Colors.white,
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: Colors.black,
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.square,
+                            color: Colors.black,
+                          ),
                         ),
                       ),
                     ),
@@ -225,55 +255,4 @@ class QrTicketModal {
   }
 }
 
-class QrMockPainter extends CustomPainter {
-  final String seedText;
 
-  QrMockPainter({this.seedText = ''});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black;
-    final w = size.width;
-    final h = size.height;
-
-    void drawFinder(double x, double y) {
-      final sizeFinder = w * 0.24;
-      canvas.drawRect(Rect.fromLTWH(x, y, sizeFinder, sizeFinder), paint);
-      canvas.drawRect(
-        Rect.fromLTWH(x + sizeFinder / 7, y + sizeFinder / 7, sizeFinder * 5 / 7, sizeFinder * 5 / 7),
-        Paint()..color = Colors.white,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(x + sizeFinder * 2 / 7, y + sizeFinder * 2 / 7, sizeFinder * 3 / 7, sizeFinder * 3 / 7),
-        paint,
-      );
-    }
-
-    drawFinder(0, 0);
-    drawFinder(w * 0.76, 0);
-    drawFinder(0, h * 0.76);
-
-    const grid = 21;
-    final cell = w / grid;
-    final rng = Random(seedText.isEmpty ? 42 : seedText.hashCode);
-
-    for (int r = 0; r < grid; r++) {
-      for (int c = 0; c < grid; c++) {
-        final inTopLeft = r < 6 && c < 6;
-        final inTopRight = r < 6 && c >= grid - 6;
-        final inBottomLeft = r >= grid - 6 && c < 6;
-        if (inTopLeft || inTopRight || inBottomLeft) continue;
-
-        if (rng.nextBool()) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * cell, r * cell, cell * 0.92, cell * 0.92),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant QrMockPainter oldDelegate) => oldDelegate.seedText != seedText;
-}
