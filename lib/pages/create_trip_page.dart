@@ -37,7 +37,7 @@ class _CreateTripPageState extends State<CreateTripPage> {
 
   // Payment configuration
   bool _payEntranceNow = true;
-  String _selectedPaymentMethod = 'telebirr'; // telebirr, daraja_mpesa, cbe_birr, card
+  String _selectedPaymentMethod = 'chapa'; // chapa, cbe_birr, card
 
   @override
   void initState() {
@@ -697,24 +697,12 @@ class _CreateTripPageState extends State<CreateTripPage> {
                         child: Row(
                           children: [
                             _PaymentMethodChip(
-                              label: 'Telebirr',
-                              icon: '📱',
-                              selected: _selectedPaymentMethod == 'telebirr',
+                              label: 'Chapa',
+                              icon: '⚡',
+                              selected: _selectedPaymentMethod == 'chapa',
                               onTap: () {
                                 setState(() {
-                                  _selectedPaymentMethod = 'telebirr';
-                                  _generateDefaultRef();
-                                });
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            _PaymentMethodChip(
-                              label: 'M-Pesa',
-                              icon: '🟢',
-                              selected: _selectedPaymentMethod == 'daraja_mpesa',
-                              onTap: () {
-                                setState(() {
-                                  _selectedPaymentMethod = 'daraja_mpesa';
+                                  _selectedPaymentMethod = 'chapa';
                                   _generateDefaultRef();
                                 });
                               },

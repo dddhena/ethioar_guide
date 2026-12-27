@@ -2,28 +2,22 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../config/api_config.dart';
 import '../models/payment.dart';
-import '../services/daraja_service.dart';
+import '../services/chapa_service.dart';
 import '../services/notification_service.dart';
-import '../services/telebirr_service.dart';
 import '../services/trip_service.dart';
 
 class PaymentService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final DarajaService _daraja = DarajaService();
-  final TelebirrService _telebirr = TelebirrService();
+  final ChapaService _chapa = ChapaService();
 
   static String generateTransactionReference(String paymentMethod) {
     final randomDigits = Random().nextInt(900000) + 100000;
     switch (paymentMethod.toLowerCase()) {
-      case 'telebirr':
-        return 'TB-ET-$randomDigits';
+      case 'chapa':
+        return 'CHAPA-ET-$randomDigits';
       case 'cbe_birr':
       case 'cbebirr':
         return 'CBE-ET-$randomDigits';
-      case 'daraja_mpesa':
-      case 'mpesa':
-      case 'daraja':
-        return 'SAF-MPESA-ET-$randomDigits';
       case 'card':
         return 'CARD-ET-$randomDigits';
       default:
@@ -31,34 +25,36 @@ class PaymentService {
     }
   }
 
-  /// Initiates a Daraja STK Push for Safaricom M-Pesa.
-  Future<DarajaStkResponse> initiateDarajaStkPush({
-    required String phone,
+  /// Initializes a Chapa hosted-checkout transaction.
+  Future<ChapaInitResult> initiateChapaPayment({
     required double amount,
-    required String accountReference,
-    String description = 'EthioAR Guide Booking Payment',
+    required String email,
+    required String firstName,
+    String? lastName,
+    String? phone,
+    required String txRef,
+    String title = 'EthioAR Guide Payment',
+    String? description,
+    String? callbackUrl,
+    String? returnUrl,
   }) async {
-    return await _daraja.initiateStkPush(
-      phone: phone,
+    return await _chapa.initializeTransaction(
       amount: amount,
-      accountReference: accountReference,
-      transactionDesc: description,
+      email: email,
+      firstName: firstName,
+      lastName: lastName,
+      phone: phone,
+      txRef: txRef,
+      title: title,
+      description: description,
+      callbackUrl: callbackUrl,
+      returnUrl: returnUrl,
     );
   }
 
-  /// Initiates a Telebirr Developer Sandbox / Live payment request.
-  Future<TelebirrPaymentResponse> initiateTelebirrPayment({
-    required String phone,
-    required double amount,
-    required String orderId,
-    String title = 'EthioAR Guide Tour Reservation',
-  }) async {
-    return await _telebirr.initiatePayment(
-      phone: phone,
-      amount: amount,
-      orderId: orderId,
-      title: title,
-    );
+  /// Verifies a Chapa transaction by tx_ref after checkout.
+  Future<ChapaVerifyResult> verifyChapaTransaction(String txRef) async {
+    return await _chapa.verifyTransaction(txRef);
   }
 
   /// Creates a payment for tourism place entrance fees submitted by a tourist.
@@ -79,8 +75,7 @@ class PaymentService {
         ? transactionId.trim()
         : generateTransactionReference(paymentMethod);
 
-    final isSandbox = (paymentMethod == 'daraja_mpesa' && ApiConfig.isDarajaSandbox) ||
-        (paymentMethod == 'telebirr' && ApiConfig.isTelebirrSandbox);
+    final isSandbox = (paymentMethod == 'chapa' && ApiConfig.isChapaSandbox);
 
     final paymentDoc = await _db.collection('payments').add({
       'userId': userId,
@@ -180,14 +175,13 @@ class PaymentService {
     required String reservationId,
     required double amount,
     required String userId,
-    String paymentMethod = 'daraja_mpesa',
+    String paymentMethod = 'chapa',
     String phone = '',
     String transactionId = '',
     String providerId = '',
   }) async {
     final txId = transactionId.isNotEmpty ? transactionId : generateTransactionReference(paymentMethod);
-    final isSandbox = (paymentMethod == 'daraja_mpesa' && ApiConfig.isDarajaSandbox) ||
-        (paymentMethod == 'telebirr' && ApiConfig.isTelebirrSandbox);
+    final isSandbox = (paymentMethod == 'chapa' && ApiConfig.isChapaSandbox);
 
     final paymentDoc = await _db.collection('payments').add({
       'userId': userId,

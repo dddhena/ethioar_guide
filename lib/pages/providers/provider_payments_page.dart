@@ -158,7 +158,7 @@ class _ProviderPaymentsPageState extends State<ProviderPaymentsPage> {
                           const Text('No Payments Received Yet', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
                           Text(
-                            'Paid tourist bookings via Safaricom M-Pesa, Telebirr, and CBE Birr will be logged here.',
+                            'Paid tourist bookings via Chapa, CBE Birr, and cards will be logged here.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                           ),

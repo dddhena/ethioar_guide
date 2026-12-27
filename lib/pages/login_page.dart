@@ -46,16 +46,56 @@ class _LoginPageState extends State<LoginPage> {
         SnackbarHelper.show(context, 'Firebase not available or login failed');
       }
     } on FirebaseAuthException catch (e) {
-      final message = 'Authentication error: ${e.code} - ${e.message ?? ''}';
+      final message = _friendlyAuthError(e);
       // ignore: avoid_print
       print('Login FirebaseAuthException: ${e.code} - ${e.message}');
       if (mounted) SnackbarHelper.show(context, message);
     } catch (e, st) {
       // ignore: avoid_print
       print('Login unexpected error: $e\n$st');
-      if (mounted) SnackbarHelper.show(context, 'Unexpected error: ${e.toString()}');
+      final text = e.toString();
+      if (mounted) {
+        SnackbarHelper.show(
+          context,
+          text.contains('SocketException') || text.contains('Failed host lookup') || text.contains('network')
+              ? 'No internet connection. Check your network and try again.'
+              : 'Login failed: $text',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _friendlyAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Incorrect email or password. Please try again.';
+      case 'user-not-found':
+        return 'No account found with this email.';
+      case 'user-disabled':
+        return 'This account has been disabled. Contact support.';
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'network-request-failed':
+        return 'No internet connection. Check your network and try again.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a few minutes and try again.';
+      case 'operation-not-allowed':
+        return 'Email/password sign-in is disabled in Firebase Console.';
+      case 'unknown':
+        return 'Connection to the sign-in server was blocked (403/network). '
+            'If you have a VPN or proxy active (such as Psiphon), turn it off or switch networks and try again.';
+      default:
+        final detail = e.message ?? '';
+        if (detail.contains('403') ||
+            detail.contains('Forbidden') ||
+            detail.contains('internal error')) {
+          return 'Connection to the sign-in server was blocked (403/network). '
+              'If you have a VPN or proxy active (such as Psiphon), turn it off or switch networks and try again.';
+        }
+        return 'Login failed (${e.code}).';
     }
   }
 

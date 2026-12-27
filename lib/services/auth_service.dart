@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firestore_service.dart';
+import 'session_service.dart';
 
 class AuthService {
   FirebaseAuth? _auth;
@@ -36,8 +37,17 @@ class AuthService {
     );
     final user = cred.user;
     if (user != null) {
-      await user.updateDisplayName(name);
-      await FirestoreService().createUserProfile(user.uid, name, email, role: role);
+      await SessionService().cacheUserRole(role);
+      try {
+        await user.updateDisplayName(name);
+      } catch (_) {}
+      try {
+        await FirestoreService()
+            .createUserProfile(user.uid, name, email, role: role)
+            .timeout(const Duration(seconds: 6));
+      } catch (_) {
+        // Keep account usable even if Firestore profile write is delayed offline.
+      }
     }
     return user;
   }

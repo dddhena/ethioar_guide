@@ -278,54 +278,67 @@ class _AdminPaymentVerificationPageState extends State<AdminPaymentVerificationP
                         if (isMobile)
                           Row(
                             children: [
-                              _StatBox(
-                                title: 'Pending',
-                                count: '${pending.length}',
-                                color: Colors.orange.shade300,
-                                icon: Icons.hourglass_top,
+                              Expanded(
+                                child: _StatBox(
+                                  title: 'Pending',
+                                  count: '${pending.length}',
+                                  color: Colors.orange.shade300,
+                                  icon: Icons.hourglass_top,
+                                ),
                               ),
                               const SizedBox(width: 10),
-                              _StatBox(
-                                title: 'Verified',
-                                count: '${verified.length}',
-                                color: Colors.green.shade300,
-                                icon: Icons.check_circle_outline,
+                              Expanded(
+                                child: _StatBox(
+                                  title: 'Verified',
+                                  count: '${verified.length}',
+                                  color: Colors.green.shade300,
+                                  icon: Icons.check_circle_outline,
+                                ),
                               ),
                             ],
                           )
                         else
                           Row(
                             children: [
-                              _StatBox(
-                                title: 'Pending',
-                                count: '${pending.length}',
-                                color: Colors.orange.shade300,
-                                icon: Icons.hourglass_top,
+                              Expanded(
+                                child: _StatBox(
+                                  title: 'Pending',
+                                  count: '${pending.length}',
+                                  color: Colors.orange.shade300,
+                                  icon: Icons.hourglass_top,
+                                ),
                               ),
                               const SizedBox(width: 10),
-                              _StatBox(
-                                title: 'Verified',
-                                count: '${verified.length}',
-                                color: Colors.green.shade300,
-                                icon: Icons.check_circle_outline,
+                              Expanded(
+                                child: _StatBox(
+                                  title: 'Verified',
+                                  count: '${verified.length}',
+                                  color: Colors.green.shade300,
+                                  icon: Icons.check_circle_outline,
+                                ),
                               ),
                               const SizedBox(width: 10),
-                              _StatBox(
-                                title: 'Total Fees',
-                                count: '${allPayments.fold<double>(0, (sum, p) => sum + (p.isVerified ? p.amount : 0)).toStringAsFixed(0)} ETB',
-                                color: Colors.amber.shade300,
-                                icon: Icons.payments_outlined,
+                              Expanded(
+                                child: _StatBox(
+                                  title: 'Total Fees',
+                                  count: '${allPayments.fold<double>(0, (sum, p) => sum + (p.isVerified ? p.amount : 0)).toStringAsFixed(0)} ETB',
+                                  color: Colors.amber.shade300,
+                                  icon: Icons.payments_outlined,
+                                ),
                               ),
                             ],
                           ),
                         if (isMobile)
                           Padding(
                             padding: const EdgeInsets.only(top: 10),
-                            child: _StatBox(
-                              title: 'Total Fees',
-                              count: '${allPayments.fold<double>(0, (sum, p) => sum + (p.isVerified ? p.amount : 0)).toStringAsFixed(0)} ETB',
-                              color: Colors.amber.shade300,
-                              icon: Icons.payments_outlined,
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: _StatBox(
+                                title: 'Total Fees',
+                                count: '${allPayments.fold<double>(0, (sum, p) => sum + (p.isVerified ? p.amount : 0)).toStringAsFixed(0)} ETB',
+                                color: Colors.amber.shade300,
+                                icon: Icons.payments_outlined,
+                              ),
                             ),
                           ),
                         SizedBox(height: isMobile ? 10 : 12),
@@ -463,9 +476,8 @@ class _StatBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
@@ -488,7 +500,6 @@ class _StatBox extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

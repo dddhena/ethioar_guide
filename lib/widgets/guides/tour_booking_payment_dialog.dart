@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../config/api_config.dart';
 import '../../models/booking.dart';
-import '../../services/daraja_service.dart';
+import '../../services/chapa_service.dart';
 import '../../services/guide_service.dart';
 import '../../services/payment_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../qr_ticket_modal.dart';
 import '../snackbar_helper.dart';
+import '../../pages/payment/chapa_checkout_page.dart';
 
 /// Shared payment modal for accepted tour bookings.
-/// Pays via Safaricom Ethiopia M-Pesa, Telebirr, CBE Birr, or Card,
+/// Pays via Chapa (cards, Telebirr, CBE Birr, bank transfer), CBE Birr, or Card,
 /// generates the single-use QR Tour Pass, and displays it immediately.
 class TourBookingPaymentDialog {
   static void showQrTicket(BuildContext context, Booking b) {
@@ -31,7 +32,7 @@ class TourBookingPaymentDialog {
   static Future<bool> payAndShowQr(BuildContext context, Booking b) async {
     final guideService = GuideService();
     final paymentService = PaymentService();
-    String selectedMethod = 'daraja_mpesa';
+    String selectedMethod = 'chapa';
     final phoneCtrl = TextEditingController(
       text: b.touristPhone.isNotEmpty ? b.touristPhone : '0770000000',
     );
@@ -96,14 +97,9 @@ class TourBookingPaymentDialog {
                       runSpacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('🟢 Safaricom M-Pesa'),
-                          selected: selectedMethod == 'daraja_mpesa',
-                          onSelected: processing ? null : (_) => setDialog(() => selectedMethod = 'daraja_mpesa'),
-                        ),
-                        ChoiceChip(
-                          label: const Text('📱 Telebirr'),
-                          selected: selectedMethod == 'telebirr',
-                          onSelected: processing ? null : (_) => setDialog(() => selectedMethod = 'telebirr'),
+                          label: const Text('⚡ Chapa'),
+                          selected: selectedMethod == 'chapa',
+                          onSelected: processing ? null : (_) => setDialog(() => selectedMethod = 'chapa'),
                         ),
                         ChoiceChip(
                           label: const Text('🏦 CBE Birr'),
@@ -117,16 +113,14 @@ class TourBookingPaymentDialog {
                         ),
                       ],
                     ),
-                    if (selectedMethod == 'daraja_mpesa' || selectedMethod == 'telebirr') ...[
+                    if (selectedMethod == 'cbe_birr') ...[
                       const SizedBox(height: 12),
                       TextField(
                         controller: phoneCtrl,
                         enabled: !processing,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
-                          labelText: selectedMethod == 'daraja_mpesa'
-                              ? 'Safaricom Ethiopia Phone (07XXXXXXXX)'
-                              : 'Telebirr Mobile Number',
+                          labelText: 'CBE Birr Mobile Number',
                           prefixIcon: const Icon(Icons.phone),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           isDense: true,
@@ -172,12 +166,8 @@ class TourBookingPaymentDialog {
                       ? null
                       : () async {
                           final phone = phoneCtrl.text.trim();
-                          if (selectedMethod == 'daraja_mpesa' && !DarajaService.isValidEthiopianPhone(phone)) {
-                            setDialog(() => errorMsg = 'Enter a valid Ethiopian phone (e.g. 0770000000).');
-                            return;
-                          }
-                          if (selectedMethod == 'telebirr' && phone.isEmpty) {
-                            setDialog(() => errorMsg = 'Enter your Telebirr mobile number.');
+                          if (selectedMethod == 'cbe_birr' && phone.isEmpty) {
+                            setDialog(() => errorMsg = 'Enter your CBE Birr mobile number.');
                             return;
                           }
 
@@ -189,34 +179,52 @@ class TourBookingPaymentDialog {
                           try {
                             String txId = PaymentService.generateTransactionReference(selectedMethod);
 
-                            if (selectedMethod == 'daraja_mpesa') {
-                              final res = await paymentService.initiateDarajaStkPush(
-                                phone: phone,
+                            if (selectedMethod == 'chapa' && ApiConfig.hasChapaKeys) {
+                              // Real Chapa hosted checkout
+                              final txRef = ChapaService.generateTxRef('TOUR');
+                              final init = await paymentService.initiateChapaPayment(
                                 amount: b.totalAmount > 0 ? b.totalAmount : 1,
-                                accountReference: b.id,
-                                description: 'Tour Payment: ${b.tourName}',
+                                email: b.touristEmail.isNotEmpty
+                                    ? b.touristEmail
+                                    : 'guest@ethioar.guide',
+                                firstName: b.touristName.trim().split(' ').first.isNotEmpty
+                                    ? b.touristName.trim().split(' ').first
+                                    : 'Guest',
+                                phone: phone.isNotEmpty ? phone : null,
+                                txRef: txRef,
+                                title: 'Tour Payment: ${b.tourName}',
                               );
-                              if (!res.success) {
+                              if (!init.success || init.checkoutUrl == null) {
                                 setDialog(() {
                                   processing = false;
-                                  errorMsg = res.errorMessage ?? res.responseDescription;
+                                  errorMsg = init.message;
                                 });
                                 return;
                               }
-                              if (!res.isSandboxSimulation && res.checkoutRequestId.isNotEmpty) {
-                                txId = res.checkoutRequestId;
+                              if (ctx.mounted) {
+                                final paid = await Navigator.of(ctx).push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => ChapaCheckoutPage(checkoutUrl: init.checkoutUrl!),
+                                  ),
+                                );
+                                if (paid != true) {
+                                  setDialog(() {
+                                    processing = false;
+                                    errorMsg = 'Payment was cancelled before completion.';
+                                  });
+                                  return;
+                                }
+                                final verify = await paymentService.verifyChapaTransaction(txRef);
+                                if (!verify.success) {
+                                  setDialog(() {
+                                    processing = false;
+                                    errorMsg =
+                                        'Chapa payment was not completed (${verify.status}).';
+                                  });
+                                  return;
+                                }
                               }
-                              if (ctx.mounted && ApiConfig.isDarajaSandbox && res.isSandboxSimulation) {
-                                await Future.delayed(const Duration(milliseconds: 600));
-                              }
-                            } else if (selectedMethod == 'telebirr') {
-                              final res = await paymentService.initiateTelebirrPayment(
-                                phone: phone,
-                                amount: b.totalAmount > 0 ? b.totalAmount : 1,
-                                orderId: b.id,
-                                title: b.tourName,
-                              );
-                              if (res.transactionId.isNotEmpty) txId = res.transactionId;
+                              txId = txRef;
                             } else {
                               await Future.delayed(const Duration(milliseconds: 700));
                             }

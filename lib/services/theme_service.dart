@@ -26,16 +26,16 @@ class ThemeService extends ChangeNotifier {
   
   Future<void> toggleTheme() async {
     _isDarkMode = !_isDarkMode;
+    notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_themeKey, _isDarkMode);
-    notifyListeners();
   }
   
   Future<void> setTheme(bool isDark) async {
     _isDarkMode = isDark;
+    notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_themeKey, _isDarkMode);
-    notifyListeners();
   }
   
   Future<void> initialize() async {
