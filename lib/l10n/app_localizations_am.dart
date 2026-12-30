@@ -1,0 +1,1497 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Amharic (`am`).
+class AppLocalizationsAm extends AppLocalizations {
+  AppLocalizationsAm([String locale = 'am']) : super(locale);
+
+  @override
+  String get appTitle => 'EthioAR Guide';
+
+  @override
+  String get commonCancel => 'ሰርዝ';
+
+  @override
+  String get commonSave => 'አስቀምጥ';
+
+  @override
+  String get commonDelete => 'አጥፋ';
+
+  @override
+  String get commonRetry => 'እንደገና ሞክር';
+
+  @override
+  String get commonClose => 'ዝጋ';
+
+  @override
+  String get commonContinue => 'ቀጥል';
+
+  @override
+  String get commonBack => 'ተመለስ';
+
+  @override
+  String get commonSearch => 'ፈልግ';
+
+  @override
+  String get commonLoading => 'በመጫን ላይ...';
+
+  @override
+  String get commonYes => 'አዎ';
+
+  @override
+  String get commonNo => 'አይ';
+
+  @override
+  String get commonOk => 'እሺ';
+
+  @override
+  String get commonError => 'የሆነ ስህተት ተከስቷል።';
+
+  @override
+  String get navHome => 'መነሻ';
+
+  @override
+  String get navAr => 'AR';
+
+  @override
+  String get navExplore => 'ያስሱ';
+
+  @override
+  String get navAiGuide => 'የ AI መመሪያ';
+
+  @override
+  String get navProfile => 'መገለጫ';
+
+  @override
+  String get navTrips => 'ጉዞዎች';
+
+  @override
+  String get languageTitle => 'ቋንቋ';
+
+  @override
+  String get languageChoose => 'ቋንቋ ይምረጡ';
+
+  @override
+  String get welcomeHeritageGuide => 'የቅርስ መመሪያ';
+
+  @override
+  String get welcomeSwitchToLight => 'ወደ ብርሃን ሁኔታ ቀይር';
+
+  @override
+  String get welcomeSwitchToDark => 'ወደ ጨለማ ሁኔታ ቀይር';
+
+  @override
+  String get welcomeAbout => 'ስለ EthioAR Guide';
+
+  @override
+  String welcomeBack(String name) {
+    return 'እንኳን ደህና መጡ፣ $name!';
+  }
+
+  @override
+  String get welcomeTraveler => 'ተጓዥ';
+
+  @override
+  String get welcomeActiveSession => 'ንቁ ክፍለ ጊዜ ተረጋግጧል';
+
+  @override
+  String get welcomeLogOut => 'ውጣ';
+
+  @override
+  String get profileTitle => 'የተጠቃሚ መገለጫ';
+
+  @override
+  String get profileMyProfile => 'የእኔ መገለጫ';
+
+  @override
+  String get profileNotLoggedIn => 'በአሁኑ ጊዜ አልገቡም።';
+
+  @override
+  String get profileGoToLogin => 'ወደ መግቢያ ሂድ';
+
+  @override
+  String get profileEdit => 'መገለጫ አርትዕ';
+
+  @override
+  String get profilePersonalInfo => 'የግል መረጃ';
+
+  @override
+  String get profileAccountSecurity => 'መለያ እና ደህንነት';
+
+  @override
+  String get profileSignOut => 'ውጣ';
+
+  @override
+  String get profileSignOutConfirm => 'ከ EthioAR Guide መውጣት እንደሚፈልጉ እርግጠኛ ነዎት?';
+
+  @override
+  String get profileLanguageSubtitle => 'የመተግበሪያውን ቋንቋ ይምረጡ';
+
+  @override
+  String get landmarksTitle => 'መዳረሻዎች';
+
+  @override
+  String get favoritesTitle => 'ተወዳጆች';
+
+  @override
+  String get nearbyServices => 'በአቅራቢያ ያሉ አገልግሎቶች';
+
+  @override
+  String get bookNow => 'አሁን ቦታ ይያዙ';
+
+  @override
+  String get myBookings => 'የእኔ ቦታ ማስያዣዎች';
+
+  @override
+  String get guideTitle => 'አስጎብኚ';
+
+  @override
+  String get settingsTitle => 'ቅንብሮች';
+
+  @override
+  String get emergencyHelp => 'የአደጋ ጊዜ እርዳታ';
+
+  @override
+  String get audioNarration => 'የድምፅ ትረካ';
+
+  @override
+  String get authSignIn => 'ግባ';
+
+  @override
+  String get authCreateAccount => 'መለያ ይፍጠሩ';
+
+  @override
+  String get authEmail => 'ኢሜይል';
+
+  @override
+  String get authPassword => 'የይለፍ ቃል';
+
+  @override
+  String get authEmailAddress => 'የኢሜይል አድራሻ';
+
+  @override
+  String get authEnterValidEmail => 'ትክክለኛ ኢሜይል ያስገቡ';
+
+  @override
+  String get authShowPassword => 'የይለፍ ቃሉን አሳይ';
+
+  @override
+  String get authHidePassword => 'የይለፍ ቃሉን ደብቅ';
+
+  @override
+  String get authPasswordTooShort => 'የይለፍ ቃሉ ቢያንስ 6 ቁምፊዎች መሆን አለበት';
+
+  @override
+  String get authWelcomeBack => 'እንኳን ደህና መጡ';
+
+  @override
+  String get authLoginSubtitle => 'የኢትዮጵያ ቅርስዎንና AR ጉዞዎን ለመቀጠል ይግቡ።';
+
+  @override
+  String get authNewToApp => 'ለ EthioAR አዲስ ነዎት?';
+
+  @override
+  String get authErrWrongCredentials =>
+      'ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም። እባክዎ እንደገና ይሞክሩ።';
+
+  @override
+  String get authErrNoAccount => 'በዚህ ኢሜይል መለያ አልተገኘም።';
+
+  @override
+  String get authErrDisabled => 'ይህ መለያ ታግዷል። እባክዎ ድጋፍን ያግኙ።';
+
+  @override
+  String get authErrInvalidEmail => 'እባክዎ ትክክለኛ የኢሜይል አድራሻ ያስገቡ።';
+
+  @override
+  String get authErrNoInternet =>
+      'የበይነመረብ ግንኙነት የለም። አውታረ መረብዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get authErrTooMany =>
+      'በጣም ብዙ ሙከራዎች ተደርገዋል። እባክዎ ጥቂት ደቂቃዎች ይጠብቁና እንደገና ይሞክሩ።';
+
+  @override
+  String get authErrLoginFailed => 'መግባት አልተሳካም።';
+
+  @override
+  String get authFullName => 'ሙሉ ስም';
+
+  @override
+  String get authPhoneNumber => 'ስልክ ቁጥር';
+
+  @override
+  String get authConfirmPassword => 'የይለፍ ቃል አረጋግጥ';
+
+  @override
+  String get authPasswordsMismatch => 'የይለፍ ቃሎች አይዛመዱም';
+
+  @override
+  String get authAlreadyHaveAccount => 'አስቀድሞ መለያ አለዎት?';
+
+  @override
+  String get authRegisterSubtitle => 'የኢትዮጵያን በ AR ለማስሱ መለያዎን ይፍጠሩ';
+
+  @override
+  String get authRegisterTitle => 'መለያ ፍጠር';
+
+  @override
+  String get authSignUp => 'ተመዝገብ';
+
+  @override
+  String get authPasswordHint => 'ቢያንስ 6 ቁምፊዎች';
+
+  @override
+  String get exploreTitle => 'ያስሱ';
+
+  @override
+  String get exploreSubtitle => 'የቅርስ ቦታዎችን፣ አቅራቢዎችን እና ተሞክሮዎችን ያግኙ';
+
+  @override
+  String get landmarkDetails => 'ዝርዝሮች';
+
+  @override
+  String get landmarkDescription => 'መግለጫ';
+
+  @override
+  String get landmarkLocation => 'አካባቢ';
+
+  @override
+  String get landmarkOpeningHours => 'የስራ ሰዓታት';
+
+  @override
+  String get landmarkEntranceFee => 'የመግቢያ ክፍያ';
+
+  @override
+  String get landmarkFree => 'ነፃ';
+
+  @override
+  String get landmarkGetDirections => 'መንገድ አሳይ';
+
+  @override
+  String get landmarkBookGuide => 'አስጎብኚ ያዝ';
+
+  @override
+  String get reservationTitle => 'የእኔ ማስያዣዎች';
+
+  @override
+  String get reservationNoBookings => 'እስካሁን ምንም ማስያዣ የለም';
+
+  @override
+  String get reservationEmptyHint =>
+      'ለመቆየት ከፍተኛ የኢትዮጵያ ሆቴሎችን፣ የባህል ምግብ ቤቶችን እና የትራንስፖርት አገልግሎቶችን ያስሱ!';
+
+  @override
+  String get reservationExploreServices => 'አገልግሎቶችን ያስሱ';
+
+  @override
+  String get reservationMessageProvider => 'ለአቅራቢው መልዕክት ላክ';
+
+  @override
+  String get reservationCancel => 'ሰርዝ';
+
+  @override
+  String get reservationCancelTitle => 'ማስያዣውን ሰርዝ';
+
+  @override
+  String reservationCancelPaid(String amount) {
+    return 'ይህን ማስያዣ መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት? የክፍያዎ  $amount ይመለሳል።';
+  }
+
+  @override
+  String get reservationCancelUnpaid => 'ይህን የማስያዣ ጥያቄ መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት?';
+
+  @override
+  String get reservationCancelled => 'ማስያዣው ተሰርዟል።';
+
+  @override
+  String reservationCancelledRefunded(String amount) {
+    return 'ማስያዣው ተሰርዟል። የክፍያዎ $amount ተመልሷል።';
+  }
+
+  @override
+  String reservationCancelledRefundPending(String amount) {
+    return 'ማስያዣው ተሰርዟል። የክፍያዎ $amount መመለስ በሂደት ላይ ነው።';
+  }
+
+  @override
+  String get reservationCancelFailed => 'መሰረዝ አልተቻለም';
+
+  @override
+  String get reservationPayNow => 'አሁን ክፈል';
+
+  @override
+  String get reservationViewQr => 'የ QR ቲኬት አሳይ';
+
+  @override
+  String get reservationPassUsed => 'ቲኬት ጥቅም ላይ ውሏል / ጊዜው አልፏል';
+
+  @override
+  String get reservationRateProvider => 'ደረጃ ስጥ';
+
+  @override
+  String reservationAwaitingPayment(String provider) {
+    return 'በ$provider ተቀብሏል! አሁን ይክፈሉ የአንድ ጊዜ QR መግቢያ ቲኬት ያግኙ።';
+  }
+
+  @override
+  String get reservationLoginRequired => 'ማስያዣዎችዎን ለማየት እባክዎ ይግቡ።';
+
+  @override
+  String reservationRateTitle(String provider) {
+    return 'ደረጃ ስጥ: $provider';
+  }
+
+  @override
+  String reservationServiceLabel(String service) {
+    return 'አገልግሎት: $service';
+  }
+
+  @override
+  String get reservationYourRating => 'የእርስዎ ደረጃ:';
+
+  @override
+  String get reservationShareExperience => 'ተሞክሮዎን ያጋሩ (አማራጭ)';
+
+  @override
+  String get reviewThankYou => 'ስለ ግምገማዎ እናመሰግናለን!';
+
+  @override
+  String get reviewSubmitFailed => 'ግምገማውን ማስገባት አልተቻለም';
+
+  @override
+  String get reviewSubmitting => 'በማስገባት ላይ...';
+
+  @override
+  String get reviewSubmit => 'ግምገማ አስገባ';
+
+  @override
+  String get reservationConfirmCancel => 'አዎ፣ ሰርዝ';
+
+  @override
+  String reservationDateLabel(String dates) {
+    return 'ቀን: $dates';
+  }
+
+  @override
+  String reservationGuestsLabel(int count) {
+    return 'እንግዶች: $count';
+  }
+
+  @override
+  String reservationTotalLabel(String amount) {
+    return 'ጠቅላላ: $amount';
+  }
+
+  @override
+  String reservationNoteLabel(String note) {
+    return 'ማስታወሻ: \"$note\"';
+  }
+
+  @override
+  String reservationYourReview(String rating) {
+    return 'የእርስዎ ግምገማ: $rating';
+  }
+
+  @override
+  String bookingPayNowAmount(String amount) {
+    return 'አሁን ክፈል ($amount)';
+  }
+
+  @override
+  String peopleCount(int count) {
+    return '$count ሰዎች';
+  }
+
+  @override
+  String get reservationEntryPass => 'የማስያዣ መግቢያ ቲኬት';
+
+  @override
+  String get providerLabel => 'አቅራቢ';
+
+  @override
+  String get reservationRateReview => 'ደረጃ ስጥ እና ግምገማ';
+
+  @override
+  String get statusAwaitingPayment => 'ክፍያ በመጠበቅ ላይ';
+
+  @override
+  String get statusPaidQrReady => 'ተከፍሏል • QR ዝግጁ';
+
+  @override
+  String get statusCompletedQrExpired => 'ተጠናቋል • QR ጊዜው አልፏል';
+
+  @override
+  String get statusDeclined => 'ውድቅ ተደርጓል';
+
+  @override
+  String get statusDeclinedRefunded => 'ውድቅ • ተመልሷል';
+
+  @override
+  String get statusDeclinedRefundPending => 'ውድቅ • መመለስ በሂደት ላይ';
+
+  @override
+  String get statusCancelled => 'ተሰርዟል';
+
+  @override
+  String get statusCancelledRefunded => 'ተሰርዟል • ተመልሷል';
+
+  @override
+  String get statusCancelledRefundPending => 'ተሰርዟል • መመለስ በሂደት ላይ';
+
+  @override
+  String get statusPendingApproval => 'ፈቃድ በመጠበቅ ላይ';
+
+  @override
+  String get bookingGuideLoginRequired => 'ቦታ ማስያዣዎችዎን ለማየት እባክዎ ይግቡ።';
+
+  @override
+  String get bookingGuideFallback => 'የአስጎብኚ ቦታ ማስያዣ';
+
+  @override
+  String bookingGuideLine(String guide, String date) {
+    return 'አስጎብኚ: $guide • $date';
+  }
+
+  @override
+  String bookingParticipantsLine(int count, String amount) {
+    return '$count ተሳታፊዎች • $amount';
+  }
+
+  @override
+  String get bookingGuideAwaitingPayment =>
+      'አስጎብኚው ጥያቄዎን ተቀብሏል እና ክፍያ ጠይቋል። QR ቲኬትዎን ለማምጣት ይክፈሉ።';
+
+  @override
+  String bookingGuideCancelPaid(String amount) {
+    return 'ይህን የጉዞ ቦታ ማስያዣ መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት? የክፍያዎ $amount ይመለሳል።';
+  }
+
+  @override
+  String get bookingGuideCancelUnpaid =>
+      'ይህን የጉዞ ቦታ ማስያዣ ጥያቄ መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት?';
+
+  @override
+  String bookingCancelledRefunded(String amount) {
+    return 'ቦታ ማስያዣው ተሰርዟል። የክፍያዎ $amount ተመልሷል።';
+  }
+
+  @override
+  String bookingCancelledRefundPending(String amount) {
+    return 'ቦታ ማስያዣው ተሰርዟል። የክፍያዎ $amount መመለስ በሂደት ላይ ነው።';
+  }
+
+  @override
+  String bookingRated(String rating) {
+    return 'ደረጃ $rating';
+  }
+
+  @override
+  String get bookingRateGuide => 'አስጎብኚውን ደርግ';
+
+  @override
+  String get paymentsLoginRequired => 'የክፍያ መዝገቦችዎን ለማየት እባክዎ ይግቡ።';
+
+  @override
+  String get paymentsEmptyTitle => 'ክፍያ አልተገኘም';
+
+  @override
+  String get paymentsEmptyHint =>
+      'ለሆቴል መቆየት፣ ምግብ መብላት ወይም ጉዞዎችን በ Chapa ሲያዙ እና ሲከፍሉ ደረሰኞች እዚህ ይታያሉ።';
+
+  @override
+  String get payStatusUsedScanned => 'ጥቅም ላይ ውሏል / ተቃኝቷል';
+
+  @override
+  String get payStatusVerified => 'ተረጋግጧል';
+
+  @override
+  String get payStatusRejected => 'ውድቅ ተደርጓል';
+
+  @override
+  String get payStatusFailed => 'አልተሳካም';
+
+  @override
+  String get payStatusPendingVerification => 'ማረጋገጫ በመጠበቅ ላይ';
+
+  @override
+  String adminNoteLabel(String note) {
+    return 'የአስተዳዳሪ ማስታወሻ: $note';
+  }
+
+  @override
+  String get transactionRefLabel => 'የግብይት ማጣቀሻ:';
+
+  @override
+  String get amountLabel => 'መጠን:';
+
+  @override
+  String get verificationLetter => 'የማረጋገጫ ደብዳቤ';
+
+  @override
+  String get viewTicket => 'ቲኬት አሳይ';
+
+  @override
+  String get verifiedPass => 'የተረጋገጠ ቲኬት';
+
+  @override
+  String get landmarkEntryGate => 'የቅርስ ቦታ መግቢያ በር';
+
+  @override
+  String get touristUser => 'ተጓዥ';
+
+  @override
+  String get tripsPlanJourney => 'ጉዞዎን ያቅዱ';
+
+  @override
+  String get tripsOrganizeSubtitle => 'ቦታዎችን፣ ማስያዣዎችን እና እንቅስቃሴዎችን ያደራጁ';
+
+  @override
+  String get tripsNoActive => 'አሁን ንቁ ጉዞ የለም';
+
+  @override
+  String get tripsNoActiveHint =>
+      'መድረሻዎችን፣ እንቅስቃሴዎችን እና ማስያዣዎችን ለማደራጀት ጉዞ ይፍጠሩ።';
+
+  @override
+  String get tripsCreateNew => 'አዲስ ጉዞ ፍጠር';
+
+  @override
+  String get tripsUpcomingActivities => 'የሚመጡ እንቅስቃሴዎች';
+
+  @override
+  String get tripsGuidesTab => 'አስጎብኚዎች';
+
+  @override
+  String get tripsReservationsTab => 'ማስያዣዎች';
+
+  @override
+  String get tripsNoUpcomingBookings => 'የሚመጡ ማስያዣዎች የሉም';
+
+  @override
+  String get tripsNoUpcomingHint => 'መርሐግብርዎን ለማየት የአስጎብኚ ወይም ሆቴል ያዙ።';
+
+  @override
+  String tripsGuideLine(String name) {
+    return '👤 አስጎብኚ: $name';
+  }
+
+  @override
+  String tripsProviderLine(String name) {
+    return '🏢 አቅራቢ: $name';
+  }
+
+  @override
+  String get tripsLocalGuide => 'የአካባቢ አስጎብኚ';
+
+  @override
+  String get tripsSavedForLater => 'ለኋላ የተቀመጡ ❤️';
+
+  @override
+  String get tripsViewAll => 'ሁሉንም አይ';
+
+  @override
+  String get tripsNoSaved => 'እስካሁን የተቀመጠ ቦታ የለም። ለማስቀመጥ በያስሱ ገጽ ላይ ቦታዎችን ውደዱ።';
+
+  @override
+  String get tripsCompletedTrips => 'የተጠናቀቁ ጉዞዎች';
+
+  @override
+  String get tripsActiveBadge => 'ንቁ';
+
+  @override
+  String tripsPlacesCount(int count) {
+    return '$count ቦታዎች';
+  }
+
+  @override
+  String tripsBookingsCount(int count) {
+    return '$count ማስያዣዎች';
+  }
+
+  @override
+  String tripsActivitiesCount(int count) {
+    return '$count እንቅስቃሴዎች';
+  }
+
+  @override
+  String get tripsViewTrip => 'ጉዞውን አይ →';
+
+  @override
+  String get tripsViewDetails => 'ዝርዝሮችን አይ';
+
+  @override
+  String get exploreHeroTitle => 'ኢትዮጵያን ያግኙ 🇪🇹';
+
+  @override
+  String get exploreHeroSubtitle => 'በአካባቢዎ ያሉ ቦታዎችን፣ ተሞክሮዎችን እና አገልግሎቶችን ይፈልጉ';
+
+  @override
+  String get exploreQuickAccess => 'ፈጣን መዳረሻ';
+
+  @override
+  String get exploreCategories => 'ምድቦች';
+
+  @override
+  String exploreResults(int count) {
+    return 'ውጤቶች ($count)';
+  }
+
+  @override
+  String get exploreRecommended => 'ለእርስዎ የተመከሩ ✨';
+
+  @override
+  String get exploreSeeAll => 'ሁሉንም አይ';
+
+  @override
+  String get exploreNearYou => 'በአቅራቢያዎ 📍';
+
+  @override
+  String get explorePopular => 'ተወዳጅ መድረሻዎች';
+
+  @override
+  String get exploreGo => 'ያስሱ →';
+
+  @override
+  String get landmarkAddToTrip => 'ወደ ጉዞ ጨምር';
+
+  @override
+  String get welcomeHeroTitle => 'ኢትዮጵያን በ\nየተጨመረ እውነት ያግኙ';
+
+  @override
+  String get welcomeHeroSubtitle =>
+      'ከእውነተኛ AR አሰሳር እና ከተረጋገጡ የአካባቢ አስጎብኚዎች ጋር የጥንት ሹራሽና የድንጋይ ቤተከርስትናን ያስሱ።';
+
+  @override
+  String get welcomeEnterDashboard => 'ወደ ጉዞ ዳሽቦርዴ ግባ';
+
+  @override
+  String get welcomeExploreJourneys => 'የተጓዥ ጉዞዎችን ያስሱ';
+
+  @override
+  String get welcomeContinueGuest => 'እንደ እንግዜ ተጓዥ ቀጥል (መግቢያ አያስፈልግም)';
+
+  @override
+  String get welcomeKeyExperiences => 'ዋና ተሞክሮዎች';
+
+  @override
+  String get featArNavTitle => 'የ AR አቅጣጫ አሰሳር';
+
+  @override
+  String get featArNavDesc =>
+      'የአቅጣጫ መንገዶች እና የሚንሸራተቱ ምልክቶች ቱንክሎችንና ሐውልቶችን በቀጥታ ያደርሱዎታል።';
+
+  @override
+  String get featArScanTitle => '3D የቅርስ ስካነር እና ምልክቶች';
+
+  @override
+  String get featArScanDesc =>
+      'ካሜራዎን ወደ ቦታዎች አቅጥተው 3D ምስሎችንና የድምፅ ትረካዎችን ይክፈቱ።';
+
+  @override
+  String get featGuidesTitle => 'የተረጋገጡ የአካባቢ አስጎብኚዎችና አቅራቢዎች';
+
+  @override
+  String get featGuidesDesc =>
+      'የኢትዮጵያ አስጎብኚዎችን፣ ትራንስፖርትን እና ማከማቻን በመተግበሪያው ውስጥ ያዙ።';
+
+  @override
+  String get featMapsTitle => 'ነፃ OpenStreetMap እና ከመስመር ውጪ ዝግጁ';
+
+  @override
+  String get featMapsDesc =>
+      'በኢትዮጵያ ላይ በስላሴ የሚሰሩ ፈጣን ነፃ ካርታዎች እና የተቀመጡ መመሪያዎች።';
+
+  @override
+  String get welcomeFooterTagline => 'EthioAR Guide · ለኢትዮጵያ ቅርስ የተሰራ';
+
+  @override
+  String get welcomeLivingHeritage => 'በየተጨመረ እውነት ውስጥ የሚኖር ቅርስ';
+
+  @override
+  String get welcomeAboutText =>
+      'EthioAR Guide የኢትዮጵያን ባህላዊ ቅርስ፣ የታሪክ መንገዶችን እና የተረጋገጡ የአካባቢ አስጎብኚዎችን የሚያሳይ የተጨመረ እውነት የቱሪዝም መድረክ ነው።';
+
+  @override
+  String get welcomeSessionExpired =>
+      'የቀድሞ ክፍለ ጊዜዎ ለደህንነት ጊዜው አልፏል። እባክዎ እንደገና ይግቡ።';
+
+  @override
+  String get welcomeSignedOut => 'በተሳካ ሁኔታ ወጥተዋል።';
+
+  @override
+  String get welcomeAboutBullets =>
+      '• 100% ነፃ OpenStreetMap እና ከመስመር ውጪ ዝግጁ\n• የተረጋገጡ የአካባቢ አስጎብኚዎች\n• የቀጥታ ቦታዊ AR አቅጣጫዎች\n• Chapa ክፍያዎች — ካርዶች፣ Telebirr እና CBE Birr';
+
+  @override
+  String get providersListTitle => 'የቱሪዝም አገልግሎቶች እና ማከማቻዎች';
+
+  @override
+  String get providersSearchHint =>
+      'ሆቴሎችን፣ ምግብ ቤቶችን፣ ትራንስፖርትን በስም ወይም በከተማ ይፈልጉ...';
+
+  @override
+  String providersAvailable(int count) {
+    return '$count አቅራቢዎች አሉ';
+  }
+
+  @override
+  String get providersInstantBooking => 'ፈጣን ቦታ ማስያዣ አለ';
+
+  @override
+  String get catAllServices => 'ሁሉም አገልግሎቶች';
+
+  @override
+  String get catHotels => 'ሆቴሎች እና ሪዞርቶች';
+
+  @override
+  String get catRestaurants => 'ምግብ ቤቶች';
+
+  @override
+  String get catTransport => 'ትራንስፖርት እና 4WD';
+
+  @override
+  String providersOpening(String hours) {
+    return 'መክፈቻ: $hours';
+  }
+
+  @override
+  String get providersViewReserve => 'አይ እና ያዝ';
+
+  @override
+  String get providersEmptyTitle => 'ከፍለጋዎ ጋር የሚዛመዱ አቅራቢዎች የሉም';
+
+  @override
+  String get providersEmptyHint => 'ምድትዎን ወይም የፍለጋ ጥያቄዎን መቀየር ይሞክሩ።';
+
+  @override
+  String get providersResetFilters => 'ማጣሪያዎችን ዳግም አስጀምር';
+
+  @override
+  String get notificationsLoginRequired => 'ማሳወቂያዎችዎን ለማየት እባክዎ ይግቡ።';
+
+  @override
+  String get notificationsMarkAllRead => 'ሁሉንም እንደተነበበ ምልክት አድርግ';
+
+  @override
+  String get notificationsAllRead => 'ሁሉም ማሳወቂያዎች እንደተነበቡ ተመዝግበዋል';
+
+  @override
+  String get notificationsEmptyTitle => 'እስካሁን ማሳወቂያ የለም';
+
+  @override
+  String get notificationsEmptyHint =>
+      'አገልግሎቶችን ሲያዙ፣ ክፍያዎችን ሲያገኙ ወይም የሁኔታ ዝማኔዎችን ሲያገኙ እዚህ ይታያሉ።';
+
+  @override
+  String get confirmDeleteTitle => 'ማጥፋትን አረጋግጥ';
+
+  @override
+  String get confirmDeleteLandmark => 'ይህን ቦታ ማጥፋት እንደሚፈልጉ እርግጠኛ ነዎት?';
+
+  @override
+  String get landmarkManagement => 'የቦታ አስተዳደር';
+
+  @override
+  String get addNewLandmark => 'አዲስ ቦታ ጨምር';
+
+  @override
+  String get viewNearbyLandmarks => 'በአቅራቢያ ቦታዎችን አይ';
+
+  @override
+  String get viewOnMap => 'በካርታ ላይ አይ';
+
+  @override
+  String get commonEdit => 'አርትዕ';
+
+  @override
+  String get favoritesTitleEmoji => 'ተወዳጆች ❤️';
+
+  @override
+  String get favoritesEmpty => 'እስካሁን የተቀመጠ ቦታ የለም';
+
+  @override
+  String get favoritesEmptyHint => 'ለማስቀመጥ በማንኛውም ቦታ ላይ ያለውን ልብ ይንኩ';
+
+  @override
+  String get nearbyTitle => 'በአቅራቢያ ቦታዎች';
+
+  @override
+  String get nearbyRefresh => 'አድስ';
+
+  @override
+  String nearbyMyLocation(String name) {
+    return 'የእኔ አካባቢ ($name)';
+  }
+
+  @override
+  String get nearbyChooseLocation => 'የማጣቀሻ አካባቢ ይምረጡ';
+
+  @override
+  String get nearbyUseGps => 'የመሣሪያውን ቀጥተኛ GPS ተጠቀም';
+
+  @override
+  String nearbyDetectLocation(String name) {
+    return 'የአሁኑን አካባቢዎን ያግኙ ($name)';
+  }
+
+  @override
+  String get nearbyPickMap => 'በካርታ ላይ ብጁ ነጥብ ይምረጡ';
+
+  @override
+  String get nearbyPickMapHint => 'በአቅራቢያ ቦታዎችን ለማግኘት በካርታ ላይ ማንኛውንም አካባቢ ይንኩ';
+
+  @override
+  String get nearbyCitiesHeader => 'የኢትዮጵያ ከተሞችን ያስሱ:';
+
+  @override
+  String get nearbyNoLandmarks => 'በተመረጠው ክልል ውስጥ ቦታዎች የሉም';
+
+  @override
+  String nearbyFoundCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቦታዎች ተገኝተዋል',
+      one: '$count ቦታ ተገኝቷል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nearbySortedByDistance => 'በርቀት ተደርድረዋል';
+
+  @override
+  String get nearbyExploringNear => 'በአቅራቢያ እያሰሱ ነው: ';
+
+  @override
+  String get nearbyChange => 'ቀይር';
+
+  @override
+  String get nearbyRadiusAll => 'ሁሉም (ማንኛውም ርቀት)';
+
+  @override
+  String nearbyRadiusKm(int km) {
+    return '< $km ኪሜ';
+  }
+
+  @override
+  String nearbyDirection(String dir) {
+    return 'አቅጣጫ: $dir';
+  }
+
+  @override
+  String nearbyPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ፎቶዎች',
+      one: '$count ፎቶ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nearbyVideo => 'ቪዲዮ';
+
+  @override
+  String get nearbyArView => 'AR እይታ';
+
+  @override
+  String get nearbyMap => 'ካርታ';
+
+  @override
+  String get nearbyPreviewAr => 'ቅድመ እይታ እና AR';
+
+  @override
+  String nearbyEmptyTitle(String range, String location) {
+    return 'በ$location $range ውስጥ ቦታዎች አልተገኙም';
+  }
+
+  @override
+  String get nearbyAnyDistance => 'ማንኛውም ርቀት';
+
+  @override
+  String get nearbyEmptyHint =>
+      'የርቀት ክልሉን ማስፋት ይሞክሩ ወይም ወደ ላሊበላ፣ ጎንደር ወይም አክሱም ያሉ ዋና የታሪክ ከተሞች ይቀይሩ።';
+
+  @override
+  String get nearbyShowAll => 'ሁሉንም ቦታዎች አሳይ';
+
+  @override
+  String get nearbyExploreLalibela => 'ላሊበላን ያስሱ';
+
+  @override
+  String nearbyNavigating(String lat, String lon) {
+    return 'ወደ $lat, $lon በመንገድ ላይ...';
+  }
+
+  @override
+  String nearbyCustomPin(String name) {
+    return 'ብጁ የካርታ ምልክት ($name)';
+  }
+
+  @override
+  String get providerLoginToMessage => 'ይህን አቅራቢ ለመልዕክት ለመላክ እባክዎ ይግቡ።';
+
+  @override
+  String get providerDirectionsBtn => 'አቅጣጫ';
+
+  @override
+  String get providerContactInApp => 'የእውቂያ መረጃ በመተግበሪያው ውስጥ ይገኛል';
+
+  @override
+  String providerOpeningHours(String hours) {
+    return 'የስራ ሰዓታት: $hours';
+  }
+
+  @override
+  String get providerFacilities => 'መገልገያዎች እና ማቅረቢያዎች';
+
+  @override
+  String providerAvailableServices(String kind) {
+    return 'ዝግጁ $kind';
+  }
+
+  @override
+  String get kindRooms => 'ክፍሎች እና ሱቶች';
+
+  @override
+  String get kindDining => 'ምግብ እና ጠረጴዛዎች';
+
+  @override
+  String get kindVehicles => 'ተሽከርካሪዎች እና ጉዞዎች';
+
+  @override
+  String providerOptionsCount(int count) {
+    return '$count አማራጮች';
+  }
+
+  @override
+  String get providerNoServices => 'ይህ አቅራቢ እስካሁን አገልግሎቶችን አልዘረዘረም።';
+
+  @override
+  String get providerNoServicesHint =>
+      'የተረጋገጡ አቅራቢዎች ተጓዦች እንዲያዙዋቸው አገልግሎቶቻቸውን (ክፍሎች፣ ምናሌዎች፣ ተሽከርካሪዎች) ማስመዝገብ አለባቸው።';
+
+  @override
+  String providerSelectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count አገልግሎቶች ተመርጠዋል',
+      one: '$count አገልግሎት ተመርጧል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String providerBaseTotal(String amount) {
+    return 'መሰረታዊ ጠቅላላ: $amount ETB';
+  }
+
+  @override
+  String get providerBookSelected => 'የተመረጡትን ያዝ';
+
+  @override
+  String get providerReserveOnly => 'ይህን ብቻ ያዝ';
+
+  @override
+  String get bkLoginToSubmit => 'የማስያዣ ጥያቄ ለማስገባት እባክዎ ይግቡ።';
+
+  @override
+  String bkSubmitFailed(String error) {
+    return 'የማስያዣ ጥያቄን ማስገባት አልተቻለም፦ $error';
+  }
+
+  @override
+  String get bkEnterPhoneCbe => 'እባክዎ ለCBE Birr ስልክ ቁጥርዎን ያስገቡ።';
+
+  @override
+  String bkConnectingChapa(String mode) {
+    return 'ወደ Chapa $mode ጌትዌይ በመገናኘት ላይ...';
+  }
+
+  @override
+  String get bkModeTest => 'ፈተና';
+
+  @override
+  String get bkModeLive => 'ቀጥታ';
+
+  @override
+  String get bkConnectingGateway => 'ወደ ክፍያ ጌትዌይ በመገናኘት ላይ...';
+
+  @override
+  String get bkCompleteChapa => 'በChapa ደህንነቱ የተጠበቀ መክፈቻ ውስጥ ክፍያዎን ያጠናቅቁ...';
+
+  @override
+  String get bkVerifyingChapa => 'ግብይቱን ከChapa ጋር በማረጋገጥ ላይ...';
+
+  @override
+  String bkChapaNotCompleted(String status, String message) {
+    return 'የChapa ክፍያ አልተጠናቀቀም ($status)። $message';
+  }
+
+  @override
+  String get bkVerifyingGateway => 'ግብይቱን ከጌትዌይ ጋር በማረጋገጥ ላይ...';
+
+  @override
+  String get bkGuest => 'እንግዳ';
+
+  @override
+  String bkBookingTitle(String service) {
+    return 'ማስያዣ፦ $service';
+  }
+
+  @override
+  String bkPaymentFor(String service, String provider) {
+    return 'ለ$provider ላይ ያለው $service ክፍያ';
+  }
+
+  @override
+  String bkOptionsBase(int count, String price) {
+    return '$count አማራጮች • $price ETB መሰረት';
+  }
+
+  @override
+  String get bkStep1 => '1. የተጓዥ መረጃ';
+
+  @override
+  String get bkStep2 => '2. መርሐግብር እና እንግዶች';
+
+  @override
+  String get bkStepTitle1 => '1. የማስያዣ ዝርዝሮች';
+
+  @override
+  String get bkStepTitle2 => '2. ማስያዣ ይገምግሙ';
+
+  @override
+  String get bkStep3 => '3. ክፍያ ይምረጡ';
+
+  @override
+  String get bkStepProcessing => 'ክፍያ በሂደት ላይ';
+
+  @override
+  String get bkStepSubmitted => 'ጥያቄ ተልኳል';
+
+  @override
+  String get bkStepConfirmed => 'ማስያዣ ተረጋግጧል';
+
+  @override
+  String get bkStepFailed => 'ክፍያ አልተሳካም';
+
+  @override
+  String get bkStepBook => 'አገልግሎት ያዝ';
+
+  @override
+  String get bkFullName => 'ሙሉ ስም *';
+
+  @override
+  String bkCheckIn(String date) {
+    return 'መግቢያ፦ $date';
+  }
+
+  @override
+  String bkCheckOut(String date) {
+    return 'መውጫ፦ $date';
+  }
+
+  @override
+  String get bkCheckOutPick => 'መውጫ፦ ይምረጡ';
+
+  @override
+  String get bkGuestsLabel => 'የእንግዶች ብዛት:';
+
+  @override
+  String get bkQuantityLabel => 'ብዛት / እንግዶች:';
+
+  @override
+  String get bkSpecialRequests => 'ልዩ ጥያቄዎች / ማስታወሻዎች (አማራጭ)';
+
+  @override
+  String get bkEnterName => 'እባክዎ ስምዎን ያስገቡ።';
+
+  @override
+  String get bkReviewSummary => 'የማስያዣ ማጠቃለያን ይገምግሙ →';
+
+  @override
+  String get bkSummaryTitle => 'የማስያዣ ማጠቃለያ';
+
+  @override
+  String get bkSumService => 'አገልግሎት';
+
+  @override
+  String get bkSumTourist => 'የተጓዥ ስም';
+
+  @override
+  String get bkSumDates => 'ቀናት';
+
+  @override
+  String get bkSumGuests => 'እንግዶች';
+
+  @override
+  String get bkSumSpecialNote => 'ልዩ ማስታወሻ';
+
+  @override
+  String get bkSumBasePrice => 'መሰረታዊ ዋጋ';
+
+  @override
+  String get bkSumServiceFee => 'የአገልግሎት ክፍያ (5%)';
+
+  @override
+  String get bkTotalToPay => 'ለመክፈል ጠቅላላ:';
+
+  @override
+  String get bkBack => '← ተመለስ';
+
+  @override
+  String get bkSubmitting => 'ጥያቄ በመላክ ላይ...';
+
+  @override
+  String get bkSendRequest => 'የማስያዣ ጥያቄ ላክ';
+
+  @override
+  String get bkSelectGateway => 'የክፍያ ጌትዌይ ይምረጡ';
+
+  @override
+  String get bkGatewaySecure =>
+      'በChapa ደህንነቱ የተጠበቀ መክፈቻ — ካርዶች፣ Telebirr፣ CBE Birr እና የባንክ ዝውውሮች:';
+
+  @override
+  String get bkChapaSubtitle =>
+      'ካርዶች፣ Telebirr፣ CBE Birr እና የባንክ ዝውውር — ደህንነቱ የተጠበቀ መክፈቻ';
+
+  @override
+  String get bkBadgeTest => '🧪 የፈተና ሁነታ';
+
+  @override
+  String get bkBadgeLive => '🟢 ቀጥታ';
+
+  @override
+  String get bkCbeSubtitle => 'የኢትዮጵያ ንግድ ባንክ';
+
+  @override
+  String get bkCardTitle => 'ዴቢት / ክሬዲት ካርድ';
+
+  @override
+  String get bkCardSubtitle => 'Visa፣ Mastercard እና የአገር ካርዶች';
+
+  @override
+  String get bkCbeNumber => 'የCBE Birr ሞባይል ቁጥር:';
+
+  @override
+  String get bkPhoneHint => '09XXXXXXXX';
+
+  @override
+  String get bkCbeHelper => 'በዚህ ቁጥር ላይ የክፍያ ጥያቄ ይደርስዎታል';
+
+  @override
+  String get bkReview => '← ይገምግሙ';
+
+  @override
+  String bkPayNow(String amount) {
+    return 'አሁን $amount ETB ይክፈሉ';
+  }
+
+  @override
+  String get bkProcessingPayment => 'ክፍያ በሂደት ላይ...';
+
+  @override
+  String get bkKeepOpen => 'ግብይቱ በሚረጋገጥበት ጊዜ ይህን መስኮት ክፈት ያድርጉ።';
+
+  @override
+  String get bkRequestSent => 'የማስያዣ ጥያቄ ተልኳል!';
+
+  @override
+  String bkRequestWaiting(String service, String provider) {
+    return 'ለ$provider ያለው $service ጥያቄዎ የአቅራቢ ማጽደቂያ እየጠበቀ ነው። ከተረጋገጠ በኋላ በMy Reservations ውስጥ ክፍያ በመክፈል አንድ-ጊዜ QR Pass ማግኘት ይችላሉ።';
+  }
+
+  @override
+  String get bkRequestSummary => 'የጥያቄ ማጠቃለያ';
+
+  @override
+  String get bkSumRequestId => 'የጥያቄ መለያ';
+
+  @override
+  String get bkSumEstimated => 'የሚገመት ጠቅላላ';
+
+  @override
+  String get bkSumPending => 'የአቅራቢ ማጽደቂያ በመጠባበቅ ላይ';
+
+  @override
+  String get bkViewReservations => 'በMy Reservations ይመልከቱ';
+
+  @override
+  String get bkDoneReturn => 'ጨርስ እና ወደ አቅራቢ ተመለስ';
+
+  @override
+  String get bkPaymentFailed => 'ክፍያ አልተሳካም';
+
+  @override
+  String get bkTxnFailed => 'ግብይትዎ ሊጠናቀቅ አልቻለም። እባክዎ እንደገና ይሞክሩ።';
+
+  @override
+  String get bkTryAgain => 'እንደገና ሞክር';
+
+  @override
+  String get bkCancelReturn => 'ሰርዝ እና ተመለስ';
+
+  @override
+  String get bkSuccessTitle => 'ክፍያ እና ማስያዣ ተሳክቷል!';
+
+  @override
+  String bkSuccessBody(String provider) {
+    return 'የማስያዣ ጥያቄዎ ለ$provider ተልኳል።';
+  }
+
+  @override
+  String get bkReceiptTitle => 'የክፍያ ደረሰኝ';
+
+  @override
+  String get bkSumTxnId => 'የግብይት መለያ';
+
+  @override
+  String get bkSumPaymentId => 'የክፍያ መለያ';
+
+  @override
+  String get bkSumMethod => 'ዘዴ';
+
+  @override
+  String get bkSumAmountPaid => 'የተከፈለ መጠን';
+
+  @override
+  String get bkSumStatus => 'ሁኔታ';
+
+  @override
+  String get bkStatusPaid => 'ተከፍሏል / ተረጋግጧል';
+
+  @override
+  String get bkSumQrPass => 'QR መግቢያ ፓስ';
+
+  @override
+  String get bkQrActive => 'ንቁ (አንድ-ጊዜ)';
+
+  @override
+  String get bkViewQrPass => 'QR መግቢያ ፓስ ይመልከቱ';
+
+  @override
+  String get bkDone => 'ተከናውኗል';
+
+  @override
+  String bkGuestsPeople(int count) {
+    return '$count ሰዎች';
+  }
+
+  @override
+  String get bkInitiating => 'ግብይት በመጀመር ላይ...';
+
+  @override
+  String bkNights(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ሌሊቶች',
+      one: '$count ሌሊት',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bkGuestsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count እንግዶች',
+      one: '$count እንግዳ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bookingGuideTitle => 'የእኔ የአስጎብኚ ቦታ ማስያዣዎች';
+
+  @override
+  String get bookingGuideEmpty => 'እስካሁን ምንም የአስጎብኚ ቦታ አልያዙም።';
+
+  @override
+  String get bookingGuideMessage => 'ለአስጎብኚው መልዕክት ላክ';
+
+  @override
+  String get bookingGuidePayNow => 'አሁን ክፈል';
+
+  @override
+  String get bookingGuideCancelTitle => 'የጉዞ ቦታ ማስያዣውን ሰርዝ';
+
+  @override
+  String get bookingGuideCancelled => 'ቦታ ማስያዣው ተሰርዟል።';
+
+  @override
+  String get bookingPayTitle => 'ለተቀበለው ጉዞ ክፈል';
+
+  @override
+  String get bookingTotalDue => 'ጠቅላላ የሚከፈልበት';
+
+  @override
+  String get bookingSelectMethod => 'የክፍያ ዘዴ ይምረጡ';
+
+  @override
+  String get bookingPayButton => 'ክፈል';
+
+  @override
+  String get bookingProcessing => 'ክፍያ እየተካሄደ ነው እና QR ቲኬት እየተፈጠረ ነው...';
+
+  @override
+  String get bookingPaymentCancelled => 'ክፍያው ከመጠናቀቁ በፊት ተሰርዟል።';
+
+  @override
+  String get bookingPaymentNotCompleted => 'ክፍያው አልተጠናቀቀም';
+
+  @override
+  String get tripsTitle => 'የእኔ ጉዞዎች';
+
+  @override
+  String get tripsEmpty => 'ጉዞ የለም። የመጀመሪያውን ጉዞዎን ይፍጠሩ!';
+
+  @override
+  String get tripsCreate => 'ጉዞ ፍጠር';
+
+  @override
+  String get tripsStartDate => 'የመጀመሪያ ቀን';
+
+  @override
+  String get tripsEndDate => 'የማብቂያ ቀን';
+
+  @override
+  String get paymentsTitle => 'የእኔ ክፍያዎች';
+
+  @override
+  String get paymentsEmpty => 'ክፍያ የለም';
+
+  @override
+  String get paymentsTotal => 'ጠቅላላ';
+
+  @override
+  String get providersTitle => 'የአገልግሎት አቅራቢዎች';
+
+  @override
+  String get providersEmpty => 'በአቅራቢያ አቅራቢ አልተገኘም';
+
+  @override
+  String get providersBook => 'ያዝ';
+
+  @override
+  String get providersViewServices => 'አገልግሎቶችን አይ';
+
+  @override
+  String get commonDate => 'ቀን';
+
+  @override
+  String get commonGuests => 'እንግዶች';
+
+  @override
+  String get commonTotal => 'ጠቅላላ';
+
+  @override
+  String get commonStatus => 'ሁኔታ';
+
+  @override
+  String get commonName => 'ስም';
+
+  @override
+  String get commonPhone => 'ስልክ';
+
+  @override
+  String get commonPrice => 'ዋጋ';
+
+  @override
+  String get commonConfirm => 'አረጋግጥ';
+
+  @override
+  String get commonSubmit => 'አስገባ';
+
+  @override
+  String get commonViewAll => 'ሁሉንም አይ';
+
+  @override
+  String get commonSeeMore => 'ተጨማሪ አይ';
+
+  @override
+  String get commonDone => 'ተጠናቋል';
+
+  @override
+  String get commonNext => 'ቀጣይ';
+
+  @override
+  String get commonPrevious => 'ቀዳሚ';
+
+  @override
+  String get commonSelect => 'ምረጥ';
+
+  @override
+  String get commonAll => 'ሁሉም';
+
+  @override
+  String get notificationsTitle => 'ማሳወቂያዎች';
+
+  @override
+  String get authJoinTitle => 'ወደ EthioAR Guide ይቀላቀሉ';
+
+  @override
+  String get authChooseRole => 'ተሞክሮዎን ለማበጃ ሚናዎን ይምረጡ';
+
+  @override
+  String get authSelectRole => 'ሚናዎን ይምረጡ';
+
+  @override
+  String get authPersonalInfo => 'የግል መረጃ';
+
+  @override
+  String get authEnterFullName => 'እባክዎ ሙሉ ስምዎን ያስገቡ';
+
+  @override
+  String get authEnterEmail => 'እባክዎ ኢሜይልዎን ያስገቡ';
+
+  @override
+  String get authEnterValidEmailAddress => 'ትክክለኛ የኢሜይል አድራሻ ያስገቡ';
+
+  @override
+  String get authErrEmailInUse =>
+      'ይህ ኢሜይል አስቀድሞ ተመዝግቧል። እባክዎ ይግቡ ወይም ሌላ ኢሜይል ይጠቀሙ።';
+
+  @override
+  String get authErrRegisterFailed => 'ምዝገባው አልተሳካም። እባክዎ እንደገና ይሞክሩ።';
+
+  @override
+  String get authErrUnexpected => 'ያልተጠበቀ ስህተት ተከስቷል';
+
+  @override
+  String get authRegisterSuccess => 'ምዝገባው ተሳክቷል! እንኳን ደህና መጡ።';
+
+  @override
+  String get authCreatingAccount => 'መለያ እየተፈጠረ ነው...';
+
+  @override
+  String get authHaveAccountSignIn => 'አስቀድሞ መለያ አለዎት? ግባ';
+
+  @override
+  String get roleTourist => 'ተጓዥ';
+
+  @override
+  String get roleTouristDesc => 'የቅርስ ቦታዎችን፣ AR እይታዎችን፣ ሆቴሎችን እና ትራንስፖርትን ያስሱ';
+
+  @override
+  String get roleProvider => 'የአገልግሎት አቅራቢ';
+
+  @override
+  String get roleProviderDesc => 'የሆቴልዎን፣ ምግብ ቤትዎን ወይም የትራንስፖርት ንግድዎን ያስተዳድሩ';
+
+  @override
+  String get roleTourGuide => 'የጉዞ አስጎብኚ';
+
+  @override
+  String get roleTourGuideDesc => 'ተጓዦችን በባህል እና ቅርስ ቦታዎች ያዝኑ';
+}

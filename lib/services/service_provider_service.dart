@@ -578,7 +578,8 @@ class ServiceProviderService {
   /// Tourist cancels their own reservation — allowed any time before
   /// check-in/completion. If the reservation was paid, all linked payments
   /// are refunded (Chapa API for Chapa payments, manual flag otherwise).
-  /// Returns a human-readable outcome message for the UI.
+  /// Returns 'refunded', 'refund_pending', or '' (unpaid) so the UI can
+  /// show a localized message.
   Future<String> cancelReservationByTourist({
     required String reservationId,
     required String touristId,
@@ -610,6 +611,7 @@ class ServiceProviderService {
     });
 
     String refundNote = '';
+    String refundOutcome = '';
     if (wasPaid) {
       final outcome = await PaymentService().refundPaymentsForBooking(
         reservationId,
@@ -618,6 +620,7 @@ class ServiceProviderService {
       final paymentStatus =
           outcome == 'refunded' ? 'refunded' : 'refund_pending';
       await resRef.update({'paymentStatus': paymentStatus});
+      refundOutcome = paymentStatus;
       refundNote = outcome == 'refunded'
           ? ' Your payment of ${r.formattedTotal} was refunded.'
           : ' Your refund of ${r.formattedTotal} is being processed.';
@@ -638,7 +641,7 @@ class ServiceProviderService {
       }
     } catch (_) {}
 
-    return refundNote;
+    return refundOutcome;
   }
 
   /// Step 4 of workflow: Provider atomically verifies & redeems a single-use QR ticket

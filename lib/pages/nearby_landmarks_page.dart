@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../utils/web_helpers.dart';
 
+import '../l10n/l10n_context.dart';
 import '../models/landmark.dart';
 import '../services/firestore_service.dart';
 import '../services/journey_preference_service.dart';
@@ -101,7 +102,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
     if (kIsWeb) {
       openWebUrl(url);
     } else {
-      SnackbarHelper.show(context, 'Navigating to: $lat, $lon');
+      SnackbarHelper.show(context, context.l10n.nearbyNavigating('$lat', '$lon'));
     }
   }
 
@@ -124,7 +125,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Choose Reference Location',
+                      context.l10n.nearbyChooseLocation,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     IconButton(
@@ -139,8 +140,8 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                     backgroundColor: Colors.teal.shade50,
                     child: Icon(Icons.my_location, color: Colors.teal.shade800),
                   ),
-                  title: const Text('Use Live Device GPS', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('Detect your current location (${LocationService.currentLocationName})'),
+                  title: Text(context.l10n.nearbyUseGps, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(context.l10n.nearbyDetectLocation(LocationService.currentLocationName)),
                   onTap: () async {
                     Navigator.of(ctx).pop();
                     LocationService.resetToLiveGps();
@@ -152,8 +153,8 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                     backgroundColor: Colors.blue.shade50,
                     child: Icon(Icons.map, color: Colors.blue.shade800),
                   ),
-                  title: const Text('Pick Custom Point on Map', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Tap any location on the map to find nearby landmarks'),
+                  title: Text(context.l10n.nearbyPickMap, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(context.l10n.nearbyPickMapHint),
                   onTap: () async {
                     Navigator.of(ctx).pop();
                     final selected = await Navigator.of(context).push<LatLng>(
@@ -165,7 +166,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                     );
                     if (selected != null && mounted) {
                       final nearest = LocationService.getNearestCity(selected.latitude, selected.longitude);
-                      final name = 'Custom Map Pin (${nearest.name})';
+                      final name = context.l10n.nearbyCustomPin(nearest.name);
                       LocationService.setFlexibleLocation(selected, name);
                       setState(() {
                         _currentLat = selected.latitude;
@@ -181,7 +182,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
                   child: Text(
-                    'Explore Ethiopian Cities:',
+                    context.l10n.nearbyCitiesHeader,
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
                   ),
                 ),
@@ -230,11 +231,11 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Nearby Landmarks',
+      title: context.l10n.nearbyTitle,
       actions: [
         IconButton(
           icon: const Icon(Icons.refresh),
-          tooltip: 'Refresh',
+          tooltip: context.l10n.nearbyRefresh,
           onPressed: _loadLandmarks,
         ),
       ],
@@ -254,8 +255,8 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                     children: [
                       Text(
                         _nearbyLandmarks.isEmpty
-                            ? 'No landmarks in selected range'
-                            : 'Found ${_nearbyLandmarks.length} landmark${_nearbyLandmarks.length == 1 ? '' : 's'}',
+                            ? context.l10n.nearbyNoLandmarks
+                            : context.l10n.nearbyFoundCount(_nearbyLandmarks.length),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
@@ -264,7 +265,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                       ),
                       if (_nearbyLandmarks.isNotEmpty)
                         Text(
-                          'Sorted by distance',
+                          context.l10n.nearbySortedByDistance,
                           style: TextStyle(fontSize: 12, color: Colors.teal.shade700, fontStyle: FontStyle.italic),
                         ),
                     ],
@@ -315,11 +316,13 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                   Row(
                     children: [
                       Text(
-                        'Exploring near: ',
+                        context.l10n.nearbyExploringNear,
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                       ),
                       Text(
-                        _locationName,
+                        _isGpsLocation
+                            ? context.l10n.nearbyMyLocation(LocationService.currentLocationName)
+                            : _locationName,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.teal),
                       ),
                     ],
@@ -340,7 +343,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               icon: const Icon(Icons.tune, size: 16),
-              label: const Text('Change', style: TextStyle(fontSize: 12)),
+              label: Text(context.l10n.nearbyChange, style: const TextStyle(fontSize: 12)),
               onPressed: _showLocationPickerSheet,
             ),
           ],
@@ -355,7 +358,9 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
       child: Row(
         children: _radiusOptions.map((radius) {
           final isSelected = _selectedRadiusKm == radius;
-          final label = radius == null ? 'All (Any Distance)' : '< ${radius.toInt()} km';
+          final label = radius == null
+              ? context.l10n.nearbyRadiusAll
+              : context.l10n.nearbyRadiusKm(radius.toInt());
 
           return Padding(
             padding: const EdgeInsets.only(right: 8.0),
@@ -491,14 +496,14 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      'Direction: ${item.direction}',
+                      context.l10n.nearbyDirection(item.direction),
                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Colors.grey.shade800),
                     ),
                   ),
                   if (photoCount > 0)
-                    _mediaBadge(Icons.photo_library_outlined, '$photoCount Photo${photoCount == 1 ? '' : 's'}', Colors.teal),
+                    _mediaBadge(Icons.photo_library_outlined, context.l10n.nearbyPhotoCount(photoCount), Colors.teal),
                   if (hasVideo)
-                    _mediaBadge(Icons.play_circle_outline, 'Video', Colors.deepPurple),
+                    _mediaBadge(Icons.play_circle_outline, context.l10n.nearbyVideo, Colors.deepPurple),
                   if (has3d)
                     _mediaBadge(Icons.view_in_ar_rounded, '3D', Colors.amber.shade800),
                 ],
@@ -514,7 +519,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                         visualDensity: VisualDensity.compact,
                       ),
                       icon: const Icon(Icons.explore, size: 14),
-                      label: const Text('AR View', style: TextStyle(fontSize: 11)),
+                      label: Text(context.l10n.nearbyArView, style: const TextStyle(fontSize: 11)),
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -531,7 +536,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                       visualDensity: VisualDensity.compact,
                     ),
                     icon: const Icon(Icons.map, size: 14),
-                    label: const Text('Map', style: TextStyle(fontSize: 11)),
+                    label: Text(context.l10n.nearbyMap, style: const TextStyle(fontSize: 11)),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -552,7 +557,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                       visualDensity: VisualDensity.compact,
                     ),
                     icon: const Icon(Icons.route_rounded, size: 14),
-                    label: const Text('Preview & AR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    label: Text(context.l10n.nearbyPreviewAr, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                     onPressed: () => _openRoutePreview(lm),
                   ),
                 ],
@@ -595,13 +600,20 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
             Icon(Icons.explore_off, size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
-              'No landmarks found within ${_selectedRadiusKm != null ? "${_selectedRadiusKm!.toInt()} km" : "range"} of $_locationName',
+              context.l10n.nearbyEmptyTitle(
+                _selectedRadiusKm != null
+                    ? context.l10n.nearbyRadiusKm(_selectedRadiusKm!.toInt())
+                    : context.l10n.nearbyAnyDistance,
+                _isGpsLocation
+                    ? context.l10n.nearbyMyLocation(LocationService.currentLocationName)
+                    : _locationName,
+              ),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
-              'Try expanding the distance radius or switch to a major historic city like Lalibela, Gondar, or Aksum.',
+              context.l10n.nearbyEmptyHint,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
@@ -622,7 +634,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                       _recalculateNearby();
                     });
                   },
-                  child: const Text('Show All Landmarks'),
+                  child: Text(context.l10n.nearbyShowAll),
                 ),
                 OutlinedButton(
                   onPressed: () {
@@ -635,7 +647,7 @@ class _NearbyLandmarksPageState extends State<NearbyLandmarksPage> {
                       _recalculateNearby();
                     });
                   },
-                  child: const Text('Explore Lalibela'),
+                  child: Text(context.l10n.nearbyExploreLalibela),
                 ),
               ],
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/landmark.dart';
 import '../models/review.dart';
 import '../models/user_interaction.dart';
@@ -441,7 +442,7 @@ class LandmarkDetailPage extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.hiking_rounded),
-                label: const Text('Book a Local Tour Guide', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(context.l10n.landmarkBookGuide, style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             const SizedBox(height: 14),
             Row(
@@ -452,7 +453,7 @@ class LandmarkDetailPage extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: () => AddToTripSheet.show(context, landmark),
                     icon: const Icon(Icons.calendar_month_outlined),
-                    label: const Text('Add to Trip'),
+                    label: Text(context.l10n.landmarkAddToTrip),
                   ),
                 ),
               ],

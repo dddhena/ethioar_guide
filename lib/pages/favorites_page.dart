@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/landmark.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
@@ -46,7 +47,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
     return Scaffold(
       backgroundColor: EthioColors.cream,
       appBar: AppBar(
-        title: const Text('Favorites ❤️'),
+        title: Text(context.l10n.favoritesTitleEmoji),
         actions: const [NotificationBellButton(color: EthioColors.charcoal)],
       ),
       body: _loading
@@ -55,13 +56,13 @@ class _FavoritesPageState extends State<FavoritesPage> {
               onRefresh: _load,
               child: _favorites.isEmpty
                   ? ListView(
-                      children: const [
-                        SizedBox(height: 80),
-                        Icon(Icons.favorite_border, size: 64, color: EthioColors.muted),
-                        SizedBox(height: 16),
-                        Center(child: Text('No saved places yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
-                        SizedBox(height: 8),
-                        Center(child: Text('Tap the heart on any place to save it here', style: TextStyle(color: EthioColors.muted))),
+                      children: [
+                        const SizedBox(height: 80),
+                        const Icon(Icons.favorite_border, size: 64, color: EthioColors.muted),
+                        const SizedBox(height: 16),
+                        Center(child: Text(context.l10n.favoritesEmpty, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
+                        const SizedBox(height: 8),
+                        Center(child: Text(context.l10n.favoritesEmptyHint, style: const TextStyle(color: EthioColors.muted))),
                       ],
                     )
                   : ListView.separated(

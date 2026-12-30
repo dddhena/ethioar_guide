@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../config/api_config.dart';
 import '../../models/service_provider.dart';
 import '../../models/provider_service.dart';
@@ -55,7 +56,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   final TextEditingController _paymentPhoneCtrl = TextEditingController();
 
   // Step 4 & 5 Processing / Result
-  String _processingStatusText = 'Initiating transaction...';
+  String _processingStatusText = '';
   bool _submittingRequest = false;
   bool _isRequestSubmitted = false;
   bool _paymentSuccess = false;
@@ -141,7 +142,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   Future<void> _submitReservationRequest() async {
     final user = _auth.currentUser;
     if (user == null) {
-      SnackbarHelper.show(context, 'Please log in to submit a reservation request.');
+      SnackbarHelper.show(context, context.l10n.bkLoginToSubmit);
       return;
     }
 
@@ -194,7 +195,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _submittingRequest = false);
-      SnackbarHelper.show(context, 'Could not submit reservation request: $e');
+      SnackbarHelper.show(context, context.l10n.bkSubmitFailed('$e'));
     }
   }
 
@@ -205,15 +206,16 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
   Future<void> _processPayment() async {
     final phone = _paymentPhoneCtrl.text.trim();
     if (phone.isEmpty && _selectedMethod == 'cbe_birr') {
-      SnackbarHelper.show(context, 'Please enter your phone number for CBE Birr.');
+      SnackbarHelper.show(context, context.l10n.bkEnterPhoneCbe);
       return;
     }
 
     setState(() {
       _currentStep = 3;
       _processingStatusText = _selectedMethod == 'chapa'
-          ? 'Connecting to Chapa ${ApiConfig.isChapaSandbox ? "Test" : "Live"} Gateway...'
-          : 'Connecting to Payment Gateway...';
+          ? context.l10n.bkConnectingChapa(
+              ApiConfig.isChapaSandbox ? context.l10n.bkModeTest : context.l10n.bkModeLive)
+          : context.l10n.bkConnectingGateway;
       _errorMessage = null;
     });
 
@@ -228,15 +230,15 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               : 'guest@ethioar.guide',
           firstName: _touristNameCtrl.text.trim().isNotEmpty
               ? _touristNameCtrl.text.trim().split(' ').first
-              : 'Guest',
+              : context.l10n.bkGuest,
           lastName: _touristNameCtrl.text.trim().split(' ').length > 1
               ? _touristNameCtrl.text.trim().split(' ').sublist(1).join(' ')
               : null,
           phone: phone.isNotEmpty ? phone : null,
           txRef: txRef,
-          title: 'Booking: $_serviceLabel',
+          title: context.l10n.bkBookingTitle(_serviceLabel),
           description:
-              'Payment for $_serviceLabel at ${widget.provider.businessName}',
+              context.l10n.bkPaymentFor(_serviceLabel, widget.provider.businessName),
         );
 
         if (!mounted) return;
@@ -250,7 +252,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
         }
 
         setState(() {
-          _processingStatusText = 'Complete payment in Chapa secure checkout...';
+          _processingStatusText = context.l10n.bkCompleteChapa;
         });
 
         final paid = await Navigator.of(context).push<bool>(
@@ -264,13 +266,13 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           setState(() {
             _paymentSuccess = false;
             _currentStep = 4;
-            _errorMessage = 'Payment was cancelled before completion.';
+            _errorMessage = context.l10n.bookingPaymentCancelled;
           });
           return;
         }
 
         setState(() {
-          _processingStatusText = 'Verifying transaction with Chapa...';
+          _processingStatusText = context.l10n.bkVerifyingChapa;
         });
 
         final verify = await PaymentService().verifyChapaTransaction(txRef);
@@ -280,7 +282,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             _paymentSuccess = false;
             _currentStep = 4;
             _errorMessage =
-                'Chapa payment was not completed (${verify.status}). ${verify.message}';
+                context.l10n.bkChapaNotCompleted(verify.status, verify.message);
           });
           return;
         }
@@ -294,7 +296,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
       if (!mounted) return;
       setState(() {
-        _processingStatusText = 'Verifying transaction with gateway...';
+        _processingStatusText = context.l10n.bkVerifyingGateway;
       });
 
       await Future.delayed(const Duration(milliseconds: 900));
@@ -417,7 +419,10 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${_allServiceItems.length} option${_allServiceItems.length == 1 ? '' : 's'} • ${_baseUnitPrice.toStringAsFixed(0)} ETB base',
+                          context.l10n.bkOptionsBase(
+                            _allServiceItems.length,
+                            _baseUnitPrice.toStringAsFixed(0),
+                          ),
                           style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                         ),
                       ],
@@ -430,12 +435,12 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           const SizedBox(height: 16),
 
           // Tourist Contact Form
-          const Text('1. Tourist Information', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          Text(context.l10n.bkStep1, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 10),
           TextFormField(
             controller: _touristNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Full Name *',
+            decoration: InputDecoration(
+              labelText: context.l10n.bkFullName,
               prefixIcon: Icon(Icons.person),
               border: OutlineInputBorder(),
             ),
@@ -447,8 +452,8 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 child: TextFormField(
                   controller: _touristPhoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.authPhoneNumber,
                     prefixIcon: Icon(Icons.phone),
                     border: OutlineInputBorder(),
                   ),
@@ -459,8 +464,8 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 child: TextFormField(
                   controller: _touristEmailCtrl,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Address',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.authEmailAddress,
                     prefixIcon: Icon(Icons.email),
                     border: OutlineInputBorder(),
                   ),
@@ -471,14 +476,14 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           const SizedBox(height: 20),
 
           // Booking schedule
-          const Text('2. Schedule & Guests', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          Text(context.l10n.bkStep2, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_today, size: 16),
-                  label: Text('Check-In: ${_formatDate(_checkInDate)}'),
+                  label: Text(context.l10n.bkCheckIn(_formatDate(_checkInDate))),
                   onPressed: () async {
                     final picked = await showDatePicker(
                       context: context,
@@ -502,7 +507,9 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.event, size: 16),
-                    label: Text('Check-Out: ${_checkOutDate != null ? _formatDate(_checkOutDate!) : 'Pick'}'),
+                    label: Text(_checkOutDate != null
+                        ? context.l10n.bkCheckOut(_formatDate(_checkOutDate!))
+                        : context.l10n.bkCheckOutPick),
                     onPressed: () async {
                       final picked = await showDatePicker(
                         context: context,
@@ -524,7 +531,9 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                widget.provider.businessType == 'hotel' ? 'Number of Guests:' : 'Quantity / Guests:',
+                widget.provider.businessType == 'hotel'
+                    ? context.l10n.bkGuestsLabel
+                    : context.l10n.bkQuantityLabel,
                 style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
               ),
               Row(
@@ -546,8 +555,8 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
           TextFormField(
             controller: _specialRequestsCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Special Requests / Notes (Optional)',
+            decoration: InputDecoration(
+              labelText: context.l10n.bkSpecialRequests,
               prefixIcon: Icon(Icons.notes),
               border: OutlineInputBorder(),
             ),
@@ -563,12 +572,12 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             ),
             onPressed: () {
               if (_touristNameCtrl.text.trim().isEmpty) {
-                SnackbarHelper.show(context, 'Please enter your name.');
+                SnackbarHelper.show(context, context.l10n.bkEnterName);
                 return;
               }
               setState(() => _currentStep = 1);
             },
-            child: const Text('Review Booking Summary →', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text(context.l10n.bkReviewSummary, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -593,22 +602,22 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                     children: [
                       Icon(Icons.receipt_long, color: Colors.teal.shade800),
                       const SizedBox(width: 8),
-                      const Text('Booking Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text(context.l10n.bkSummaryTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     ],
                   ),
                   const Divider(height: 24),
-                  _summaryRow('Service', _serviceLabel),
-                  _summaryRow('Provider', widget.provider.businessName),
-                  _summaryRow('Tourist Name', _touristNameCtrl.text.trim()),
-                  _summaryRow('Dates', widget.provider.businessType == 'hotel'
-                      ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)} ($_nights night${_nights == 1 ? '' : 's'})'
+                  _summaryRow(context.l10n.bkSumService, _serviceLabel),
+                  _summaryRow(context.l10n.providerLabel, widget.provider.businessName),
+                  _summaryRow(context.l10n.bkSumTourist, _touristNameCtrl.text.trim()),
+                  _summaryRow(context.l10n.bkSumDates, widget.provider.businessType == 'hotel'
+                      ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)} (${context.l10n.bkNights(_nights)})'
                       : _formatDate(_checkInDate)),
-                  _summaryRow('Guests', '$_guests guest${_guests == 1 ? '' : 's'}'),
+                  _summaryRow(context.l10n.bkSumGuests, context.l10n.bkGuestsCount(_guests)),
                   if (_specialRequestsCtrl.text.trim().isNotEmpty)
-                    _summaryRow('Special Note', _specialRequestsCtrl.text.trim()),
+                    _summaryRow(context.l10n.bkSumSpecialNote, _specialRequestsCtrl.text.trim()),
                   const Divider(height: 24),
-                  _summaryRow('Base Price', '${_baseUnitPrice.toStringAsFixed(2)} ETB'),
-                  _summaryRow('Service Fee (5%)', '${(_calculatedTotal * 0.05).toStringAsFixed(2)} ETB'),
+                  _summaryRow(context.l10n.bkSumBasePrice, '${_baseUnitPrice.toStringAsFixed(2)} ETB'),
+                  _summaryRow(context.l10n.bkSumServiceFee, '${(_calculatedTotal * 0.05).toStringAsFixed(2)} ETB'),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -619,7 +628,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total to Pay:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.teal)),
+                        Text(context.l10n.bkTotalToPay, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.teal)),
                         Text(
                           '${_calculatedTotal.toStringAsFixed(2)} ETB',
                           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Colors.teal.shade900),
@@ -638,7 +647,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _currentStep = 0),
-                  child: const Text('← Back'),
+                  child: Text(context.l10n.bkBack),
                 ),
               ),
               const SizedBox(width: 12),
@@ -660,7 +669,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                       : const Icon(Icons.send_rounded, size: 18),
                   onPressed: _submittingRequest ? null : _submitReservationRequest,
                   label: Text(
-                    _submittingRequest ? 'Submitting Request...' : 'Send Reservation Request',
+                    _submittingRequest ? context.l10n.bkSubmitting : context.l10n.bkSendRequest,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -698,27 +707,27 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Select Payment Gateway', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          Text(context.l10n.bkSelectGateway, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           const SizedBox(height: 4),
-          Text('Secure checkout powered by Chapa — cards, Telebirr, CBE Birr & bank transfers:', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+          Text(context.l10n.bkGatewaySecure, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
           const SizedBox(height: 14),
 
           // 1. Chapa (primary gateway)
           _paymentMethodTile(
             id: 'chapa',
             title: 'Chapa',
-            subtitle: 'Cards, Telebirr, CBE Birr & Bank Transfer — secure checkout',
+            subtitle: context.l10n.bkChapaSubtitle,
             icon: Icons.bolt,
             iconColor: Colors.teal.shade700,
             bgColor: Colors.teal.shade50,
-            badge: isChapaSandbox ? '🧪 Test Mode' : '🟢 Live',
+            badge: isChapaSandbox ? context.l10n.bkBadgeTest : context.l10n.bkBadgeLive,
           ),
 
           // 2. CBE Birr
           _paymentMethodTile(
             id: 'cbe_birr',
             title: 'CBE Birr',
-            subtitle: 'Commercial Bank of Ethiopia',
+            subtitle: context.l10n.bkCbeSubtitle,
             icon: Icons.account_balance,
             iconColor: Colors.purple.shade700,
             bgColor: Colors.purple.shade50,
@@ -727,8 +736,8 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           // 3. Card
           _paymentMethodTile(
             id: 'card',
-            title: 'Debit / Credit Card',
-            subtitle: 'Visa, Mastercard & Local Bank Cards',
+            title: context.l10n.bkCardTitle,
+            subtitle: context.l10n.bkCardSubtitle,
             icon: Icons.credit_card,
             iconColor: Colors.orange.shade700,
             bgColor: Colors.orange.shade50,
@@ -738,19 +747,19 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
 
           // Phone input (only needed for CBE Birr)
           if (_selectedMethod == 'cbe_birr') ...[
-            const Text(
-              'CBE Birr Mobile Number:',
+            Text(
+              context.l10n.bkCbeNumber,
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _paymentPhoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.phone_android),
-                hintText: '09XXXXXXXX',
+                hintText: context.l10n.bkPhoneHint,
                 border: OutlineInputBorder(),
-                helperText: 'You will receive a payment prompt on this number',
+                helperText: context.l10n.bkCbeHelper,
               ),
             ),
             const SizedBox(height: 20),
@@ -762,7 +771,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => setState(() => _currentStep = 1),
-                    child: const Text('← Review'),
+                    child: Text(context.l10n.bkReview),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -778,7 +787,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   ),
                   icon: const Icon(Icons.lock),
                   label: Text(
-                    'Pay ${_calculatedTotal.toStringAsFixed(0)} ETB Now',
+                    context.l10n.bkPayNow(_calculatedTotal.toStringAsFixed(0)),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   onPressed: _processPayment,
@@ -864,12 +873,14 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             const CircularProgressIndicator(strokeWidth: 4),
             const SizedBox(height: 24),
             Text(
-              'Processing Payment...',
+              context.l10n.bkProcessingPayment,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.teal.shade900),
             ),
             const SizedBox(height: 12),
             Text(
-              _processingStatusText,
+              _processingStatusText.isEmpty
+                  ? context.l10n.bkInitiating
+                  : _processingStatusText,
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
             ),
@@ -887,7 +898,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Please keep this window open while the transaction is being verified.',
+                      context.l10n.bkKeepOpen,
                       style: TextStyle(color: Colors.amber.shade900, fontSize: 12),
                     ),
                   ),
@@ -918,14 +929,14 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 children: [
                   Icon(Icons.mark_email_read_outlined, size: 64, color: Colors.teal.shade700),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Reservation Request Sent!',
+                  Text(
+                    context.l10n.bkRequestSent,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.teal),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Your request for $_serviceLabel at ${widget.provider.businessName} is waiting for provider acceptance. Once accepted, you can pay in My Reservations to unlock your single-use QR Pass.',
+                    context.l10n.bkRequestWaiting(_serviceLabel, widget.provider.businessName),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: Colors.teal.shade900),
                   ),
@@ -941,15 +952,15 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Request Summary', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(context.l10n.bkRequestSummary, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     const Divider(height: 20),
-                    _summaryRow('Request ID', _createdReservationId),
-                    _summaryRow('Service', _serviceLabel),
-                    _summaryRow('Dates', widget.provider.businessType == 'hotel' && _checkOutDate != null
+                    _summaryRow(context.l10n.bkSumRequestId, _createdReservationId),
+                    _summaryRow(context.l10n.bkSumService, _serviceLabel),
+                    _summaryRow(context.l10n.bkSumDates, widget.provider.businessType == 'hotel' && _checkOutDate != null
                         ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)}'
                         : _formatDate(_checkInDate)),
-                    _summaryRow('Estimated Total', '${_calculatedTotal.toStringAsFixed(0)} ETB'),
-                    _summaryRow('Status', 'Pending Provider Acceptance'),
+                    _summaryRow(context.l10n.bkSumEstimated, '${_calculatedTotal.toStringAsFixed(0)} ETB'),
+                    _summaryRow(context.l10n.bkSumStatus, context.l10n.bkSumPending),
                   ],
                 ),
               ),
@@ -963,7 +974,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               icon: const Icon(Icons.bookmark_border),
-              label: const Text('View in My Reservations', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              label: Text(context.l10n.bkViewReservations, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               onPressed: () {
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute(builder: (_) => const MyReservationsPage()),
@@ -973,7 +984,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
             const SizedBox(height: 10),
             OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Done & Return to Provider'),
+              child: Text(context.l10n.bkDoneReturn),
             ),
           ],
         ),
@@ -997,10 +1008,10 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 child: Icon(Icons.error_outline, size: 64, color: Colors.red.shade700),
               ),
               const SizedBox(height: 18),
-              const Text('Payment Failed', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.red)),
+              Text(context.l10n.bkPaymentFailed, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.red)),
               const SizedBox(height: 10),
               Text(
-                _errorMessage ?? 'Your transaction could not be completed. Please try again.',
+                _errorMessage ?? context.l10n.bkTxnFailed,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
               ),
@@ -1014,13 +1025,13 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 icon: const Icon(Icons.refresh),
-                label: const Text('Try Again', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                label: Text(context.l10n.bkTryAgain, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 onPressed: () => setState(() => _currentStep = 2),
               ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel and Return'),
+                child: Text(context.l10n.bkCancelReturn),
               ),
             ],
           ),
@@ -1044,14 +1055,14 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               children: [
                 Icon(Icons.check_circle, size: 64, color: Colors.green.shade700),
                 const SizedBox(height: 12),
-                const Text(
-                  'Payment & Booking Successful!',
+                Text(
+                  context.l10n.bkSuccessTitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.green),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Your reservation request has been submitted to ${widget.provider.businessName}.',
+                  context.l10n.bkSuccessBody(widget.provider.businessName),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: Colors.green.shade900),
                 ),
@@ -1069,14 +1080,14 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Payment Receipt', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text(context.l10n.bkReceiptTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const Divider(height: 20),
-                  _summaryRow('Transaction ID', _transactionId),
-                  if (_createdPaymentId.isNotEmpty) _summaryRow('Payment ID', _createdPaymentId),
-                  _summaryRow('Method', _selectedMethod == 'chapa' ? 'Chapa' : _selectedMethod.toUpperCase()),
-                  _summaryRow('Amount Paid', '${_calculatedTotal.toStringAsFixed(2)} ETB'),
-                  _summaryRow('Status', 'PAID / CONFIRMED'),
-                  _summaryRow('QR Entry Pass', 'Active (Single-Use)'),
+                  _summaryRow(context.l10n.bkSumTxnId, _transactionId),
+                  if (_createdPaymentId.isNotEmpty) _summaryRow(context.l10n.bkSumPaymentId, _createdPaymentId),
+                  _summaryRow(context.l10n.bkSumMethod, _selectedMethod == 'chapa' ? 'Chapa' : _selectedMethod.toUpperCase()),
+                  _summaryRow(context.l10n.bkSumAmountPaid, '${_calculatedTotal.toStringAsFixed(2)} ETB'),
+                  _summaryRow(context.l10n.bkSumStatus, context.l10n.bkStatusPaid),
+                  _summaryRow(context.l10n.bkSumQrPass, context.l10n.bkQrActive),
                 ],
               ),
             ),
@@ -1092,7 +1103,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(Icons.qr_code_rounded),
-            label: const Text('View QR Entry Pass', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            label: Text(context.l10n.bkViewQrPass, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             onPressed: () {
               final token = _createdQrToken.isNotEmpty
                   ? _createdQrToken
@@ -1106,10 +1117,10 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
                 dateLabel: widget.provider.businessType == 'hotel' && _checkOutDate != null
                     ? '${_formatDate(_checkInDate)} - ${_formatDate(_checkOutDate!)}'
                     : _formatDate(_checkInDate),
-                guestsLabel: '$_guests People',
+                guestsLabel: context.l10n.bkGuestsPeople(_guests),
                 isUsed: false,
-                headerLabel: 'RESERVATION ENTRY PASS',
-                providerLabel: 'Provider',
+                headerLabel: context.l10n.reservationEntryPass,
+                providerLabel: context.l10n.providerLabel,
                 amountLabel: '${_calculatedTotal.toStringAsFixed(0)} ETB',
               );
             },
@@ -1124,7 +1135,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(Icons.bookmark_border),
-            label: const Text('View in My Reservations', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            label: Text(context.l10n.bkViewReservations, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             onPressed: () {
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(builder: (_) => const MyReservationsPage()),
@@ -1134,7 +1145,7 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
+            child: Text(context.l10n.bkDone),
           ),
         ],
       ),
@@ -1146,26 +1157,26 @@ class _BookingPaymentFlowPageState extends State<BookingPaymentFlowPage> {
     String stepTitle;
     switch (_currentStep) {
       case 0:
-        stepTitle = '1. Booking Details';
+        stepTitle = context.l10n.bkStepTitle1;
         break;
       case 1:
-        stepTitle = '2. Review Booking';
+        stepTitle = context.l10n.bkStepTitle2;
         break;
       case 2:
-        stepTitle = '3. Choose Payment';
+        stepTitle = context.l10n.bkStep3;
         break;
       case 3:
-        stepTitle = 'Processing Payment';
+        stepTitle = context.l10n.bkStepProcessing;
         break;
       case 4:
         stepTitle = _isRequestSubmitted
-            ? 'Request Submitted'
+            ? context.l10n.bkStepSubmitted
             : _paymentSuccess
-                ? 'Booking Confirmed'
-                : 'Payment Failed';
+                ? context.l10n.bkStepConfirmed
+                : context.l10n.bkStepFailed;
         break;
       default:
-        stepTitle = 'Book Service';
+        stepTitle = context.l10n.bkStepBook;
     }
 
     return AppScaffold(

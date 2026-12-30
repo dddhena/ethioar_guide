@@ -333,12 +333,14 @@ class GuideService {
     });
 
     String refundNote = '';
+    String refundOutcome = '';
     if (b.isPaid) {
       final outcome = await PaymentService().refundPaymentsForBooking(
         bookingId,
         reason: 'Tourist cancelled tour booking: ${b.tourName}',
       );
-      refundNote = outcome == 'refunded'
+      refundOutcome = outcome == 'refunded' ? 'refunded' : 'refund_pending';
+      refundNote = refundOutcome == 'refunded'
           ? ' Your payment of ${b.formattedTotal} was refunded.'
           : ' Your refund of ${b.formattedTotal} is being processed.';
     }
@@ -361,7 +363,7 @@ class GuideService {
       }
     } catch (_) {}
 
-    return refundNote;
+    return refundOutcome;
   }
 
   /// Step 3 of workflow: Tourist pays for the accepted tour and receives a single-use QR Pass.

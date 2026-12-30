@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/service_provider.dart';
 import '../../services/service_provider_service.dart';
 import '../../widgets/app_scaffold.dart';
@@ -22,12 +23,12 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
   bool _loading = true;
   List<ServiceProvider> _providers = [];
 
-  final List<Map<String, String>> _categories = [
-    {'id': 'all', 'label': '🌟 All Services', 'type': 'all'},
-    {'id': 'hotel', 'label': '🏨 Hotels & Resorts', 'type': 'hotel'},
-    {'id': 'restaurant', 'label': '🍽️ Restaurants', 'type': 'restaurant'},
-    {'id': 'transport', 'label': '🚗 Transport & 4WD', 'type': 'transport'},
-  ];
+  List<Map<String, String>> _categories(BuildContext context) => [
+        {'id': 'all', 'label': '🌟 ${context.l10n.catAllServices}', 'type': 'all'},
+        {'id': 'hotel', 'label': '🏨 ${context.l10n.catHotels}', 'type': 'hotel'},
+        {'id': 'restaurant', 'label': '🍽️ ${context.l10n.catRestaurants}', 'type': 'restaurant'},
+        {'id': 'transport', 'label': '🚗 ${context.l10n.catTransport}', 'type': 'transport'},
+      ];
 
   @override
   void initState() {
@@ -64,11 +65,11 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Tourism Services & Stays',
+      title: context.l10n.providersListTitle,
       actions: [
         IconButton(
           icon: const Icon(Icons.bookmark_border),
-          tooltip: 'My Reservations',
+          tooltip: context.l10n.reservationTitle,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const MyReservationsPage()),
           ),
@@ -87,11 +88,11 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${_filteredProviders.length} Providers Available',
+                  context.l10n.providersAvailable(_filteredProviders.length),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 Text(
-                  'Instant Booking Available',
+                  context.l10n.providersInstantBooking,
                   style: TextStyle(fontSize: 12, color: Colors.teal.shade700, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -118,7 +119,7 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
   Widget _buildSearchBar() {
     return TextField(
       decoration: InputDecoration(
-        hintText: 'Search hotels, restaurants, transport by name or city...',
+        hintText: context.l10n.providersSearchHint,
         prefixIcon: const Icon(Icons.search),
         filled: true,
         fillColor: Colors.grey.shade100,
@@ -136,7 +137,7 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: _categories.map((cat) {
+        children: _categories(context).map((cat) {
           final isSelected = _selectedCategory == cat['id'];
           return Padding(
             padding: const EdgeInsets.only(right: 8.0),
@@ -267,7 +268,7 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Opening: ${provider.openingHours}',
+                    context.l10n.providersOpening(provider.openingHours),
                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
                   ElevatedButton.icon(
@@ -278,7 +279,7 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.calendar_today, size: 14),
-                    label: const Text('View & Reserve', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: Text(context.l10n.providersViewReserve, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -305,13 +306,13 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
           children: [
             Icon(Icons.hotel_class_outlined, size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
-            const Text(
-              'No service providers match your search',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            Text(
+              context.l10n.providersEmptyTitle,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             Text(
-              'Try changing your category or search query.',
+              context.l10n.providersEmptyHint,
               style: TextStyle(color: Colors.grey.shade600),
             ),
             const SizedBox(height: 16),
@@ -323,7 +324,7 @@ class _ServiceProvidersListPageState extends State<ServiceProvidersListPage> {
                 });
                 _loadProviders();
               },
-              child: const Text('Reset Filters'),
+              child: Text(context.l10n.providersResetFilters),
             ),
           ],
         ),

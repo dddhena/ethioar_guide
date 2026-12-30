@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../l10n/l10n_context.dart';
 import '../services/firestore_service.dart';
 import '../services/auth_service.dart';
 import '../models/landmark.dart';
@@ -40,12 +41,12 @@ class _LandmarksPageState extends State<LandmarksPage> {
   Future<void> _delete(String id) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Confirm delete'),
-        content: const Text('Are you sure you want to delete this landmark?'),
+      builder: (ctx) => AlertDialog(
+        title: Text(context.l10n.confirmDeleteTitle),
+        content: Text(context.l10n.confirmDeleteLandmark),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(context.l10n.commonCancel)),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(context.l10n.commonDelete)),
         ],
       ),
     );
@@ -60,11 +61,11 @@ class _LandmarksPageState extends State<LandmarksPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Landmark Management'),
+        title: Text(context.l10n.landmarkManagement),
         actions: [
           IconButton(
             icon: const Icon(Icons.near_me),
-            tooltip: 'View Nearby Landmarks',
+            tooltip: context.l10n.viewNearbyLandmarks,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const NearbyLandmarksPage()),
             ),
@@ -80,7 +81,7 @@ class _LandmarksPageState extends State<LandmarksPage> {
                     padding: const EdgeInsets.all(8.0),
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.add),
-                      label: const Text('Add New Landmark'),
+                      label: Text(context.l10n.addNewLandmark),
                       onPressed: () async {
                         final res = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const AddLandmarkPage()));
                         if (res == true) await _load();
@@ -103,7 +104,7 @@ class _LandmarksPageState extends State<LandmarksPage> {
                               children: [
                                 IconButton(
                                   icon: const Icon(Icons.map),
-                                  tooltip: 'View on map',
+                                  tooltip: context.l10n.viewOnMap,
                                   onPressed: () {
                                     Navigator.of(context).push(MaterialPageRoute(
                                       builder: (_) => MapPickerPage(
@@ -116,7 +117,7 @@ class _LandmarksPageState extends State<LandmarksPage> {
                                 if (_role == 'admin') ...[
                                   IconButton(
                                     icon: const Icon(Icons.edit),
-                                    tooltip: 'Edit',
+                                    tooltip: context.l10n.commonEdit,
                                     onPressed: () async {
                                       final res = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AddLandmarkPage(landmark: lm, id: lm.id)));
                                       if (res == true) await _load();
@@ -124,7 +125,7 @@ class _LandmarksPageState extends State<LandmarksPage> {
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.delete),
-                                    tooltip: 'Delete',
+                                    tooltip: context.l10n.commonDelete,
                                     onPressed: () => _delete(lm.id),
                                   ),
                                 ],
