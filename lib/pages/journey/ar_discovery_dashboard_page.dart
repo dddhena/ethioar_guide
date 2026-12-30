@@ -5,7 +5,6 @@ import '../../services/session_service.dart';
 import '../../services/firestore_service.dart';
 import '../../services/journey_preference_service.dart';
 import '../../theme/ethio_theme.dart';
-import '../../l10n/l10n_context.dart';
 import '../../widgets/chat_icon_button.dart';
 import '../../widgets/emergency_sos_button.dart';
 import '../../widgets/ethio_brand_logo.dart';
@@ -337,12 +336,12 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _navIndex,
             onDestinationSelected: _onNavTap,
-            destinations: [
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: context.l10n.navHome),
-              NavigationDestination(icon: Icon(Icons.view_in_ar_outlined), selectedIcon: Icon(Icons.view_in_ar), label: context.l10n.navAr),
-              NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: context.l10n.navExplore),
-              NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: context.l10n.navAiGuide),
-              NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: context.l10n.navProfile),
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+              NavigationDestination(icon: Icon(Icons.view_in_ar_outlined), selectedIcon: Icon(Icons.view_in_ar), label: 'AR'),
+              NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Explore'),
+              NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'AI Guide'),
+              NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
             ],
           ),
         );

@@ -7,8 +7,6 @@ import 'theme/ethio_theme.dart';
 import 'services/journey_preference_service.dart';
 import 'services/location_service.dart';
 import 'services/theme_service.dart';
-import 'services/language_service.dart';
-import 'l10n/app_localizations.dart';
 import 'pages/login_page.dart';
 import 'pages/register_page.dart';
 import 'pages/journey/choose_journey_page.dart';
@@ -45,7 +43,6 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late Future<FirebaseApp> _initialization;
   final ThemeService _themeService = ThemeService();
-  final LanguageService _languageService = LanguageService();
 
   @override
   void initState() {
@@ -57,7 +54,6 @@ class _MyAppState extends State<MyApp> {
     });
     ApiConfig.initialize();
     _themeService.initialize();
-    _languageService.initialize();
     JourneyPreferenceService.instance.initialize();
     LocationService.getCurrentPositionWeb(); // Pre-warm location cache for instant availability across all pages
   }
@@ -65,14 +61,11 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_themeService, _languageService]),
+      listenable: _themeService,
       builder: (context, child) {
         return MaterialApp(
           navigatorKey: MyApp.navigatorKey,
           title: 'EthioAR Guide',
-          locale: _languageService.locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: buildEthioTheme(),
           darkTheme: buildEthioDarkTheme(),
           themeMode: _themeService.isDarkMode ? ThemeMode.dark : ThemeMode.light,

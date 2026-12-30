@@ -5,8 +5,6 @@ import '../../services/theme_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/session_service.dart';
 import '../../widgets/ethio_brand_logo.dart';
-import '../../widgets/language_toggle.dart';
-import '../../l10n/l10n_context.dart';
 import '../tourist_home_router.dart';
 import '../login_page.dart';
 import '../register_page.dart';
@@ -163,16 +161,16 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                               padding: const EdgeInsets.fromLTRB(20, 14, 14, 6),
                               child: Row(
                                 children: [
-                                  EthioBrandLockup(
+                                  const EthioBrandLockup(
                                     logoSize: 38,
-                                    subtitle: context.l10n.welcomeHeritageGuide,
+                                    subtitle: 'Heritage Guide',
                                   ),
                                   const Spacer(),
                                   _HeaderIconButton(
                                     icon: isDark
                                         ? Icons.light_mode_rounded
                                         : Icons.dark_mode_rounded,
-                                    tooltip: isDark ? context.l10n.welcomeSwitchToLight : context.l10n.welcomeSwitchToDark,
+                                    tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
                                     color: isDark ? EthioColors.goldBright : EthioColors.charcoal,
                                     bgColor: cardColor,
                                     borderColor: borderColor,
@@ -181,36 +179,12 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   const SizedBox(width: 8),
                                   _HeaderIconButton(
                                     icon: Icons.info_outline_rounded,
-                                    tooltip: context.l10n.welcomeAbout,
+                                    tooltip: 'About EthioAR Guide',
                                     color: textColor,
                                     bgColor: cardColor,
                                     borderColor: borderColor,
                                     onPressed: _showAboutDialog,
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          // Language switcher: visible before login so an
-                          // Amharic speaker can switch immediately.
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.language_rounded, size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    context.l10n.languageChoose,
-                                    style: TextStyle(
-                                      color: subtextColor,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  const LanguageToggle(),
                                 ],
                               ),
                             ),
@@ -251,7 +225,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              context.l10n.welcomeBack(_currentUserName ?? context.l10n.welcomeTraveler),
+                                              'Welcome back, ${_currentUserName ?? 'Traveler'}!',
                                               style: const TextStyle(
                                                 color: Colors.white,
                                                 fontWeight: FontWeight.w700,
@@ -260,7 +234,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              _currentUserEmail ?? context.l10n.welcomeActiveSession,
+                                              _currentUserEmail ?? 'Active session verified',
                                               style: const TextStyle(color: Colors.white70, fontSize: 12),
                                             ),
                                           ],
@@ -274,11 +248,11 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                         ),
                                         onPressed: _resumeSession,
-                                        child: Text(context.l10n.commonContinue, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                        child: const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
                                       ),
                                       const SizedBox(width: 4),
                                       IconButton(
-                                        tooltip: context.l10n.welcomeLogOut,
+                                        tooltip: 'Log Out',
                                         icon: const Icon(Icons.logout_rounded, color: Colors.white70, size: 20),
                                         onPressed: _signOutNow,
                                       ),
