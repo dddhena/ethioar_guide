@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../l10n/l10n_context.dart';
 import '../../utils/kiri_3d_model_utils.dart';
 import '../../utils/web_helpers.dart';
 import 'kiri_3d_web_frame.dart';
@@ -107,7 +108,7 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
                   _isLoading = false;
                   _loadError = error.description.isNotEmpty
                       ? error.description
-                      : 'Unable to load 3D scene from KIRI Engine link.';
+                      : l10nStatic.k3dLoadFail;
                 });
               }
             },
@@ -190,8 +191,8 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
                   const SizedBox(height: 12),
                   Text(
                     Kiri3DModelUtils.isKiriEngineUrl(resolvedUrl)
-                        ? 'Loading real 3D scan from KIRI Engine...'
-                        : 'Loading 3D model...',
+                        ? context.l10n.k3dLoadingKiri
+                        : context.l10n.k3dLoadingModel,
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -241,8 +242,8 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
               const SizedBox(height: 14),
               Text(
                 isInvalid
-                    ? 'Invalid KIRI Engine 3D Link'
-                    : 'No KIRI Engine 3D Scan Linked Yet',
+                    ? context.l10n.k3dInvalidLink
+                    : context.l10n.k3dNoLink,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Colors.white,
@@ -253,8 +254,8 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
               const SizedBox(height: 8),
               Text(
                 isInvalid
-                    ? 'The attached link ("$rawUrl") is not a valid web or .glb URL. Paste your KIRI Engine share link or .glb export URL.'
-                    : 'Capture this landmark with KIRI Engine, copy its 3D share link (or export .glb URL), and attach it to view the real 3D model here.',
+                    ? context.l10n.k3dInvalidBody(rawUrl)
+                    : context.l10n.k3dEmptyBody,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.45),
               ),
@@ -269,9 +270,9 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
                   ),
                   onPressed: widget.onConfigureLink,
                   icon: const Icon(Icons.add_link_rounded, size: 18),
-                  label: const Text(
-                    'Attach KIRI Engine 3D Link',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  label: Text(
+                    context.l10n.k3dAttach,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -299,9 +300,9 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
             children: [
               const Icon(Icons.cloud_off_rounded, color: Colors.redAccent, size: 36),
               const SizedBox(height: 12),
-              const Text(
-                'Could Not Load KIRI Engine 3D View',
-                style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+              Text(
+                context.l10n.k3dLoadFailTitle,
+                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
               Text(
@@ -318,13 +319,13 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
                   ElevatedButton.icon(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Retry'),
+                    label: Text(context.l10n.commonRetry),
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.amberAccent),
                     onPressed: () => openWebUrl(url),
                     icon: const Icon(Icons.open_in_new, size: 18),
-                    label: const Text('Open in Browser'),
+                    label: Text(context.l10n.k3dOpenBrowser),
                   ),
                 ],
               ),
@@ -359,8 +360,8 @@ class _Kiri3dViewerState extends State<Kiri3dViewer> {
               const SizedBox(height: 6),
               Text(
                 sourceType == Kiri3dSourceType.directGlbModel
-                    ? 'Direct .GLB/.GLTF 3D model linked'
-                    : 'KIRI Engine 3D view linked',
+                    ? context.l10n.k3dGlbLinked
+                    : context.l10n.k3dKiriLinked,
                 style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
               ),
               const SizedBox(height: 6),

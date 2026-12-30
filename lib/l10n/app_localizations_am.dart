@@ -2231,4 +2231,667 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get catNearbyAr => 'አቅራቢ AR';
+
+  @override
+  String get exTabInfo => 'የመልከት መረጃ';
+
+  @override
+  String get exTabAudio => 'የድምጽ መመሪያ';
+
+  @override
+  String get exTabAr => 'የAR ልምድ';
+
+  @override
+  String get exTabGallery => 'የቦታ ስዕል ማውጫ';
+
+  @override
+  String get exTabNearby => 'አቅራቢ አገልግሎቶች';
+
+  @override
+  String exHistoryOf(String name) {
+    return 'የ$name ታሪክ';
+  }
+
+  @override
+  String get exVerifiedAdmin => 'በቦታ አስተዳዳሪ ተረጋግጧል';
+
+  @override
+  String get exWelcomeOverview => 'እንኳን ደህና መጡ እና አጠቃላይ እይታ';
+
+  @override
+  String get exPlanVisit => 'ጉብኝትዎን ያቅዱ';
+
+  @override
+  String get exPracticalInfo => 'ተግባራዊ መረጃ';
+
+  @override
+  String get exScanMarker => 'የታሪካዊ ምልክት / ሰሌዳ ይቃኙ';
+
+  @override
+  String get exScanMarkerSub =>
+      'የምልክት፣ የተቀመጠ ጽሑፍ፣ የበር ወይም የሀውልያ ዝርዝርን ፎቶ ይውሰዱ ለመለየት እና ማብራሪያ ለመስማት።';
+
+  @override
+  String get exScanCamera => 'በካሜራ ይቃኙ';
+
+  @override
+  String get exChoosePhoto => 'የሰሌዳ / ሀውልያ ፎቶ ይምረጡ';
+
+  @override
+  String get exLoginToPost => 'ፎቶዎችን በቦታ ስዕል ማውጫ ለመለጠፍ እባክዎ ይግቡ።';
+
+  @override
+  String get exCameraUnavailable =>
+      'ካሜራ በዚህ መሣሪያ አይገኝም። በምትኩ የፎቶ ማውጫዎን እየከፈትኩ ነው።';
+
+  @override
+  String exPickFailed(String error) {
+    return 'ፎቶ መምረጥ አልተቻለም፦ $error';
+  }
+
+  @override
+  String get exGalleryAccess => 'የፎቶ ማውጫን መድረስ አልተቻለም።';
+
+  @override
+  String exPostPhotoTitle(String name) {
+    return 'ፎቶን ወደ $name ይለጥፉ';
+  }
+
+  @override
+  String exPostPhotoTo(Object name) {
+    return 'ፎቶዎን በ$name ያስገቡ';
+  }
+
+  @override
+  String get exCaptionLabel => 'መግለጫ ወይም ያስታውሳል (አማራጭ)';
+
+  @override
+  String get exCaptionHint => 'ለምሳሌ፦ ከግቢው የፀሐይ ስወላጅ እይታ';
+
+  @override
+  String get exPostPhoto => 'ፎቶ ይለጥፉ';
+
+  @override
+  String exDefaultCaption(String name) {
+    return '$nameን ጎብኝቷል';
+  }
+
+  @override
+  String exPhotoPosted(String name) {
+    return 'ፎቶው ወደ $name ስዕል ማውጫ ተለጥፏል!';
+  }
+
+  @override
+  String exPhotoSavedLocal(String name) {
+    return 'ፎቶው በዚህ መሣሪያ ላይ ወደ $name ስዕል ማውጫ ተቀምጧል!';
+  }
+
+  @override
+  String exUploadFailed(String error) {
+    return 'ፎቶ መስቀል አልተቻለም፦ $error';
+  }
+
+  @override
+  String get exListen => 'ያዳምጡ';
+
+  @override
+  String get exEraType => 'ዘመን / አይነት';
+
+  @override
+  String get exEntryFee => 'የመግቢያ ክፍያ';
+
+  @override
+  String get exRating => 'ደረጃ';
+
+  @override
+  String exNearbyCount(int count) {
+    return 'አቅራቢ ሆቴሎች፣ ምግብ ቤቶች እና ትራንስፖርት ($count)';
+  }
+
+  @override
+  String get exNearbySubAr => 'እዚህ አቅራቢ አገልግሎቶችን ደረጃ ደረጃ በAR መመሪያ ይመልከቱ።';
+
+  @override
+  String get exNearbySubMap =>
+      'እዚህ አቅራቢ ሆቴሎችን፣ ምግብ ቤቶችን እና ትራንስፖርትን በካርታ መንገድ ይመልከቱ።';
+
+  @override
+  String get exHighlights => 'ቁልፍ ነጥቦች እና የቦታ ዝርዝሮች';
+
+  @override
+  String get exInfoHeader => 'የመልከት መረጃ';
+
+  @override
+  String get exRealTimeAudio => 'በቀጥታ የድምጽ መመሪያ';
+
+  @override
+  String get exPlaying => 'በመጫወት ላይ';
+
+  @override
+  String get exPaused => 'ቆሟል';
+
+  @override
+  String get exReady => 'ዝግጁ';
+
+  @override
+  String get exPause => 'አቁም';
+
+  @override
+  String get exResume => 'ቀጥል';
+
+  @override
+  String get exPlayNarration => 'መመሪያ ያጫውቱ';
+
+  @override
+  String get exUnmute => 'ድምጽ ክፈት';
+
+  @override
+  String get exMute => 'ድምጽ ዝጋ';
+
+  @override
+  String get exFullTranscript => 'ሙሉ የድምጽ ቅጂ';
+
+  @override
+  String get exKeyHighlights => 'ዋና የቦታ ልዩ ነጥቦች';
+
+  @override
+  String get exGuidedTour => 'የታሪክ መመሪያ ጉዞ';
+
+  @override
+  String get exPlayAll => 'ሁሉንም ያጫውቱ';
+
+  @override
+  String get exChaptersHint => 'የሚታዩ ምዕራፎች — ታሪካቸውን ለመስማት ማንኛውንም ምዕራፍ ይንኩ።';
+
+  @override
+  String get exRestart => 'እንደገና ጀምር';
+
+  @override
+  String get exAiVideo => 'የAI ታሪክ ቪዲዮ';
+
+  @override
+  String get exAiVideoSub => 'የኮምፒውተር የሰርቶ የቲኒማ እይታ የዚህ ቦታ';
+
+  @override
+  String get exAiVisualizing => 'AI ታሪኩን በሚያስል ላይ ነው… (ጥቂት ደቂቃዎች ሊወስድ ይችላል)';
+
+  @override
+  String get exWatchAiVideo => 'የAI ታሪክ ቪዲዮ ይመልከቱ';
+
+  @override
+  String get exGenerateAiVideo => 'የAI ታሪክ ቪዲዮ ይፍጠሩ';
+
+  @override
+  String get exAiWebUnsupported =>
+      'የAI ታሪክ ቪዲዮዎች በAndroid/iOS መተግበሪያ ይገኛሉ (በድር ላይ አይደገፉም)።';
+
+  @override
+  String get exMarkerExplanation => 'የተቃኘ ምልክት / ሰሌዳ ማብራሪያ';
+
+  @override
+  String get exScan => 'በመቃኘት ላይ...';
+
+  @override
+  String get exMarker => 'ምልክት';
+
+  @override
+  String get exView3d => '3D እይታ';
+
+  @override
+  String get exArLens => 'የAR ሌንስ';
+
+  @override
+  String get exGalleryHint =>
+      'እዚህ የተነሱ ፎቶዎች በዚህ መልከት ህዝባዊ ስዕል ማውጫ ውስጥ በቀጥታ ይጋራሉ።';
+
+  @override
+  String get exUploading => 'በመስቀል ላይ...';
+
+  @override
+  String get exTakePostPhoto => 'ፎቶ ውሰድ እና ያስገባ';
+
+  @override
+  String get exGallery => 'ስዕል ማውጫ';
+
+  @override
+  String get exDeletePhoto => 'ፎቶ ሰርዝ';
+
+  @override
+  String exVisitorPhoto(String name) {
+    return 'የጎብኚ ፎቶ • $name';
+  }
+
+  @override
+  String exGalleryLoadError(String error) {
+    return 'የማህበረሰብ ስዕል ማውጫ መጫን አልተቻለም ($error)። ለመሞከር ይጎትቱ ወይም እንደገና ይክፈቱ።';
+  }
+
+  @override
+  String get exFirstPhoto => 'ፎቶ ለማጋራት የመጀመሪያው ይሁኑ!';
+
+  @override
+  String exFirstPhotoHint(String name) {
+    return 'ሲጎበኙ $name ከላይ \"ፎቶ ውሰድ እና ያስገባ\" የሚለውን ይንኩ።';
+  }
+
+  @override
+  String get exJustNow => 'አሁን ብቻ';
+
+  @override
+  String get exFilterAllNearby => 'ሁሉም አቅራቢ';
+
+  @override
+  String get exFilterDining => 'ምግብ ቤት';
+
+  @override
+  String get exFilterTransport => 'ትራንስፖርት';
+
+  @override
+  String exServicesWithin(int count, int km, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$name አቅራቢ $km ኪሜ ውስጥ $count አገልግሎቶች',
+      one: '$name አቅራቢ $km ኪሜ ውስጥ 1 አገልግሎት',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exNoServices(int km, String name) {
+    return '$name አቅራቢ $km ኪሜ ውስጥ ምንም የተረጋገጡ አገልግሎቶች አልተመዘገቡም።';
+  }
+
+  @override
+  String exNoFilterServices(String filter, int km, String name) {
+    return '$name አቅራቢ $km ኪሜ ውስጥ ምንም አቅራቢ $filter አገልግሎቶች አልተገኙም።';
+  }
+
+  @override
+  String get exExpand50 => 'ፍለጋውን ወደ 50 ኪሜ ያስፋፉ';
+
+  @override
+  String exMetersFrom(int m) {
+    return 'ከቦታው $m ሜትር';
+  }
+
+  @override
+  String exKmFrom(String km) {
+    return 'ከቦታው $km ኪሜ';
+  }
+
+  @override
+  String get exGuideMeThere => 'እዚያ ይመሩኝ';
+
+  @override
+  String get exViewBook => 'ይመልከቱ እና ያስይዙ';
+
+  @override
+  String get exMetaCategory => 'ምድብ';
+
+  @override
+  String get exMetaStyle => 'ዘይቤ';
+
+  @override
+  String get exMetaSignificance => 'አስፈላጊነት';
+
+  @override
+  String get exMetaEnvironment => 'አካባቢ';
+
+  @override
+  String get exMetaGps => 'የGPS ኮርዲኔቶች';
+
+  @override
+  String get exMetaPreservation => 'ጥበቃ';
+
+  @override
+  String get rpStartingPoint => 'የመነሻ ነጥብ';
+
+  @override
+  String rpDepartureGps(String city) {
+    return 'መነሻ ($city)';
+  }
+
+  @override
+  String rpDepartureNamed(String name) {
+    return 'መነሻ፦ $name';
+  }
+
+  @override
+  String rpDepartureUpdated(String name) {
+    return 'መነሻው ወደ $name ተዘምኗል!';
+  }
+
+  @override
+  String get rpGpsFail => 'የGPS አካባቢን መለየት አልተቻለም። እባክዎ ፈቃዶችን ያረጋግጡ።';
+
+  @override
+  String get rpChooseDeparture => 'የመነሻ ነጥብ ይምረጡ';
+
+  @override
+  String get rpChooseDepartureSub =>
+      'የቀጥታ GPS ይምረጡ፣ ማንኛውንም ከተማ ይምረጡ፣ ወይም በካርታ ይምረጡ';
+
+  @override
+  String rpDeviceLocation(String name) {
+    return 'የመሣሪያ አካባቢ በ$name';
+  }
+
+  @override
+  String get rpTapMapPoint => 'በካርታው ላይ ማንኛውንም መንገድ፣ ከተማ ወይም አካባቢ ይንኩ';
+
+  @override
+  String get rpExploreCities => 'ከኢትዮጵያ ከተሞች ያስሱ፦';
+
+  @override
+  String get rpSwapped => 'የመነሻ ነጥብ እና መድረሻ ተቀይረዋል!';
+
+  @override
+  String get rpHistoricalStop => 'የታሪካዊ አቆም እና ፓቪሊዮን';
+
+  @override
+  String get rpScenicEntrance => 'አስደናቂ የሥነ መንግሥት ግቢያ';
+
+  @override
+  String rpRouteCompleted(String name) {
+    return 'የመንገድ እይታው ለ$name ተጠናቋል!';
+  }
+
+  @override
+  String rpPreviewCompleted(String name) {
+    return 'እይታው ለ$name ተጠናቋል።';
+  }
+
+  @override
+  String rpMeetingPoint(String name) {
+    return '📍 የመገናኛ ነጥብ፦ የ$name በር';
+  }
+
+  @override
+  String get rpStandardNav => '🧭 መደበኛ የካርታ መምሪያ';
+
+  @override
+  String get rpPreviewTitle => 'ጉዞዎን ይመልከቱ';
+
+  @override
+  String get rpMoodful => 'ስሜታዊ';
+
+  @override
+  String get rpDay => 'ቀን';
+
+  @override
+  String get rpRefreshRoute => 'መንገዱን አድስ';
+
+  @override
+  String get rpCalculating => 'ትክክለኛውን መንገድ በማሰላት ላይ...';
+
+  @override
+  String get rpReady => 'የመንገድ እይታ ዝግጁ ነው';
+
+  @override
+  String get rpInfo => 'መረጃ';
+
+  @override
+  String get rpArDiscovery => 'የAR ግምገማ';
+
+  @override
+  String get rpCalculatingGeo => 'የመንገድ ጂኦሜትሪ እና ርቀት በማሰላት ላይ...';
+
+  @override
+  String get rpStartingPointLabel => 'የመነሻ ነጥብ';
+
+  @override
+  String get rpLiveGps => 'የቀጥታ GPS';
+
+  @override
+  String get rpResetGps => 'ወደ የቀጥታ GPS መልስ';
+
+  @override
+  String get rpSwapDirection => 'አቅጣጫ ለውጥ';
+
+  @override
+  String get rpDestination => 'መድረሻ';
+
+  @override
+  String get rpCalculatingRoute => 'መንገዱን በማሰላት ላይ...';
+
+  @override
+  String get rpTransportMode => 'የትራንስፖርት ሁነታ';
+
+  @override
+  String get rpDrive => '🚗 መኪና';
+
+  @override
+  String get rpWalk => '🚶 እግር';
+
+  @override
+  String get rpRouteAnimation => 'የመንገድ እይታ ማንቂያ';
+
+  @override
+  String get rpRouteAnimationSub => 'ከመጀመርዎ በፊት ጉዞው እንዴት እንደሚመስል ይመልከቱ።';
+
+  @override
+  String get rpPreview => 'እይታ';
+
+  @override
+  String get rpItinerary => 'የታገዘ ጉዞ መርሐግብሮች';
+
+  @override
+  String rpSteps(int count) {
+    return 'የተራ በተራ ደረጃዎች ($count)';
+  }
+
+  @override
+  String get rpStartAr => 'የAR ጉዞ ጀምር';
+
+  @override
+  String get rpFollowMap => 'መደበኛውን የካርታ መንገድ ይከተሉ';
+
+  @override
+  String get rpPauseMap => 'የካርታ መንገዱን አቁም';
+
+  @override
+  String rpCustomPin(String name) {
+    return 'ብጁ የካርታ ፒን ($name)';
+  }
+
+  @override
+  String rpGuideMeetingPoint(String name) {
+    return 'የመመሪያ መገናኛ ቦታ ($name)';
+  }
+
+  @override
+  String get rpItineraryTitle => 'የመመሪያ ጉዞ እቅድ';
+
+  @override
+  String get rpCertifiedGuide => '👥 የተረጋገጠ የአካባቢ መመሪያ ተመድቧል';
+
+  @override
+  String get rpMeetingConfirmed => 'የመገናኛ ዝርዝሮች ከመመሪያዎ ጋር ተረጋግጠዋል!';
+
+  @override
+  String get rpConfirmMeeting => 'የመመሪያ መገናኛ አረጋግጥ';
+
+  @override
+  String get rpChange => 'ቀይር';
+
+  @override
+  String get rpGuidedTour => 'የመመሪያ ጉዞ';
+
+  @override
+  String get rpStandardRoute => 'መደበኛ የካርታ መንገድ';
+
+  @override
+  String get rpOsm => 'OpenStreetMap አውታረ መረብ';
+
+  @override
+  String get rpPause => 'አቁም';
+
+  @override
+  String get rpResume => 'ቀጥል';
+
+  @override
+  String get rpRestart => 'እንደገና ጀምር';
+
+  @override
+  String get rpTtSub => 'የመንገድ መመሪያዎች እና የኔቪጌሽን መመሪያ';
+
+  @override
+  String rpTouristStart(String name) {
+    return 'የቱሪስት መነሻ ቦታ ($name)';
+  }
+
+  @override
+  String rpDestLabel(String name) {
+    return 'መድረሻ: $name';
+  }
+
+  @override
+  String get rpBookGuided => 'የመመሪያ ጉዞ ያስያዙ / ይጀምሩ';
+
+  @override
+  String get rpFindGuide => 'የአካባቢ መመሪያ ይፈልጉ';
+
+  @override
+  String get rpTapMapTitle => 'በካርታ ላይ ብጁ ነጥብ ይምረጡ';
+
+  @override
+  String h3Welcome(String name) {
+    return 'እንኳን ደህና መጡ፣ $name።';
+  }
+
+  @override
+  String get h3PasteHint =>
+      'በKIRI Engine የተፈጠረውን የ3D ማጋራት URL፣ <iframe> ኮድ ወይም የተወጣ .glb/.gltf URL ይለጥፉ።';
+
+  @override
+  String get h3InvalidUrl =>
+      'ትክክለኛ የKIRI Engine ወይም .glb URL ያስገቡ (የማሳያ ሊንኮች አይፈቀዱም)።';
+
+  @override
+  String get h3View3d => '3D ይመልከቱ';
+
+  @override
+  String get h3StopVoice => 'የድምጽ መመሪያ አቁም';
+
+  @override
+  String get h3ListenStory => 'የቦታውን ታሪክ ያዳምጡ';
+
+  @override
+  String get h3EthiopianHeritage => 'የኢትዮጵያ ቅርስ';
+
+  @override
+  String get h3DescFallback => 'ይህን የቅርስ መልከት በእውነተኛ 3D ያስሱ።';
+
+  @override
+  String get h3ViewerName => 'EthioAR 3D የቅርስ እይታ';
+
+  @override
+  String get h3PeriodKiri => 'የKIRI Engine 3D መዝገብ';
+
+  @override
+  String get h3DescKiri =>
+      'የKIRI Engine 3D መዝገብ ያለውን መልከት ይምረጡ ወይም ማንኛውንም KIRI Engine ማጋራት ሊንክ ይለጥፉ ቦታውን በተግባራዊ 3D ለመመልከት።';
+
+  @override
+  String get h3StyleKiri => 'የፎቶግራምሜትሪ 3D';
+
+  @override
+  String get h3SignificanceKiri => 'በKIRI Engine እውነተኛ 3D መዝገብ';
+
+  @override
+  String get h3SelectHint =>
+      'መልከት ይምረጡ ወይም የKIRI Engine 3D አገናኝ ይለጥፉ እውነተኛውን 3D መዝገብ ለማየት።';
+
+  @override
+  String get h3LoadLink => 'የKIRI Engine 3D አገናኝ ጫን';
+
+  @override
+  String get h3DirectModel => 'ቀጥተኛ .GLB/.GLTF 3D ሞዴል URL ዝግጁ ነው';
+
+  @override
+  String get h3KiriLinkReady => 'የKIRI Engine 3D ማጋራት አገናኝ ዝግጁ ነው';
+
+  @override
+  String get h3ViewerLinkReady => 'ተግባራዊ 3D እይታ አገናኝ ዝግጁ ነው';
+
+  @override
+  String get h3PasteFirst => 'መጀመሪያ የKIRI Engine አገናኝ ይለጥፉ።';
+
+  @override
+  String get h3LinkSaved => 'የKIRI Engine 3D አገናኝ ወደ መልከቱ ተቀምጧል።';
+
+  @override
+  String h3SaveFailed(String error) {
+    return 'ማስቀመጥ አልተቻለም፦ $error';
+  }
+
+  @override
+  String get h3SaveToSite => 'ወደ ቦታው አስቀምጥ';
+
+  @override
+  String get h3Real3dView => 'የKIRI Engine እውነተኛ 3D እይታ';
+
+  @override
+  String get h3PasteChange => 'የKIRI Engine 3D አገናኝ ይለጥፉ / ይቀይሩ';
+
+  @override
+  String get h3OpenBrowser => '3D አገናኙን በአሳሽ ይክፈቱ';
+
+  @override
+  String get h3OpenAr => 'የAR ካሜራ ይክፈቱ';
+
+  @override
+  String get h3NoKiri => 'የKIRI አገናኝ የለም';
+
+  @override
+  String get h3ModelGlb => '3D ሞዴል (.GLB)';
+
+  @override
+  String get h3KiriEngine => 'የKIRI ENGINE 3D';
+
+  @override
+  String get h3Web3d => 'የድር 3D እይታ';
+
+  @override
+  String get h3SetLink => 'አገናኝ አዘጋጅ';
+
+  @override
+  String get k3dLoadFail => 'ከKIRI Engine ሊንክ የ3D ክንውን መጫን አልተቻለም።';
+
+  @override
+  String get k3dLoadingKiri => 'እውነተኛ የ3D ቅጥ ከKIRI Engine በመጫን ላይ...';
+
+  @override
+  String get k3dLoadingModel => 'የ3D ሞዴል በመጫን ላይ...';
+
+  @override
+  String get k3dInvalidLink => 'ልክ ያልሆነ የKIRI Engine 3D ሊንክ';
+
+  @override
+  String get k3dNoLink => 'እስካሁን የKIRI Engine 3D ቅጥ አልተያያዘም';
+
+  @override
+  String k3dInvalidBody(String url) {
+    return 'የተያያዘው ሊንክ (\"$url\") ትክክለኛ የድር ወይም .glb URL አይደለም። KIRI Engine የማጋራት ሊንክዎን ወይም .glb URL ይለጥፉ።';
+  }
+
+  @override
+  String get k3dEmptyBody =>
+      'ይህን ቦታ በKIRI Engine ይውሰዱ፣ የ3D ማጋራት ሊንኩን (ወይም .glb URL) ይቅዱ እና እውነተኛውን የ3D ሞዴል ለማየት እዚህ ያያይዙ።';
+
+  @override
+  String get k3dAttach => 'የKIRI Engine 3D ሊንክ ያያይዙ';
+
+  @override
+  String get k3dLoadFailTitle => 'የKIRI Engine 3D እይታ መጫን አልተቻለም';
+
+  @override
+  String get k3dOpenBrowser => 'በአሳሽ ውስጥ ክፈት';
+
+  @override
+  String get k3dGlbLinked => 'ቀጥተኛ .GLB/.GLTF 3D ሞዴል ተያይዟል';
+
+  @override
+  String get k3dKiriLinked => 'የKIRI Engine 3D እይታ ተያይዟል';
 }

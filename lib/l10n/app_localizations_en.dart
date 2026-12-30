@@ -2262,4 +2262,674 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catNearbyAr => 'Nearby AR';
+
+  @override
+  String get exTabInfo => 'Landmark Info';
+
+  @override
+  String get exTabAudio => 'Audio Narration';
+
+  @override
+  String get exTabAr => 'AR Experience';
+
+  @override
+  String get exTabGallery => 'Site Gallery';
+
+  @override
+  String get exTabNearby => 'Nearby Services';
+
+  @override
+  String exHistoryOf(String name) {
+    return 'The History of $name';
+  }
+
+  @override
+  String get exVerifiedAdmin => 'Verified by site admin';
+
+  @override
+  String get exWelcomeOverview => 'Welcome & Overview';
+
+  @override
+  String get exPlanVisit => 'Plan Your Visit';
+
+  @override
+  String get exPracticalInfo => 'Practical Info';
+
+  @override
+  String get exScanMarker => 'Scan Historical Marker / Plaque';
+
+  @override
+  String get exScanMarkerSub =>
+      'Take a photo of a sign, inscription, doorway, or monument detail to identify and hear its explanation.';
+
+  @override
+  String get exScanCamera => 'Scan with Camera';
+
+  @override
+  String get exChoosePhoto => 'Choose Plaque / Monument Photo';
+
+  @override
+  String get exLoginToPost =>
+      'Please sign in to post photos to the Site Gallery.';
+
+  @override
+  String get exCameraUnavailable =>
+      'Camera is unavailable on this device. Opening your photo gallery instead.';
+
+  @override
+  String exPickFailed(String error) {
+    return 'Could not pick photo: $error';
+  }
+
+  @override
+  String get exGalleryAccess => 'Could not access photo gallery.';
+
+  @override
+  String exPostPhotoTitle(String name) {
+    return 'Post Photo to $name';
+  }
+
+  @override
+  String exPostPhotoTo(Object name) {
+    return 'Post Your Photo at $name';
+  }
+
+  @override
+  String get exCaptionLabel => 'Add a caption or memory (optional)';
+
+  @override
+  String get exCaptionHint => 'e.g., Sunset view from the courtyard';
+
+  @override
+  String get exPostPhoto => 'Post Photo';
+
+  @override
+  String exDefaultCaption(String name) {
+    return 'Visited $name';
+  }
+
+  @override
+  String exPhotoPosted(String name) {
+    return 'Photo posted to $name Site Gallery!';
+  }
+
+  @override
+  String exPhotoSavedLocal(String name) {
+    return 'Photo saved to $name Site Gallery on this device!';
+  }
+
+  @override
+  String exUploadFailed(String error) {
+    return 'Could not upload photo: $error';
+  }
+
+  @override
+  String get exListen => 'Listen';
+
+  @override
+  String get exEraType => 'Era / Type';
+
+  @override
+  String get exEntryFee => 'Entry Fee';
+
+  @override
+  String get exRating => 'Rating';
+
+  @override
+  String exNearbyCount(int count) {
+    return 'Nearby Hotels, Dining & Transport ($count)';
+  }
+
+  @override
+  String get exNearbySubAr =>
+      'See closest services around this site with step-by-step AR navigation.';
+
+  @override
+  String get exNearbySubMap =>
+      'See closest hotels, dining & transport around this site with map directions.';
+
+  @override
+  String get exHighlights => 'Highlights & Site Details';
+
+  @override
+  String get exInfoHeader => 'LANDMARK INFORMATION';
+
+  @override
+  String get exRealTimeAudio => 'REAL-TIME AUDIO GUIDE';
+
+  @override
+  String get exPlaying => 'PLAYING';
+
+  @override
+  String get exPaused => 'PAUSED';
+
+  @override
+  String get exReady => 'READY';
+
+  @override
+  String get exPause => 'Pause';
+
+  @override
+  String get exResume => 'Resume';
+
+  @override
+  String get exPlayNarration => 'Play Narration';
+
+  @override
+  String get exUnmute => 'Unmute';
+
+  @override
+  String get exMute => 'Mute';
+
+  @override
+  String get exFullTranscript => 'FULL AUDIO TRANSCRIPT';
+
+  @override
+  String get exKeyHighlights => 'Key Site Highlights';
+
+  @override
+  String get exGuidedTour => 'GUIDED HISTORY TOUR';
+
+  @override
+  String get exPlayAll => 'Play All';
+
+  @override
+  String get exChaptersHint =>
+      'Visualized chapters — tap any chapter to hear its story.';
+
+  @override
+  String get exRestart => 'Restart';
+
+  @override
+  String get exAiVideo => 'AI HISTORY VIDEO';
+
+  @override
+  String get exAiVideoSub =>
+      'Computer-generated cinematic reconstruction of this site';
+
+  @override
+  String get exAiVisualizing =>
+      'AI is visualizing history… (can take a few minutes)';
+
+  @override
+  String get exWatchAiVideo => 'Watch AI History Video';
+
+  @override
+  String get exGenerateAiVideo => 'Generate AI History Video';
+
+  @override
+  String get exAiWebUnsupported =>
+      'AI history videos require the Android/iOS app (not supported on web).';
+
+  @override
+  String get exMarkerExplanation => 'Scanned Marker / Plaque Explanation';
+
+  @override
+  String get exScan => 'Scan...';
+
+  @override
+  String get exMarker => 'Marker';
+
+  @override
+  String get exView3d => '3D View';
+
+  @override
+  String get exArLens => 'AR Lens';
+
+  @override
+  String get exGalleryHint =>
+      'Photos taken here are shared live in this landmark\'s public Site Gallery.';
+
+  @override
+  String get exUploading => 'Uploading...';
+
+  @override
+  String get exTakePostPhoto => 'Take & Post Photo';
+
+  @override
+  String get exGallery => 'Gallery';
+
+  @override
+  String get exDeletePhoto => 'Delete Photo';
+
+  @override
+  String exVisitorPhoto(String name) {
+    return 'Visitor Photo • $name';
+  }
+
+  @override
+  String exGalleryLoadError(String error) {
+    return 'Could not load community gallery ($error). Pull or reopen to retry.';
+  }
+
+  @override
+  String get exFirstPhoto => 'Be the first to share a photo!';
+
+  @override
+  String exFirstPhotoHint(String name) {
+    return 'Tap \"Take & Post Photo\" above when visiting $name.';
+  }
+
+  @override
+  String get exJustNow => 'Just now';
+
+  @override
+  String get exFilterAllNearby => 'All Nearby';
+
+  @override
+  String get exFilterDining => 'Dining';
+
+  @override
+  String get exFilterTransport => 'Transport';
+
+  @override
+  String exServicesWithin(int count, int km, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count services',
+      one: '1 service',
+    );
+    return '$_temp0 within $km km of $name';
+  }
+
+  @override
+  String exNoServices(int km, String name) {
+    return 'No verified services are registered within $km km of $name.';
+  }
+
+  @override
+  String exNoFilterServices(String filter, int km, String name) {
+    return 'No nearby $filter services found within $km km of $name.';
+  }
+
+  @override
+  String get exExpand50 => 'Expand search to 50 km';
+
+  @override
+  String exMetersFrom(int m) {
+    return '$m m from site';
+  }
+
+  @override
+  String exKmFrom(String km) {
+    return '$km km from site';
+  }
+
+  @override
+  String get exGuideMeThere => 'Guide Me There';
+
+  @override
+  String get exViewBook => 'View & Book';
+
+  @override
+  String get exMetaCategory => 'Category';
+
+  @override
+  String get exMetaStyle => 'Style';
+
+  @override
+  String get exMetaSignificance => 'Significance';
+
+  @override
+  String get exMetaEnvironment => 'Environment';
+
+  @override
+  String get exMetaGps => 'GPS Coordinates';
+
+  @override
+  String get exMetaPreservation => 'Preservation';
+
+  @override
+  String get rpStartingPoint => 'Starting Point';
+
+  @override
+  String rpDepartureGps(String city) {
+    return 'Departure ($city)';
+  }
+
+  @override
+  String rpDepartureNamed(String name) {
+    return 'Departure: $name';
+  }
+
+  @override
+  String rpDepartureUpdated(String name) {
+    return 'Departure updated to $name!';
+  }
+
+  @override
+  String get rpGpsFail =>
+      'Could not detect GPS location. Please check permissions.';
+
+  @override
+  String get rpChooseDeparture => 'Choose Departure Point';
+
+  @override
+  String get rpChooseDepartureSub =>
+      'Select live GPS, pick any city, or choose on map';
+
+  @override
+  String rpDeviceLocation(String name) {
+    return 'Device location in $name';
+  }
+
+  @override
+  String get rpTapMapPoint => 'Tap any road, town, or location on the map';
+
+  @override
+  String get rpExploreCities => 'Explore From Ethiopian Cities:';
+
+  @override
+  String get rpSwapped => 'Swapped starting point and destination!';
+
+  @override
+  String get rpHistoricalStop => 'Historical Stop & Pavilion';
+
+  @override
+  String get rpScenicEntrance => 'Scenic Royal Enclosure Entrance';
+
+  @override
+  String rpRouteCompleted(String name) {
+    return 'Route preview completed for $name!';
+  }
+
+  @override
+  String rpPreviewCompleted(String name) {
+    return 'Preview completed for $name.';
+  }
+
+  @override
+  String rpMeetingPoint(String name) {
+    return '📍 Meeting Point: $name Gate';
+  }
+
+  @override
+  String get rpStandardNav => '🧭 Standard Map Navigation';
+
+  @override
+  String get rpPreviewTitle => 'Preview Your Journey';
+
+  @override
+  String get rpMoodful => 'Moodful';
+
+  @override
+  String get rpDay => 'Day';
+
+  @override
+  String get rpRefreshRoute => 'Refresh Route';
+
+  @override
+  String get rpCalculating => 'Calculating precise route...';
+
+  @override
+  String get rpReady => 'Route preview ready';
+
+  @override
+  String get rpInfo => 'Info';
+
+  @override
+  String get rpArDiscovery => 'AR DISCOVERY';
+
+  @override
+  String get rpCalculatingGeo => 'Calculating Road Geometry & Distance...';
+
+  @override
+  String get rpStartingPointLabel => 'STARTING POINT';
+
+  @override
+  String get rpLiveGps => 'Live GPS';
+
+  @override
+  String get rpResetGps => 'Reset to Live GPS';
+
+  @override
+  String get rpSwapDirection => 'Swap Direction';
+
+  @override
+  String get rpDestination => 'DESTINATION';
+
+  @override
+  String get rpCalculatingRoute => 'Calculating route...';
+
+  @override
+  String get rpTransportMode => 'TRANSPORTATION MODE';
+
+  @override
+  String get rpDrive => '🚗 Drive';
+
+  @override
+  String get rpWalk => '🚶 Walk';
+
+  @override
+  String get rpRouteAnimation => 'ROUTE PREVIEW ANIMATION';
+
+  @override
+  String get rpRouteAnimationSub =>
+      'Watch how the journey will look before you start.';
+
+  @override
+  String get rpPreview => 'Preview';
+
+  @override
+  String get rpItinerary => 'GUIDED TOUR ITINERARY STOPS';
+
+  @override
+  String rpSteps(int count) {
+    return 'Turn-by-Turn Steps ($count)';
+  }
+
+  @override
+  String get rpStartAr => 'Start AR Journey';
+
+  @override
+  String get rpFollowMap => 'Follow Standard Map Route';
+
+  @override
+  String get rpPauseMap => 'Pause Map Route';
+
+  @override
+  String rpCustomPin(String name) {
+    return 'Custom Map Pin ($name)';
+  }
+
+  @override
+  String rpGuideMeetingPoint(String name) {
+    return 'Guide Meeting Point ($name)';
+  }
+
+  @override
+  String get rpItineraryTitle => 'Guided Tour Itinerary';
+
+  @override
+  String get rpCertifiedGuide => '👥 Certified Local Guide assigned';
+
+  @override
+  String get rpMeetingConfirmed => 'Meeting details confirmed with your guide!';
+
+  @override
+  String get rpConfirmMeeting => 'Confirm Guide Meeting';
+
+  @override
+  String get rpChange => 'Change';
+
+  @override
+  String get rpGuidedTour => 'GUIDED TOUR';
+
+  @override
+  String get rpStandardRoute => 'STANDARD MAP ROUTE';
+
+  @override
+  String get rpOsm => 'OpenStreetMap Network';
+
+  @override
+  String get rpPause => 'Pause';
+
+  @override
+  String get rpResume => 'Resume';
+
+  @override
+  String get rpRestart => 'Restart';
+
+  @override
+  String get rpTtSub => 'Road maneuvers & navigation guidance';
+
+  @override
+  String rpTouristStart(String name) {
+    return 'Tourist Starting Point ($name)';
+  }
+
+  @override
+  String rpDestLabel(String name) {
+    return 'Destination: $name';
+  }
+
+  @override
+  String get rpBookGuided => 'Book / Begin Guided Tour';
+
+  @override
+  String get rpFindGuide => 'Find a Local Tour Guide';
+
+  @override
+  String get rpTapMapTitle => 'Pick Custom Point on Map';
+
+  @override
+  String h3Welcome(String name) {
+    return 'Welcome to $name.';
+  }
+
+  @override
+  String get h3PasteHint =>
+      'Paste the 3D Share URL, <iframe> embed snippet, or exported .glb/.gltf URL generated by KIRI Engine.';
+
+  @override
+  String get h3InvalidUrl =>
+      'Enter a valid KIRI Engine or .glb URL (no demo links).';
+
+  @override
+  String get h3View3d => 'View 3D';
+
+  @override
+  String get h3StopVoice => 'Stop Voice Guide';
+
+  @override
+  String get h3ListenStory => 'Listen to Site Story';
+
+  @override
+  String get h3EthiopianHeritage => 'Ethiopian Heritage';
+
+  @override
+  String get h3DescFallback => 'Explore this heritage landmark in real 3D.';
+
+  @override
+  String get h3ViewerName => 'EthioAR 3D Heritage Explorer';
+
+  @override
+  String get h3PeriodKiri => 'KIRI Engine 3D Capture';
+
+  @override
+  String get h3DescKiri =>
+      'Select a landmark with a KIRI Engine 3D capture or paste any KIRI Engine share link to inspect the site in interactive 3D.';
+
+  @override
+  String get h3StyleKiri => 'Photogrammetry 3D';
+
+  @override
+  String get h3SignificanceKiri => 'Real 3D capture via KIRI Engine';
+
+  @override
+  String get h3SelectHint =>
+      'Select a landmark or paste a KIRI Engine 3D link to view the real 3D scan.';
+
+  @override
+  String get h3LoadLink => 'Load KIRI Engine 3D Link';
+
+  @override
+  String get h3DirectModel => 'Direct .GLB/.GLTF 3D model URL ready';
+
+  @override
+  String get h3KiriLinkReady => 'KIRI Engine 3D share link ready';
+
+  @override
+  String get h3ViewerLinkReady => 'Interactive 3D viewer link ready';
+
+  @override
+  String get h3PasteFirst => 'Paste a KIRI Engine link first.';
+
+  @override
+  String get h3LinkSaved => 'KIRI Engine 3D link saved to landmark.';
+
+  @override
+  String h3SaveFailed(String error) {
+    return 'Failed to save: $error';
+  }
+
+  @override
+  String get h3SaveToSite => 'Save to Site';
+
+  @override
+  String get h3Real3dView => 'KIRI Engine Real 3D View';
+
+  @override
+  String get h3PasteChange => 'Paste / Change KIRI Engine 3D Link';
+
+  @override
+  String get h3OpenBrowser => 'Open 3D Link in Browser';
+
+  @override
+  String get h3OpenAr => 'Open AR Camera';
+
+  @override
+  String get h3NoKiri => 'NO KIRI LINK';
+
+  @override
+  String get h3ModelGlb => '3D MODEL (.GLB)';
+
+  @override
+  String get h3KiriEngine => 'KIRI ENGINE 3D';
+
+  @override
+  String get h3Web3d => 'WEB 3D VIEW';
+
+  @override
+  String get h3SetLink => 'Set Link';
+
+  @override
+  String get k3dLoadFail => 'Unable to load 3D scene from KIRI Engine link.';
+
+  @override
+  String get k3dLoadingKiri => 'Loading real 3D scan from KIRI Engine...';
+
+  @override
+  String get k3dLoadingModel => 'Loading 3D model...';
+
+  @override
+  String get k3dInvalidLink => 'Invalid KIRI Engine 3D Link';
+
+  @override
+  String get k3dNoLink => 'No KIRI Engine 3D Scan Linked Yet';
+
+  @override
+  String k3dInvalidBody(String url) {
+    return 'The attached link (\"$url\") is not a valid web or .glb URL. Paste your KIRI Engine share link or .glb export URL.';
+  }
+
+  @override
+  String get k3dEmptyBody =>
+      'Capture this landmark with KIRI Engine, copy its 3D share link (or export .glb URL), and attach it to view the real 3D model here.';
+
+  @override
+  String get k3dAttach => 'Attach KIRI Engine 3D Link';
+
+  @override
+  String get k3dLoadFailTitle => 'Could Not Load KIRI Engine 3D View';
+
+  @override
+  String get k3dOpenBrowser => 'Open in Browser';
+
+  @override
+  String get k3dGlbLinked => 'Direct .GLB/.GLTF 3D model linked';
+
+  @override
+  String get k3dKiriLinked => 'KIRI Engine 3D view linked';
 }

@@ -4015,6 +4015,1170 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nearby AR'**
   String get catNearbyAr;
+
+  /// No description provided for @exTabInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Landmark Info'**
+  String get exTabInfo;
+
+  /// No description provided for @exTabAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Narration'**
+  String get exTabAudio;
+
+  /// No description provided for @exTabAr.
+  ///
+  /// In en, this message translates to:
+  /// **'AR Experience'**
+  String get exTabAr;
+
+  /// No description provided for @exTabGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Site Gallery'**
+  String get exTabGallery;
+
+  /// No description provided for @exTabNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Services'**
+  String get exTabNearby;
+
+  /// No description provided for @exHistoryOf.
+  ///
+  /// In en, this message translates to:
+  /// **'The History of {name}'**
+  String exHistoryOf(String name);
+
+  /// No description provided for @exVerifiedAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified by site admin'**
+  String get exVerifiedAdmin;
+
+  /// No description provided for @exWelcomeOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome & Overview'**
+  String get exWelcomeOverview;
+
+  /// No description provided for @exPlanVisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan Your Visit'**
+  String get exPlanVisit;
+
+  /// No description provided for @exPracticalInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Practical Info'**
+  String get exPracticalInfo;
+
+  /// No description provided for @exScanMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Historical Marker / Plaque'**
+  String get exScanMarker;
+
+  /// No description provided for @exScanMarkerSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of a sign, inscription, doorway, or monument detail to identify and hear its explanation.'**
+  String get exScanMarkerSub;
+
+  /// No description provided for @exScanCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with Camera'**
+  String get exScanCamera;
+
+  /// No description provided for @exChoosePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Plaque / Monument Photo'**
+  String get exChoosePhoto;
+
+  /// No description provided for @exLoginToPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to post photos to the Site Gallery.'**
+  String get exLoginToPost;
+
+  /// No description provided for @exCameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera is unavailable on this device. Opening your photo gallery instead.'**
+  String get exCameraUnavailable;
+
+  /// No description provided for @exPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not pick photo: {error}'**
+  String exPickFailed(String error);
+
+  /// No description provided for @exGalleryAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not access photo gallery.'**
+  String get exGalleryAccess;
+
+  /// No description provided for @exPostPhotoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Post Photo to {name}'**
+  String exPostPhotoTitle(String name);
+
+  /// No description provided for @exPostPhotoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Post Your Photo at {name}'**
+  String exPostPhotoTo(Object name);
+
+  /// No description provided for @exCaptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a caption or memory (optional)'**
+  String get exCaptionLabel;
+
+  /// No description provided for @exCaptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Sunset view from the courtyard'**
+  String get exCaptionHint;
+
+  /// No description provided for @exPostPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Post Photo'**
+  String get exPostPhoto;
+
+  /// No description provided for @exDefaultCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Visited {name}'**
+  String exDefaultCaption(String name);
+
+  /// No description provided for @exPhotoPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo posted to {name} Site Gallery!'**
+  String exPhotoPosted(String name);
+
+  /// No description provided for @exPhotoSavedLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo saved to {name} Site Gallery on this device!'**
+  String exPhotoSavedLocal(String name);
+
+  /// No description provided for @exUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not upload photo: {error}'**
+  String exUploadFailed(String error);
+
+  /// No description provided for @exListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get exListen;
+
+  /// No description provided for @exEraType.
+  ///
+  /// In en, this message translates to:
+  /// **'Era / Type'**
+  String get exEraType;
+
+  /// No description provided for @exEntryFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry Fee'**
+  String get exEntryFee;
+
+  /// No description provided for @exRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get exRating;
+
+  /// No description provided for @exNearbyCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Hotels, Dining & Transport ({count})'**
+  String exNearbyCount(int count);
+
+  /// No description provided for @exNearbySubAr.
+  ///
+  /// In en, this message translates to:
+  /// **'See closest services around this site with step-by-step AR navigation.'**
+  String get exNearbySubAr;
+
+  /// No description provided for @exNearbySubMap.
+  ///
+  /// In en, this message translates to:
+  /// **'See closest hotels, dining & transport around this site with map directions.'**
+  String get exNearbySubMap;
+
+  /// No description provided for @exHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights & Site Details'**
+  String get exHighlights;
+
+  /// No description provided for @exInfoHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'LANDMARK INFORMATION'**
+  String get exInfoHeader;
+
+  /// No description provided for @exRealTimeAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'REAL-TIME AUDIO GUIDE'**
+  String get exRealTimeAudio;
+
+  /// No description provided for @exPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'PLAYING'**
+  String get exPlaying;
+
+  /// No description provided for @exPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'PAUSED'**
+  String get exPaused;
+
+  /// No description provided for @exReady.
+  ///
+  /// In en, this message translates to:
+  /// **'READY'**
+  String get exReady;
+
+  /// No description provided for @exPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get exPause;
+
+  /// No description provided for @exResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get exResume;
+
+  /// No description provided for @exPlayNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Narration'**
+  String get exPlayNarration;
+
+  /// No description provided for @exUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get exUnmute;
+
+  /// No description provided for @exMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get exMute;
+
+  /// No description provided for @exFullTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'FULL AUDIO TRANSCRIPT'**
+  String get exFullTranscript;
+
+  /// No description provided for @exKeyHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Key Site Highlights'**
+  String get exKeyHighlights;
+
+  /// No description provided for @exGuidedTour.
+  ///
+  /// In en, this message translates to:
+  /// **'GUIDED HISTORY TOUR'**
+  String get exGuidedTour;
+
+  /// No description provided for @exPlayAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Play All'**
+  String get exPlayAll;
+
+  /// No description provided for @exChaptersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Visualized chapters — tap any chapter to hear its story.'**
+  String get exChaptersHint;
+
+  /// No description provided for @exRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get exRestart;
+
+  /// No description provided for @exAiVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'AI HISTORY VIDEO'**
+  String get exAiVideo;
+
+  /// No description provided for @exAiVideoSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer-generated cinematic reconstruction of this site'**
+  String get exAiVideoSub;
+
+  /// No description provided for @exAiVisualizing.
+  ///
+  /// In en, this message translates to:
+  /// **'AI is visualizing history… (can take a few minutes)'**
+  String get exAiVisualizing;
+
+  /// No description provided for @exWatchAiVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch AI History Video'**
+  String get exWatchAiVideo;
+
+  /// No description provided for @exGenerateAiVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate AI History Video'**
+  String get exGenerateAiVideo;
+
+  /// No description provided for @exAiWebUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'AI history videos require the Android/iOS app (not supported on web).'**
+  String get exAiWebUnsupported;
+
+  /// No description provided for @exMarkerExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned Marker / Plaque Explanation'**
+  String get exMarkerExplanation;
+
+  /// No description provided for @exScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan...'**
+  String get exScan;
+
+  /// No description provided for @exMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Marker'**
+  String get exMarker;
+
+  /// No description provided for @exView3d.
+  ///
+  /// In en, this message translates to:
+  /// **'3D View'**
+  String get exView3d;
+
+  /// No description provided for @exArLens.
+  ///
+  /// In en, this message translates to:
+  /// **'AR Lens'**
+  String get exArLens;
+
+  /// No description provided for @exGalleryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos taken here are shared live in this landmark\'s public Site Gallery.'**
+  String get exGalleryHint;
+
+  /// No description provided for @exUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading...'**
+  String get exUploading;
+
+  /// No description provided for @exTakePostPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take & Post Photo'**
+  String get exTakePostPhoto;
+
+  /// No description provided for @exGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get exGallery;
+
+  /// No description provided for @exDeletePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Photo'**
+  String get exDeletePhoto;
+
+  /// No description provided for @exVisitorPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Visitor Photo • {name}'**
+  String exVisitorPhoto(String name);
+
+  /// No description provided for @exGalleryLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load community gallery ({error}). Pull or reopen to retry.'**
+  String exGalleryLoadError(String error);
+
+  /// No description provided for @exFirstPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Be the first to share a photo!'**
+  String get exFirstPhoto;
+
+  /// No description provided for @exFirstPhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap \"Take & Post Photo\" above when visiting {name}.'**
+  String exFirstPhotoHint(String name);
+
+  /// No description provided for @exJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get exJustNow;
+
+  /// No description provided for @exFilterAllNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'All Nearby'**
+  String get exFilterAllNearby;
+
+  /// No description provided for @exFilterDining.
+  ///
+  /// In en, this message translates to:
+  /// **'Dining'**
+  String get exFilterDining;
+
+  /// No description provided for @exFilterTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get exFilterTransport;
+
+  /// No description provided for @exServicesWithin.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 service} other{{count} services}} within {km} km of {name}'**
+  String exServicesWithin(int count, int km, String name);
+
+  /// No description provided for @exNoServices.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified services are registered within {km} km of {name}.'**
+  String exNoServices(int km, String name);
+
+  /// No description provided for @exNoFilterServices.
+  ///
+  /// In en, this message translates to:
+  /// **'No nearby {filter} services found within {km} km of {name}.'**
+  String exNoFilterServices(String filter, int km, String name);
+
+  /// No description provided for @exExpand50.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand search to 50 km'**
+  String get exExpand50;
+
+  /// No description provided for @exMetersFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{m} m from site'**
+  String exMetersFrom(int m);
+
+  /// No description provided for @exKmFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km from site'**
+  String exKmFrom(String km);
+
+  /// No description provided for @exGuideMeThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide Me There'**
+  String get exGuideMeThere;
+
+  /// No description provided for @exViewBook.
+  ///
+  /// In en, this message translates to:
+  /// **'View & Book'**
+  String get exViewBook;
+
+  /// No description provided for @exMetaCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get exMetaCategory;
+
+  /// No description provided for @exMetaStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get exMetaStyle;
+
+  /// No description provided for @exMetaSignificance.
+  ///
+  /// In en, this message translates to:
+  /// **'Significance'**
+  String get exMetaSignificance;
+
+  /// No description provided for @exMetaEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment'**
+  String get exMetaEnvironment;
+
+  /// No description provided for @exMetaGps.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS Coordinates'**
+  String get exMetaGps;
+
+  /// No description provided for @exMetaPreservation.
+  ///
+  /// In en, this message translates to:
+  /// **'Preservation'**
+  String get exMetaPreservation;
+
+  /// No description provided for @rpStartingPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting Point'**
+  String get rpStartingPoint;
+
+  /// No description provided for @rpDepartureGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Departure ({city})'**
+  String rpDepartureGps(String city);
+
+  /// No description provided for @rpDepartureNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Departure: {name}'**
+  String rpDepartureNamed(String name);
+
+  /// No description provided for @rpDepartureUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Departure updated to {name}!'**
+  String rpDepartureUpdated(String name);
+
+  /// No description provided for @rpGpsFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not detect GPS location. Please check permissions.'**
+  String get rpGpsFail;
+
+  /// No description provided for @rpChooseDeparture.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Departure Point'**
+  String get rpChooseDeparture;
+
+  /// No description provided for @rpChooseDepartureSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Select live GPS, pick any city, or choose on map'**
+  String get rpChooseDepartureSub;
+
+  /// No description provided for @rpDeviceLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Device location in {name}'**
+  String rpDeviceLocation(String name);
+
+  /// No description provided for @rpTapMapPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any road, town, or location on the map'**
+  String get rpTapMapPoint;
+
+  /// No description provided for @rpExploreCities.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore From Ethiopian Cities:'**
+  String get rpExploreCities;
+
+  /// No description provided for @rpSwapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Swapped starting point and destination!'**
+  String get rpSwapped;
+
+  /// No description provided for @rpHistoricalStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical Stop & Pavilion'**
+  String get rpHistoricalStop;
+
+  /// No description provided for @rpScenicEntrance.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenic Royal Enclosure Entrance'**
+  String get rpScenicEntrance;
+
+  /// No description provided for @rpRouteCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Route preview completed for {name}!'**
+  String rpRouteCompleted(String name);
+
+  /// No description provided for @rpPreviewCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview completed for {name}.'**
+  String rpPreviewCompleted(String name);
+
+  /// No description provided for @rpMeetingPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'📍 Meeting Point: {name} Gate'**
+  String rpMeetingPoint(String name);
+
+  /// No description provided for @rpStandardNav.
+  ///
+  /// In en, this message translates to:
+  /// **'🧭 Standard Map Navigation'**
+  String get rpStandardNav;
+
+  /// No description provided for @rpPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Your Journey'**
+  String get rpPreviewTitle;
+
+  /// No description provided for @rpMoodful.
+  ///
+  /// In en, this message translates to:
+  /// **'Moodful'**
+  String get rpMoodful;
+
+  /// No description provided for @rpDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get rpDay;
+
+  /// No description provided for @rpRefreshRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Route'**
+  String get rpRefreshRoute;
+
+  /// No description provided for @rpCalculating.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating precise route...'**
+  String get rpCalculating;
+
+  /// No description provided for @rpReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Route preview ready'**
+  String get rpReady;
+
+  /// No description provided for @rpInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get rpInfo;
+
+  /// No description provided for @rpArDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'AR DISCOVERY'**
+  String get rpArDiscovery;
+
+  /// No description provided for @rpCalculatingGeo.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating Road Geometry & Distance...'**
+  String get rpCalculatingGeo;
+
+  /// No description provided for @rpStartingPointLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'STARTING POINT'**
+  String get rpStartingPointLabel;
+
+  /// No description provided for @rpLiveGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Live GPS'**
+  String get rpLiveGps;
+
+  /// No description provided for @rpResetGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Live GPS'**
+  String get rpResetGps;
+
+  /// No description provided for @rpSwapDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap Direction'**
+  String get rpSwapDirection;
+
+  /// No description provided for @rpDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'DESTINATION'**
+  String get rpDestination;
+
+  /// No description provided for @rpCalculatingRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating route...'**
+  String get rpCalculatingRoute;
+
+  /// No description provided for @rpTransportMode.
+  ///
+  /// In en, this message translates to:
+  /// **'TRANSPORTATION MODE'**
+  String get rpTransportMode;
+
+  /// No description provided for @rpDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'🚗 Drive'**
+  String get rpDrive;
+
+  /// No description provided for @rpWalk.
+  ///
+  /// In en, this message translates to:
+  /// **'🚶 Walk'**
+  String get rpWalk;
+
+  /// No description provided for @rpRouteAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'ROUTE PREVIEW ANIMATION'**
+  String get rpRouteAnimation;
+
+  /// No description provided for @rpRouteAnimationSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch how the journey will look before you start.'**
+  String get rpRouteAnimationSub;
+
+  /// No description provided for @rpPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get rpPreview;
+
+  /// No description provided for @rpItinerary.
+  ///
+  /// In en, this message translates to:
+  /// **'GUIDED TOUR ITINERARY STOPS'**
+  String get rpItinerary;
+
+  /// No description provided for @rpSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn-by-Turn Steps ({count})'**
+  String rpSteps(int count);
+
+  /// No description provided for @rpStartAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Start AR Journey'**
+  String get rpStartAr;
+
+  /// No description provided for @rpFollowMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow Standard Map Route'**
+  String get rpFollowMap;
+
+  /// No description provided for @rpPauseMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause Map Route'**
+  String get rpPauseMap;
+
+  /// No description provided for @rpCustomPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Map Pin ({name})'**
+  String rpCustomPin(String name);
+
+  /// No description provided for @rpGuideMeetingPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide Meeting Point ({name})'**
+  String rpGuideMeetingPoint(String name);
+
+  /// No description provided for @rpItineraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided Tour Itinerary'**
+  String get rpItineraryTitle;
+
+  /// No description provided for @rpCertifiedGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'👥 Certified Local Guide assigned'**
+  String get rpCertifiedGuide;
+
+  /// No description provided for @rpMeetingConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting details confirmed with your guide!'**
+  String get rpMeetingConfirmed;
+
+  /// No description provided for @rpConfirmMeeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Guide Meeting'**
+  String get rpConfirmMeeting;
+
+  /// No description provided for @rpChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get rpChange;
+
+  /// No description provided for @rpGuidedTour.
+  ///
+  /// In en, this message translates to:
+  /// **'GUIDED TOUR'**
+  String get rpGuidedTour;
+
+  /// No description provided for @rpStandardRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'STANDARD MAP ROUTE'**
+  String get rpStandardRoute;
+
+  /// No description provided for @rpOsm.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenStreetMap Network'**
+  String get rpOsm;
+
+  /// No description provided for @rpPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get rpPause;
+
+  /// No description provided for @rpResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get rpResume;
+
+  /// No description provided for @rpRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get rpRestart;
+
+  /// No description provided for @rpTtSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Road maneuvers & navigation guidance'**
+  String get rpTtSub;
+
+  /// No description provided for @rpTouristStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Tourist Starting Point ({name})'**
+  String rpTouristStart(String name);
+
+  /// No description provided for @rpDestLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination: {name}'**
+  String rpDestLabel(String name);
+
+  /// No description provided for @rpBookGuided.
+  ///
+  /// In en, this message translates to:
+  /// **'Book / Begin Guided Tour'**
+  String get rpBookGuided;
+
+  /// No description provided for @rpFindGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a Local Tour Guide'**
+  String get rpFindGuide;
+
+  /// No description provided for @rpTapMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Custom Point on Map'**
+  String get rpTapMapTitle;
+
+  /// No description provided for @h3Welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to {name}.'**
+  String h3Welcome(String name);
+
+  /// No description provided for @h3PasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the 3D Share URL, <iframe> embed snippet, or exported .glb/.gltf URL generated by KIRI Engine.'**
+  String get h3PasteHint;
+
+  /// No description provided for @h3InvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid KIRI Engine or .glb URL (no demo links).'**
+  String get h3InvalidUrl;
+
+  /// No description provided for @h3View3d.
+  ///
+  /// In en, this message translates to:
+  /// **'View 3D'**
+  String get h3View3d;
+
+  /// No description provided for @h3StopVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Voice Guide'**
+  String get h3StopVoice;
+
+  /// No description provided for @h3ListenStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to Site Story'**
+  String get h3ListenStory;
+
+  /// No description provided for @h3EthiopianHeritage.
+  ///
+  /// In en, this message translates to:
+  /// **'Ethiopian Heritage'**
+  String get h3EthiopianHeritage;
+
+  /// No description provided for @h3DescFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore this heritage landmark in real 3D.'**
+  String get h3DescFallback;
+
+  /// No description provided for @h3ViewerName.
+  ///
+  /// In en, this message translates to:
+  /// **'EthioAR 3D Heritage Explorer'**
+  String get h3ViewerName;
+
+  /// No description provided for @h3PeriodKiri.
+  ///
+  /// In en, this message translates to:
+  /// **'KIRI Engine 3D Capture'**
+  String get h3PeriodKiri;
+
+  /// No description provided for @h3DescKiri.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a landmark with a KIRI Engine 3D capture or paste any KIRI Engine share link to inspect the site in interactive 3D.'**
+  String get h3DescKiri;
+
+  /// No description provided for @h3StyleKiri.
+  ///
+  /// In en, this message translates to:
+  /// **'Photogrammetry 3D'**
+  String get h3StyleKiri;
+
+  /// No description provided for @h3SignificanceKiri.
+  ///
+  /// In en, this message translates to:
+  /// **'Real 3D capture via KIRI Engine'**
+  String get h3SignificanceKiri;
+
+  /// No description provided for @h3SelectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a landmark or paste a KIRI Engine 3D link to view the real 3D scan.'**
+  String get h3SelectHint;
+
+  /// No description provided for @h3LoadLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Load KIRI Engine 3D Link'**
+  String get h3LoadLink;
+
+  /// No description provided for @h3DirectModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct .GLB/.GLTF 3D model URL ready'**
+  String get h3DirectModel;
+
+  /// No description provided for @h3KiriLinkReady.
+  ///
+  /// In en, this message translates to:
+  /// **'KIRI Engine 3D share link ready'**
+  String get h3KiriLinkReady;
+
+  /// No description provided for @h3ViewerLinkReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive 3D viewer link ready'**
+  String get h3ViewerLinkReady;
+
+  /// No description provided for @h3PasteFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a KIRI Engine link first.'**
+  String get h3PasteFirst;
+
+  /// No description provided for @h3LinkSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'KIRI Engine 3D link saved to landmark.'**
+  String get h3LinkSaved;
+
+  /// No description provided for @h3SaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save: {error}'**
+  String h3SaveFailed(String error);
+
+  /// No description provided for @h3SaveToSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Site'**
+  String get h3SaveToSite;
+
+  /// No description provided for @h3Real3dView.
+  ///
+  /// In en, this message translates to:
+  /// **'KIRI Engine Real 3D View'**
+  String get h3Real3dView;
+
+  /// No description provided for @h3PasteChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste / Change KIRI Engine 3D Link'**
+  String get h3PasteChange;
+
+  /// No description provided for @h3OpenBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open 3D Link in Browser'**
+  String get h3OpenBrowser;
+
+  /// No description provided for @h3OpenAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AR Camera'**
+  String get h3OpenAr;
+
+  /// No description provided for @h3NoKiri.
+  ///
+  /// In en, this message translates to:
+  /// **'NO KIRI LINK'**
+  String get h3NoKiri;
+
+  /// No description provided for @h3ModelGlb.
+  ///
+  /// In en, this message translates to:
+  /// **'3D MODEL (.GLB)'**
+  String get h3ModelGlb;
+
+  /// No description provided for @h3KiriEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'KIRI ENGINE 3D'**
+  String get h3KiriEngine;
+
+  /// No description provided for @h3Web3d.
+  ///
+  /// In en, this message translates to:
+  /// **'WEB 3D VIEW'**
+  String get h3Web3d;
+
+  /// No description provided for @h3SetLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Link'**
+  String get h3SetLink;
+
+  /// No description provided for @k3dLoadFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load 3D scene from KIRI Engine link.'**
+  String get k3dLoadFail;
+
+  /// No description provided for @k3dLoadingKiri.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading real 3D scan from KIRI Engine...'**
+  String get k3dLoadingKiri;
+
+  /// No description provided for @k3dLoadingModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading 3D model...'**
+  String get k3dLoadingModel;
+
+  /// No description provided for @k3dInvalidLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid KIRI Engine 3D Link'**
+  String get k3dInvalidLink;
+
+  /// No description provided for @k3dNoLink.
+  ///
+  /// In en, this message translates to:
+  /// **'No KIRI Engine 3D Scan Linked Yet'**
+  String get k3dNoLink;
+
+  /// No description provided for @k3dInvalidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The attached link (\"{url}\") is not a valid web or .glb URL. Paste your KIRI Engine share link or .glb export URL.'**
+  String k3dInvalidBody(String url);
+
+  /// No description provided for @k3dEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture this landmark with KIRI Engine, copy its 3D share link (or export .glb URL), and attach it to view the real 3D model here.'**
+  String get k3dEmptyBody;
+
+  /// No description provided for @k3dAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach KIRI Engine 3D Link'**
+  String get k3dAttach;
+
+  /// No description provided for @k3dLoadFailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could Not Load KIRI Engine 3D View'**
+  String get k3dLoadFailTitle;
+
+  /// No description provided for @k3dOpenBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Browser'**
+  String get k3dOpenBrowser;
+
+  /// No description provided for @k3dGlbLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct .GLB/.GLTF 3D model linked'**
+  String get k3dGlbLinked;
+
+  /// No description provided for @k3dKiriLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'KIRI Engine 3D view linked'**
+  String get k3dKiriLinked;
 }
 
 class _AppLocalizationsDelegate

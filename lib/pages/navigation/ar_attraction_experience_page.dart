@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../l10n/app_localizations.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/landmark.dart';
 import '../../models/review.dart';
 import '../../models/service_provider.dart';
@@ -334,8 +336,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     final adminHistory = _resolvedLandmark?.history.trim() ?? '';
     if (adminHistory.isNotEmpty) {
       chapters.add((
-        title: 'The History of ${_info.name}',
-        badge: 'Verified by site admin',
+        title: context.l10n.exHistoryOf(_info.name),
+        badge: context.l10n.exVerifiedAdmin,
         script: adminHistory.length > 3000
             ? '${adminHistory.substring(0, 3000)}…'
             : adminHistory,
@@ -344,7 +346,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     }
 
     chapters.add((
-      title: 'Welcome & Overview',
+      title: context.l10n.exWelcomeOverview,
       badge: '${_info.eraLabel} • ${_info.locationLabel}',
       script:
           'Welcome to ${_info.name}${_info.amharicName.isNotEmpty ? ', known locally as ${_info.amharicName},' : ','} '
@@ -368,8 +370,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     }
 
     chapters.add((
-      title: 'Plan Your Visit',
-      badge: 'Practical Info',
+      title: context.l10n.exPlanVisit,
+      badge: context.l10n.exPracticalInfo,
       script:
           'Before you leave, here is what you need to know. '
           'Entry is ${_info.entranceFeeLabel}. ${_info.weatherSettingLabel}. '
@@ -434,8 +436,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
   Future<void> _generateOrPlayHistoryVideo() async {
     if (kIsWeb) {
-      SnackbarHelper.show(context,
-          'AI history videos require the Android/iOS app (not supported on web).');
+      SnackbarHelper.show(context, context.l10n.exAiWebUnsupported);
       return;
     }
     if (_generatingHistoryVideo) return;
@@ -594,25 +595,25 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
-                'Scan Historical Marker / Plaque',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                context.l10n.exScanMarker,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Take a photo of a sign, inscription, doorway, or monument detail to identify and hear its explanation.',
+                context.l10n.exScanMarkerSub,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: EthioColors.muted),
+                style: const TextStyle(fontSize: 12, color: EthioColors.muted),
               ),
             ),
             const SizedBox(height: 8),
             ListTile(
               leading: const Icon(Icons.camera_alt_rounded, color: EthioColors.forest),
-              title: const Text('Scan with Camera'),
+              title: Text(context.l10n.exScanCamera),
               onTap: () {
                 Navigator.pop(ctx);
                 _runRealMarkerScan(ImageSource.camera);
@@ -620,7 +621,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined, color: EthioColors.slate),
-              title: const Text('Choose Plaque / Monument Photo'),
+              title: Text(context.l10n.exChoosePhoto),
               onTap: () {
                 Navigator.pop(ctx);
                 _runRealMarkerScan(ImageSource.gallery);
@@ -636,7 +637,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
   Future<void> _captureAndPostGalleryPhoto(ImageSource source) async {
     final user = _auth.currentUser;
     if (user == null) {
-      SnackbarHelper.show(context, 'Please sign in to post photos to the Site Gallery.');
+      SnackbarHelper.show(context, context.l10n.exLoginToPost);
       return;
     }
 
@@ -653,7 +654,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
       if (source == ImageSource.camera) {
         SnackbarHelper.show(
           context,
-          'Camera is unavailable on this device. Opening your photo gallery instead.',
+          context.l10n.exCameraUnavailable,
         );
         try {
           file = await _storageService.pickImage(
@@ -664,12 +665,12 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           );
         } catch (galleryErr) {
           if (mounted) {
-            SnackbarHelper.show(context, 'Could not pick photo: $galleryErr');
+            SnackbarHelper.show(context, context.l10n.exPickFailed('$galleryErr'));
           }
           return;
         }
       } else {
-        SnackbarHelper.show(context, 'Could not access photo gallery.');
+        SnackbarHelper.show(context, context.l10n.exGalleryAccess);
         return;
       }
     }
@@ -682,7 +683,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     final shouldPost = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Post Photo to ${_info.name}'),
+        title: Text(context.l10n.exPostPhotoTitle(_info.name)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -700,9 +701,9 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               TextField(
                 controller: captionCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Add a caption or memory (optional)',
-                  hintText: 'e.g., Sunset view from the courtyard',
+                decoration: InputDecoration(
+                  labelText: context.l10n.exCaptionLabel,
+                  hintText: context.l10n.exCaptionHint,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -712,7 +713,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
@@ -721,7 +722,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-            label: const Text('Post Photo'),
+            label: Text(context.l10n.exPostPhoto),
           ),
         ],
       ),
@@ -731,6 +732,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
     WidgetsBinding.instance.addPostFrameCallback((_) => captionCtrl.dispose());
     if (shouldPost != true || !mounted) return;
 
+    final l10n = context.l10n;
     setState(() => _uploadingPhoto = true);
     try {
       final imageUrl = await _storageService.uploadLandmarkCommunityPhoto(
@@ -738,8 +740,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         file,
         preloadedBytes: previewBytes,
       );
-      final finalCaption = caption.isNotEmpty ? caption : 'Visited ${_info.name}';
-      final authorName = user.displayName ?? user.email?.split('@').first ?? 'Traveler';
+      final finalCaption = caption.isNotEmpty ? caption : l10n.exDefaultCaption(_info.name);
+      final authorName = user.displayName ?? user.email?.split('@').first ?? l10n.rrTraveler;
       final altKey = _firestoreService.resolveLandmarkGalleryKey(widget.attractionName, null);
       final result = await _firestoreService.addLandmarkGalleryPhoto(
         landmarkKey: _galleryKey,
@@ -766,13 +768,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         SnackbarHelper.show(
           context,
           result.savedToCloud
-              ? 'Photo posted to ${_info.name} Site Gallery!'
-              : 'Photo saved to ${_info.name} Site Gallery on this device!',
+              ? l10n.exPhotoPosted(_info.name)
+              : l10n.exPhotoSavedLocal(_info.name),
         );
       }
     } catch (e) {
       if (mounted) {
-        SnackbarHelper.show(context, 'Could not upload photo: $e');
+        SnackbarHelper.show(context, l10n.exUploadFailed('$e'));
       }
     } finally {
       if (mounted) setState(() => _uploadingPhoto = false);
@@ -822,13 +824,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           indicatorWeight: 3,
           isScrollable: true,
           tabs: [
-            const Tab(icon: Icon(Icons.info_outline_rounded), text: 'Landmark Info'),
+            Tab(icon: Icon(Icons.info_outline_rounded), text: context.l10n.exTabInfo),
             if (_showArFeatures) ...[
-              const Tab(icon: Icon(Icons.headphones_rounded), text: 'Audio Narration'),
-              const Tab(icon: Icon(Icons.view_in_ar_rounded), text: 'AR Experience'),
+              Tab(icon: Icon(Icons.headphones_rounded), text: context.l10n.exTabAudio),
+              Tab(icon: Icon(Icons.view_in_ar_rounded), text: context.l10n.exTabAr),
             ],
-            const Tab(icon: Icon(Icons.photo_library_outlined), text: 'Site Gallery'),
-            const Tab(icon: Icon(Icons.storefront_outlined), text: 'Nearby Services'),
+            Tab(icon: Icon(Icons.photo_library_outlined), text: context.l10n.exTabGallery),
+            Tab(icon: Icon(Icons.storefront_outlined), text: context.l10n.exTabNearby),
           ],
         ),
       ),
@@ -918,7 +920,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: Colors.amberAccent),
                     icon: const Icon(Icons.headphones_rounded, size: 18),
-                    label: const Text('Listen'),
+                    label: Text(context.l10n.exListen),
                     onPressed: () => _tabController.animateTo(_resolveTabIndex(1)),
                   ),
               ],
@@ -931,7 +933,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               Expanded(
                 child: _buildFactCard(
                   icon: Icons.history_edu_rounded,
-                  label: 'Era / Type',
+                  label: context.l10n.exEraType,
                   value: _info.eraLabel,
                 ),
               ),
@@ -939,7 +941,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               Expanded(
                 child: _buildFactCard(
                   icon: Icons.confirmation_number_outlined,
-                  label: 'Entry Fee',
+                  label: context.l10n.exEntryFee,
                   value: _info.entranceFeeLabel,
                 ),
               ),
@@ -947,7 +949,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               Expanded(
                 child: _buildFactCard(
                   icon: Icons.star_rounded,
-                  label: 'Rating',
+                  label: context.l10n.exRating,
                   value: _info.ratingLabel,
                 ),
               ),
@@ -968,13 +970,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                 child: const Icon(Icons.directions_rounded, color: Colors.white),
               ),
               title: Text(
-                'Nearby Hotels, Dining & Transport (${_nearbyServices.length})',
+                context.l10n.exNearbyCount(_nearbyServices.length),
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.teal.shade900),
               ),
               subtitle: Text(
                 _showArFeatures
-                    ? 'See closest services around this site with step-by-step AR navigation.'
-                    : 'See closest hotels, dining & transport around this site with map directions.',
+                    ? context.l10n.exNearbySubAr
+                    : context.l10n.exNearbySubMap,
                 style: const TextStyle(fontSize: 12),
               ),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -986,9 +988,9 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
           _buildAllLandmarkDetailsCard(),
           const SizedBox(height: 20),
 
-          const Text(
-            'Highlights & Site Details',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: EthioColors.charcoal),
+          Text(
+            context.l10n.exHighlights,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: EthioColors.charcoal),
           ),
           const SizedBox(height: 12),
 
@@ -1018,12 +1020,12 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.verified_outlined, size: 18, color: EthioColors.forest),
-              SizedBox(width: 8),
+              const Icon(Icons.verified_outlined, size: 18, color: EthioColors.forest),
+              const SizedBox(width: 8),
               Text(
-                'LANDMARK INFORMATION',
+                context.l10n.exInfoHeader,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
@@ -1039,14 +1041,14 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             style: const TextStyle(fontSize: 14, height: 1.55, color: EthioColors.charcoal),
           ),
           const Divider(height: 22),
-          _buildMetaRow(Icons.location_city_rounded, 'Location', _info.locationLabel),
-          _buildMetaRow(Icons.category_outlined, 'Category', _info.categoryLabel),
-          _buildMetaRow(Icons.architecture_rounded, 'Style', _info.styleLabel),
-          _buildMetaRow(Icons.workspace_premium_outlined, 'Significance', _info.significanceLabel),
-          _buildMetaRow(Icons.confirmation_number_outlined, 'Entrance Fee', _info.entranceFeeLabel),
-          _buildMetaRow(Icons.wb_sunny_outlined, 'Environment', _info.weatherSettingLabel),
-          _buildMetaRow(Icons.my_location_rounded, 'GPS Coordinates', _info.coordinatesLabel),
-          _buildMetaRow(Icons.shield_outlined, 'Preservation', _info.preservationNote),
+          _buildMetaRow(Icons.location_city_rounded, context.l10n.landmarkLocation, _info.locationLabel),
+          _buildMetaRow(Icons.category_outlined, context.l10n.exMetaCategory, _info.categoryLabel),
+          _buildMetaRow(Icons.architecture_rounded, context.l10n.exMetaStyle, _info.styleLabel),
+          _buildMetaRow(Icons.workspace_premium_outlined, context.l10n.exMetaSignificance, _info.significanceLabel),
+          _buildMetaRow(Icons.confirmation_number_outlined, context.l10n.exEntryFee, _info.entranceFeeLabel),
+          _buildMetaRow(Icons.wb_sunny_outlined, context.l10n.exMetaEnvironment, _info.weatherSettingLabel),
+          _buildMetaRow(Icons.my_location_rounded, context.l10n.exMetaGps, _info.coordinatesLabel),
+          _buildMetaRow(Icons.shield_outlined, context.l10n.exMetaPreservation, _info.preservationNote),
         ],
       ),
     );
@@ -1271,8 +1273,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'REAL-TIME AUDIO GUIDE',
+                        Text(
+                          context.l10n.exRealTimeAudio,
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: EthioColors.forest, letterSpacing: 0.8),
                         ),
                         Container(
@@ -1283,10 +1285,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           ),
                           child: Text(
                             _isPlayingAudio
-                                ? 'PLAYING'
+                                ? context.l10n.exPlaying
                                 : _isPausedAudio
-                                    ? 'PAUSED'
-                                    : 'READY',
+                                    ? context.l10n.exPaused
+                                    : context.l10n.exReady,
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
@@ -1362,7 +1364,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           ),
                           onPressed: _restartAudio,
                           icon: const Icon(Icons.replay_rounded, size: 20),
-                          label: const Text('Restart', style: TextStyle(fontWeight: FontWeight.bold)),
+                          label: Text(context.l10n.exRestart, style: const TextStyle(fontWeight: FontWeight.bold)),
                         ),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
@@ -1375,15 +1377,15 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           icon: Icon(_isPlayingAudio ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 24),
                           label: Text(
                             _isPlayingAudio
-                                ? 'Pause'
+                                ? context.l10n.exPause
                                 : _isPausedAudio
-                                    ? 'Resume'
-                                    : 'Play Narration',
+                                    ? context.l10n.exResume
+                                    : context.l10n.exPlayNarration,
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                           ),
                         ),
                         IconButton(
-                          tooltip: _audioService.isMuted ? 'Unmute' : 'Mute',
+                          tooltip: _audioService.isMuted ? context.l10n.exUnmute : context.l10n.exMute,
                           icon: Icon(
                             _audioService.isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                             color: _audioService.isMuted ? Colors.red : EthioColors.forest,
@@ -1417,12 +1419,12 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.article_rounded, size: 16, color: EthioColors.forest),
-                        SizedBox(width: 6),
+                        const Icon(Icons.article_rounded, size: 16, color: EthioColors.forest),
+                        const SizedBox(width: 6),
                         Text(
-                          'FULL AUDIO TRANSCRIPT',
+                          context.l10n.exFullTranscript,
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: EthioColors.muted, letterSpacing: 0.8),
                         ),
                       ],
@@ -1441,8 +1443,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
 
               if (_info.highlights.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text(
-                  'Key Site Highlights',
+                Text(
+                  context.l10n.exKeyHighlights,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: EthioColors.charcoal),
                 ),
                 const SizedBox(height: 10),
@@ -1474,9 +1476,9 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               const Icon(Icons.auto_stories_rounded,
                   size: 16, color: EthioColors.forest),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'GUIDED HISTORY TOUR',
+                  context.l10n.exGuidedTour,
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1493,15 +1495,15 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                 ),
                 onPressed: () => _playChapter(0, autoAdvance: true),
                 icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
-                label: const Text('Play All',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: Text(context.l10n.exPlayAll,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Visualized chapters — tap any chapter to hear its story.',
-            style: TextStyle(fontSize: 11.5, color: EthioColors.muted),
+          Text(
+            context.l10n.exChaptersHint,
+            style: const TextStyle(fontSize: 11.5, color: EthioColors.muted),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -1644,12 +1646,12 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     color: Colors.amberAccent, size: 20),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'AI HISTORY VIDEO',
+                      context.l10n.exAiVideo,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -1658,7 +1660,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       ),
                     ),
                     Text(
-                      'Computer-generated cinematic reconstruction of this site',
+                      context.l10n.exAiVideoSub,
                       style: TextStyle(fontSize: 11, color: Colors.white70),
                     ),
                   ],
@@ -1700,10 +1702,10 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       size: 20),
               label: Text(
                 _generatingHistoryVideo
-                    ? 'AI is visualizing history… (can take a few minutes)'
+                    ? context.l10n.exAiVisualizing
                     : hasVideo
-                        ? 'Watch AI History Video'
-                        : 'Generate AI History Video',
+                        ? context.l10n.exWatchAiVideo
+                        : context.l10n.exGenerateAiVideo,
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ),
@@ -1816,9 +1818,9 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           children: [
                             const Icon(Icons.verified, color: Colors.greenAccent, size: 16),
                             const SizedBox(width: 6),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Scanned Marker / Plaque Explanation',
+                                context.l10n.exMarkerExplanation,
                                 style: TextStyle(color: Colors.greenAccent, fontSize: 12.5, fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -1881,7 +1883,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                               )
                             : const Icon(Icons.qr_code_scanner_rounded, size: 16),
                         label: Text(
-                          _isScanningMarker ? 'Scan...' : 'Marker',
+                          _isScanningMarker ? context.l10n.exScan : context.l10n.exMarker,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1913,7 +1915,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           );
                         },
                         icon: const Icon(Icons.view_in_ar_rounded, size: 16),
-                        label: const Text('3D View', overflow: TextOverflow.ellipsis),
+                        label: Text(context.l10n.exView3d, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1932,7 +1934,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                           );
                         },
                         icon: const Icon(Icons.auto_awesome, size: 16),
-                        label: const Text('AR Lens', overflow: TextOverflow.ellipsis),
+                        label: Text(context.l10n.exArLens, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                   ],
@@ -2016,16 +2018,16 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Post Your Photo at ${_info.name}',
+                      context.l10n.exPostPhotoTo(_info.name),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Photos taken here are shared live in this landmark\'s public Site Gallery.',
-                style: TextStyle(fontSize: 12, color: EthioColors.muted),
+              Text(
+                context.l10n.exGalleryHint,
+                style: const TextStyle(fontSize: 12, color: EthioColors.muted),
               ),
               const SizedBox(height: 12),
               Row(
@@ -2047,7 +2049,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                             )
                           : const Icon(Icons.camera_alt_rounded, size: 18),
-                      label: Text(_uploadingPhoto ? 'Uploading...' : 'Take & Post Photo'),
+                      label: Text(_uploadingPhoto ? context.l10n.exUploading : context.l10n.exTakePostPhoto),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -2061,7 +2063,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                         ? null
                         : () => _captureAndPostGalleryPhoto(ImageSource.gallery),
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('Gallery'),
+                    label: Text(context.l10n.exGallery),
                   ),
                 ],
               ),
@@ -2109,7 +2111,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                         Icon(Icons.cloud_off_outlined, size: 48, color: Colors.orange.shade600),
                         const SizedBox(height: 10),
                         Text(
-                          'Could not load community gallery (${snapshot.error}). Pull or reopen to retry.',
+                          context.l10n.exGalleryLoadError('${snapshot.error}'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: EthioColors.muted, fontSize: 13),
                         ),
@@ -2128,13 +2130,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                       children: [
                         const Icon(Icons.photo_camera_back_outlined, size: 56, color: EthioColors.stone),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Be the first to share a photo!',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        Text(
+                          context.l10n.exFirstPhoto,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Tap "Take & Post Photo" above when visiting ${_info.name}.',
+                          context.l10n.exFirstPhotoHint(_info.name),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: EthioColors.muted, fontSize: 13),
                         ),
@@ -2164,7 +2166,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                   final isCommunity = item['_isCommunity'] == true;
                   final imageUrl = item['imageUrl'] as String? ?? '';
                   final caption = item['caption'] as String? ?? '';
-                  final authorName = item['authorName'] as String? ?? 'Traveler';
+                  final authorName = item['authorName'] as String? ?? context.l10n.rrTraveler;
                   final authorId = item['authorId'] as String? ?? '';
                   final photoId = item['id'] as String? ?? '';
                   final rawTs = item['createdAt'];
@@ -2173,7 +2175,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                     final dt = rawTs.toDate();
                     dateLabel = '${dt.day}/${dt.month}/${dt.year}';
                   } else if (isCommunity && dateLabel.isEmpty) {
-                    dateLabel = 'Just now';
+                    dateLabel = context.l10n.exJustNow;
                   }
 
                   return GestureDetector(
@@ -2232,7 +2234,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        isCommunity ? 'Visitor Photo • $authorName' : dateLabel,
+                                        isCommunity ? context.l10n.exVisitorPhoto(authorName) : dateLabel,
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
@@ -2250,7 +2252,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                                     if (isCommunity && uid != null && uid == authorId && photoId.isNotEmpty)
                                       IconButton(
                                         icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                                        tooltip: 'Delete Photo',
+                                        tooltip: context.l10n.exDeletePhoto,
                                         onPressed: () async {
                                           final cid = item['clientPhotoId'] as String?;
                                           await _firestoreService.deleteLandmarkGalleryPhoto(
@@ -2343,13 +2345,13 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _serviceFilterChip('All Nearby', 'all'),
+                _serviceFilterChip(context.l10n.exFilterAllNearby, 'all'),
                 const SizedBox(width: 8),
-                _serviceFilterChip('Hotels', 'hotel'),
+                _serviceFilterChip(context.l10n.catHotels, 'hotel'),
                 const SizedBox(width: 8),
-                _serviceFilterChip('Dining', 'restaurant'),
+                _serviceFilterChip(context.l10n.exFilterDining, 'restaurant'),
                 const SizedBox(width: 8),
-                _serviceFilterChip('Transport', 'transport'),
+                _serviceFilterChip(context.l10n.exFilterTransport, 'transport'),
               ],
             ),
           ),
@@ -2362,7 +2364,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '${filtered.length} service${filtered.length == 1 ? '' : 's'} within ${_nearbyRadiusKm.toInt()} km of ${_info.name}',
+                  context.l10n.exServicesWithin(filtered.length, _nearbyRadiusKm.toInt(), _info.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: EthioColors.muted, fontWeight: FontWeight.w600),
@@ -2398,8 +2400,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                             const SizedBox(height: 10),
                             Text(
                               _serviceFilter == 'all'
-                                  ? 'No verified services are registered within ${_nearbyRadiusKm.toInt()} km of ${_info.name}.'
-                                  : 'No nearby $_serviceFilter services found within ${_nearbyRadiusKm.toInt()} km of ${_info.name}.',
+                                  ? context.l10n.exNoServices(_nearbyRadiusKm.toInt(), _info.name)
+                                  : context.l10n.exNoFilterServices(_serviceFilterLabel(context.l10n, _serviceFilter), _nearbyRadiusKm.toInt(), _info.name),
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: EthioColors.muted, fontSize: 13.5),
                             ),
@@ -2411,7 +2413,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                                   _recomputeNearbyServices();
                                 },
                                 icon: const Icon(Icons.zoom_out_map_rounded, size: 17),
-                                label: const Text('Expand search to 50 km'),
+                                label: Text(context.l10n.exExpand50),
                               ),
                             ],
                           ],
@@ -2427,8 +2429,8 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                         final p = item.provider;
                         final distKm = item.distanceKm;
                         final distText = distKm < 1.0
-                            ? '${(distKm * 1000).round()} m from site'
-                            : '${distKm.toStringAsFixed(1)} km from site';
+                            ? context.l10n.exMetersFrom((distKm * 1000).round())
+                            : context.l10n.exKmFrom(distKm.toStringAsFixed(1));
 
                         return Card(
                           elevation: 2,
@@ -2516,7 +2518,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                                         ),
                                         onPressed: () => _openGuideToService(p),
                                         icon: const Icon(Icons.directions_walk_rounded, size: 18),
-                                        label: const Text('Guide Me There', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                                        label: Text(context.l10n.exGuideMeThere, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
@@ -2534,7 +2536,7 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
                                           ),
                                         );
                                       },
-                                      child: const Text('View & Book', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                                      child: Text(context.l10n.exViewBook, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                                     ),
                                   ],
                                 ),
@@ -2547,6 +2549,19 @@ class _ArAttractionExperiencePageState extends State<ArAttractionExperiencePage>
         ),
       ],
     );
+  }
+
+  String _serviceFilterLabel(AppLocalizations l10n, String filter) {
+    switch (filter) {
+      case 'hotel':
+        return l10n.catHotels;
+      case 'restaurant':
+        return l10n.exFilterDining;
+      case 'transport':
+        return l10n.exFilterTransport;
+      default:
+        return filter;
+    }
   }
 
   Widget _serviceFilterChip(String label, String key) {

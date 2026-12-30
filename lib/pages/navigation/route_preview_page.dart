@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/landmark.dart';
 import '../../models/tour_package.dart';
 import '../../services/location_service.dart';
@@ -52,7 +53,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   bool _isLoadingRoute = true;
   bool _isLocatingUser = false;
   bool _isUsingCurrentLocation = false;
-  String _startLocationName = 'Starting Point';
+  String _startLocationName = '';
   RouteResult? _routeResult;
 
   // Animation preview state
@@ -104,14 +105,14 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     // Otherwise, use the user's flexible location (live GPS or selected reference location)!
     if (widget.customStartLocation != null) {
       _startLocation = widget.customStartLocation!;
-      _startLocationName = 'Departure (${LocationService.getNearestCity(_startLocation.latitude, _startLocation.longitude).name})';
+      _startLocationName = l10nStatic.rpDepartureGps(LocationService.getNearestCity(_startLocation.latitude, _startLocation.longitude).name);
       _isUsingCurrentLocation = false;
       _isLocatingUser = false;
     } else {
       _startLocation = LocationService.currentLatLng;
       _startLocationName = LocationService.isUsingCustomLocation
-          ? 'Departure: ${LocationService.currentLocationName}'
-          : 'My Location (${LocationService.currentLocationName})';
+          ? l10nStatic.rpDepartureNamed(LocationService.currentLocationName)
+          : l10nStatic.nearbyMyLocation(LocationService.currentLocationName);
       _isUsingCurrentLocation = !LocationService.isUsingCustomLocation;
       _isLocatingUser = false;
     }
@@ -135,7 +136,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         if (_startLocation.latitude != currentPos.latitude || _startLocation.longitude != currentPos.longitude) {
           setState(() {
             _startLocation = currentPos;
-            _startLocationName = 'My Location (${LocationService.currentLocationName})';
+            _startLocationName = l10nStatic.nearbyMyLocation(LocationService.currentLocationName);
             _isUsingCurrentLocation = true;
           });
           if (widget.contextMode == JourneyContext.guidedJourney && widget.guidedTour != null) {
@@ -161,7 +162,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     if (currentPos != null) {
       setState(() {
         _startLocation = currentPos;
-        _startLocationName = 'My Location (${LocationService.currentLocationName})';
+        _startLocationName = l10nStatic.nearbyMyLocation(LocationService.currentLocationName);
         _isUsingCurrentLocation = true;
         _isLocatingUser = false;
       });
@@ -171,7 +172,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             children: [
               const Icon(Icons.gps_fixed_rounded, color: Colors.white, size: 20),
               const SizedBox(width: 10),
-              Text('Departure updated to ${LocationService.currentLocationName}!'),
+              Text(context.l10n.rpDepartureUpdated(LocationService.currentLocationName)),
             ],
           ),
           backgroundColor: EthioColors.forest,
@@ -186,11 +187,11 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Row(
+          content: Row(
             children: [
-              Icon(Icons.location_off_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
-              Expanded(child: Text('Could not detect GPS location. Please check permissions.')),
+              const Icon(Icons.location_off_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(context.l10n.rpGpsFail)),
             ],
           ),
           backgroundColor: EthioColors.terracotta,
@@ -235,17 +236,17 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                       child: const Icon(Icons.edit_location_alt_rounded, color: EthioColors.forest, size: 22),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Choose Departure Point',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: EthioColors.charcoal),
+                            context.l10n.rpChooseDeparture,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: EthioColors.charcoal),
                           ),
                           Text(
-                            'Select live GPS, pick any city, or choose on map',
-                            style: TextStyle(fontSize: 12, color: EthioColors.muted),
+                            context.l10n.rpChooseDepartureSub,
+                            style: const TextStyle(fontSize: 12, color: EthioColors.muted),
                           ),
                         ],
                       ),
@@ -264,8 +265,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                     backgroundColor: Color(0xFFE8F5E9),
                     child: Icon(Icons.my_location_rounded, color: EthioColors.forest),
                   ),
-                  title: const Text('My Live GPS Location', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('Device location in ${LocationService.currentLocationName}'),
+                  title: Text(context.l10n.rpLiveGps, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(context.l10n.rpDeviceLocation(LocationService.currentLocationName)),
                   trailing: _isUsingCurrentLocation ? const Icon(Icons.check_circle, color: EthioColors.forest) : null,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   tileColor: _isUsingCurrentLocation ? EthioColors.forest.withValues(alpha: 0.08) : null,
@@ -282,8 +283,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                     backgroundColor: Color(0xFFFFF3E0),
                     child: Icon(Icons.map_rounded, color: EthioColors.terracotta),
                   ),
-                  title: const Text('Pick Custom Point on Map', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Tap any road, town, or location on the map'),
+                  title: Text(context.l10n.rpTapMapTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(context.l10n.rpTapMapPoint),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   onTap: () async {
                     Navigator.of(ctx).pop();
@@ -294,7 +295,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                     );
                     if (selected != null && mounted) {
                       final nearest = LocationService.getNearestCity(selected.latitude, selected.longitude);
-                      final name = 'Custom Map Pin (${nearest.name})';
+                      final name = context.l10n.rpCustomPin(nearest.name);
                       LocationService.setFlexibleLocation(selected, name);
                       setState(() {
                         _startLocation = selected;
@@ -310,11 +311,11 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                 ),
                 const Divider(height: 24),
 
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: Text(
-                    'Explore From Ethiopian Cities:',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: EthioColors.earth),
+                    context.l10n.rpExploreCities,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: EthioColors.earth),
                   ),
                 ),
                 Expanded(
@@ -373,7 +374,6 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
   void _swapStartAndDestination() {
     setState(() {
       final tempLoc = _startLocation;
-      final tempName = _startLocationName;
       _startLocation = _destinationLocation;
       _startLocationName = _getDestinationName();
       _destinationLocation = tempLoc;
@@ -386,8 +386,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     _loadRoute();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Swapped starting point and destination!'),
+      SnackBar(
+        content: Text(context.l10n.rpSwapped),
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: 2),
       ),
@@ -404,9 +404,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
       LatLng(_startLocation.latitude + dLat * 0.85, _startLocation.longitude + dLon * 0.85),
     ];
     _guidedWaypointNames = [
-      'Guide Meeting Point (${widget.guidedTour?.name ?? "Gondar Plaza"})',
-      'Historical Stop & Pavilion',
-      'Scenic Royal Enclosure Entrance',
+      l10nStatic.rpGuideMeetingPoint(widget.guidedTour?.name ?? 'Gondar Plaza'),
+      l10nStatic.rpHistoricalStop,
+      l10nStatic.rpScenicEntrance,
     ];
   }
 
@@ -542,7 +542,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Route preview completed for ${_getDestinationName()}!',
+                context.l10n.rpRouteCompleted(_getDestinationName()),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
               ),
             ),
@@ -582,10 +582,10 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
-          children: const [
-            Icon(Icons.person_pin_circle_rounded, color: EthioColors.forest, size: 28),
-            SizedBox(width: 10),
-            Text('Guided Tour Itinerary'),
+          children: [
+            const Icon(Icons.person_pin_circle_rounded, color: EthioColors.forest, size: 28),
+            const SizedBox(width: 10),
+            Text(context.l10n.rpItineraryTitle),
           ],
         ),
         content: Column(
@@ -593,7 +593,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Preview completed for ${_getDestinationName()}.',
+              context.l10n.rpPreviewCompleted(_getDestinationName()),
               style: const TextStyle(fontSize: 14, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -607,18 +607,18 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '📍 Meeting Point: ${_getDestinationName()} Gate',
+                    context.l10n.rpMeetingPoint(_getDestinationName()),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    '👥 Certified Local Guide assigned',
-                    style: TextStyle(fontSize: 12, color: EthioColors.charcoal),
+                  Text(
+                    context.l10n.rpCertifiedGuide,
+                    style: const TextStyle(fontSize: 12, color: EthioColors.charcoal),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    '🧭 Standard Map Navigation',
-                    style: TextStyle(fontSize: 12, color: EthioColors.muted),
+                  Text(
+                    context.l10n.rpStandardNav,
+                    style: const TextStyle(fontSize: 12, color: EthioColors.muted),
                   ),
                 ],
               ),
@@ -628,7 +628,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+            child: Text(context.l10n.commonClose),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -638,13 +638,13 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             onPressed: () {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Meeting details confirmed with your guide!'),
+                SnackBar(
+                  content: Text(context.l10n.rpMeetingConfirmed),
                   backgroundColor: EthioColors.forest,
                 ),
               );
             },
-            child: const Text('Confirm Guide Meeting'),
+            child: Text(context.l10n.rpConfirmMeeting),
           ),
         ],
       ),
@@ -673,7 +673,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     return Scaffold(
       backgroundColor: mood ? const Color(0xFF0A0F14) : EthioColors.cream,
       appBar: AppBar(
-        title: const Text('Preview Your Journey'),
+        title: Text(context.l10n.rpPreviewTitle),
         backgroundColor: mood ? const Color(0xFF0E151E) : Colors.white,
         foregroundColor: mood ? Colors.white : EthioColors.charcoal,
         elevation: mood ? 0 : 1,
@@ -687,7 +687,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                 color: mood ? Colors.amberAccent : EthioColors.earth,
               ),
               label: Text(
-                mood ? 'Moodful' : 'Day',
+                mood ? context.l10n.rpMoodful : context.l10n.rpDay,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.bold,
@@ -705,7 +705,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
           ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh Route',
+            tooltip: context.l10n.rpRefreshRoute,
             onPressed: _loadRoute,
           ),
         ],
@@ -759,7 +759,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     final mood = _isMoodfulMode;
     final summaryText = _routeResult != null
         ? _routeResult!.formattedSummary
-        : (_isLoadingRoute ? 'Calculating precise route...' : 'Route preview ready');
+        : (_isLoadingRoute ? context.l10n.rpCalculating : context.l10n.rpReady);
 
     return Stack(
       children: [
@@ -865,7 +865,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                               color: mood ? Colors.white : EthioColors.charcoal,
                             ),
                             Text(
-                              'Info',
+                              context.l10n.rpInfo,
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -950,7 +950,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     final destName = _getDestinationName();
     final summaryText = _routeResult != null
         ? _routeResult!.formattedSummary
-        : (_isLoadingRoute ? 'Calculating precise route...' : 'Route preview ready');
+        : (_isLoadingRoute ? context.l10n.rpCalculating : context.l10n.rpReady);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -980,8 +980,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   const SizedBox(width: 4),
                   Text(
                     widget.contextMode == JourneyContext.arDiscovery
-                        ? 'AR DISCOVERY'
-                        : (widget.guidedTour != null ? 'GUIDED TOUR' : 'STANDARD MAP ROUTE'),
+                        ? context.l10n.rpArDiscovery
+                        : (widget.guidedTour != null ? context.l10n.rpGuidedTour : context.l10n.rpStandardRoute),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1001,7 +1001,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             ),
             const SizedBox(width: 4),
             Text(
-              'OpenStreetMap Network',
+              context.l10n.rpOsm,
               style: TextStyle(
                 fontSize: 11,
                 color: mood ? Colors.white60 : EthioColors.muted,
@@ -1059,7 +1059,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               ),
               const SizedBox(height: 16),
               Text(
-                'Calculating Road Geometry & Distance...',
+                context.l10n.rpCalculatingGeo,
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: mood ? Colors.white70 : EthioColors.earth,
@@ -1133,7 +1133,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                     Row(
                       children: [
                         Text(
-                          'STARTING POINT',
+                          context.l10n.rpStartingPointLabel,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -1156,7 +1156,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'Live GPS',
+                              context.l10n.rpLiveGps,
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: accent),
                             ),
                           ),
@@ -1187,7 +1187,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                       foregroundColor: accent,
                     ),
                     icon: const Icon(Icons.edit_location_alt_rounded, size: 16),
-                    label: const Text('Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: Text(context.l10n.rpChange, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     onPressed: _showDeparturePointPicker,
                   ),
                   IconButton(
@@ -1198,7 +1198,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                             child: CircularProgressIndicator(strokeWidth: 2, color: accent),
                           )
                         : Icon(Icons.gps_fixed_rounded, size: 18, color: accent),
-                    tooltip: 'Reset to Live GPS',
+                    tooltip: context.l10n.rpResetGps,
                     onPressed: _isLocatingUser ? null : _refreshCurrentLocation,
                   ),
                 ],
@@ -1231,7 +1231,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                         Icon(Icons.swap_vert_rounded, size: 14, color: accent),
                         const SizedBox(width: 4),
                         Text(
-                          'Swap Direction',
+                          context.l10n.rpSwapDirection,
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: titleColor),
                         ),
                       ],
@@ -1261,7 +1261,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'DESTINATION',
+                      context.l10n.rpDestination,
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
@@ -1294,7 +1294,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
     final mood = _isMoodfulMode;
     final routeSummary = _routeResult != null
         ? _routeResult!.formattedSummary
-        : (_isLoadingRoute ? 'Calculating route...' : '');
+        : (_isLoadingRoute ? context.l10n.rpCalculatingRoute : '');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1322,7 +1322,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
 
         // 2. Transportation Mode Selector
         Text(
-          'TRANSPORTATION MODE',
+          context.l10n.rpTransportMode,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
@@ -1373,7 +1373,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             child: _buildModeTab(
               mode: TravelMode.driving,
               icon: Icons.directions_car_rounded,
-              label: '🚗 Drive',
+              label: context.l10n.rpDrive,
               isSelected: _travelMode == TravelMode.driving,
             ),
           ),
@@ -1382,7 +1382,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             child: _buildModeTab(
               mode: TravelMode.walking,
               icon: Icons.directions_walk_rounded,
-              label: '🚶 Walk',
+              label: context.l10n.rpWalk,
               isSelected: _travelMode == TravelMode.walking,
             ),
           ),
@@ -1472,7 +1472,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ROUTE PREVIEW ANIMATION',
+                      context.l10n.rpRouteAnimation,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -1481,7 +1481,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                       ),
                     ),
                     Text(
-                      'Watch how the journey will look before you start.',
+                      context.l10n.rpRouteAnimationSub,
                       style: TextStyle(
                         fontSize: 11,
                         color: mood ? Colors.white60 : EthioColors.muted,
@@ -1520,7 +1520,9 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   size: 20,
                 ),
                 label: Text(
-                  _isPlayingPreview ? 'Pause' : (_animationProgress > 0 ? 'Resume' : 'Preview'),
+                  _isPlayingPreview
+                      ? context.l10n.rpPause
+                      : (_animationProgress > 0 ? context.l10n.rpResume : context.l10n.rpPreview),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
@@ -1533,12 +1535,12 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                   side: BorderSide(color: mood ? Colors.white24 : EthioColors.divider),
                 ),
                 onPressed: _restartAnimation,
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.restart_alt_rounded, size: 18),
-                    SizedBox(width: 4),
-                    Text('Restart', style: TextStyle(fontSize: 13)),
+                    const Icon(Icons.restart_alt_rounded, size: 18),
+                    const SizedBox(width: 4),
+                    Text(context.l10n.rpRestart, style: const TextStyle(fontSize: 13)),
                   ],
                 ),
               ),
@@ -1595,12 +1597,12 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.timeline_rounded, color: EthioColors.terracotta, size: 18),
-              SizedBox(width: 6),
+              const Icon(Icons.timeline_rounded, color: EthioColors.terracotta, size: 18),
+              const SizedBox(width: 6),
               Text(
-                'GUIDED TOUR ITINERARY STOPS',
+                context.l10n.rpItinerary,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
@@ -1611,7 +1613,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
             ],
           ),
           const SizedBox(height: 10),
-          _buildSequenceRow(icon: Icons.person_pin_circle_rounded, text: 'Tourist Starting Point ($_startLocationName)', isFirst: true),
+          _buildSequenceRow(icon: Icons.person_pin_circle_rounded, text: context.l10n.rpTouristStart(_startLocationName), isFirst: true),
           if (widget.guidedTour != null && widget.guidedTour!.attractions.isNotEmpty)
             for (var i = 0; i < widget.guidedTour!.attractions.length; i++)
               _buildSequenceRow(
@@ -1622,7 +1624,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
                 isLast: i == widget.guidedTour!.attractions.length - 1,
               )
           else
-            _buildSequenceRow(icon: Icons.flag_rounded, text: 'Destination: ${_getDestinationName()}', isLast: true),
+            _buildSequenceRow(icon: Icons.flag_rounded, text: context.l10n.rpDestLabel(_getDestinationName()), isLast: true),
         ],
       ),
     );
@@ -1685,7 +1687,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         color: mood ? Colors.greenAccent : EthioColors.forest,
       ),
       title: Text(
-        'Turn-by-Turn Steps (${steps.length})',
+        context.l10n.rpSteps(steps.length),
         style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 14,
@@ -1693,7 +1695,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         ),
       ),
       subtitle: Text(
-        'Road maneuvers & navigation guidance',
+        context.l10n.rpTtSub,
         style: TextStyle(
           fontSize: 11,
           color: mood ? Colors.white60 : EthioColors.muted,
@@ -1756,8 +1758,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         ),
         onPressed: _startArJourney,
         icon: const Icon(Icons.view_in_ar_rounded, size: 22),
-        label: const Text(
-          'Start AR Journey',
+        label: Text(
+          context.l10n.rpStartAr,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
         ),
       );
@@ -1774,8 +1776,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
         ),
         onPressed: _startGuidedTourBooking,
         icon: const Icon(Icons.groups_rounded, size: 22),
-        label: const Text(
-          'Book / Begin Guided Tour',
+        label: Text(
+          context.l10n.rpBookGuided,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
         ),
       );
@@ -1795,7 +1797,7 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
           onPressed: _isPlayingPreview ? _pauseAnimation : _startOrResumeAnimation,
           icon: Icon(_isPlayingPreview ? Icons.pause_rounded : Icons.map_rounded, size: 22),
           label: Text(
-            _isPlayingPreview ? 'Pause Map Route' : 'Follow Standard Map Route',
+            _isPlayingPreview ? context.l10n.rpPauseMap : context.l10n.rpFollowMap,
             style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, letterSpacing: 0.4),
           ),
         ),
@@ -1814,8 +1816,8 @@ class _RoutePreviewPageState extends State<RoutePreviewPage> with SingleTickerPr
               );
             },
             icon: const Icon(Icons.hiking_rounded, size: 20),
-            label: const Text(
-              'Find a Local Tour Guide',
+            label: Text(
+              context.l10n.rpFindGuide,
               style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
             ),
           ),
