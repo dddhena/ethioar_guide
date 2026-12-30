@@ -1427,7 +1427,7 @@ abstract class AppLocalizations {
   /// No description provided for @catHotels.
   ///
   /// In en, this message translates to:
-  /// **'Hotels & Resorts'**
+  /// **'Hotels'**
   String get catHotels;
 
   /// No description provided for @catRestaurants.
@@ -3073,6 +3073,948 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See All'**
   String get dashSeeAll;
+
+  /// No description provided for @tgSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, language, or specialty'**
+  String get tgSearchHint;
+
+  /// No description provided for @tgEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tour guides found yet.'**
+  String get tgEmpty;
+
+  /// No description provided for @tgViewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View Profile'**
+  String get tgViewProfile;
+
+  /// No description provided for @tgEthiopia.
+  ///
+  /// In en, this message translates to:
+  /// **'Ethiopia'**
+  String get tgEthiopia;
+
+  /// No description provided for @tgGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide'**
+  String get tgGuide;
+
+  /// No description provided for @tgLoginToMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to message this guide.'**
+  String get tgLoginToMessage;
+
+  /// No description provided for @tgLoginToBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to book a guide.'**
+  String get tgLoginToBook;
+
+  /// No description provided for @tgBookTour.
+  ///
+  /// In en, this message translates to:
+  /// **'Book {tour}'**
+  String tgBookTour(String tour);
+
+  /// No description provided for @tgCustomTour.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Guided Tour with {guide}'**
+  String tgCustomTour(String guide);
+
+  /// No description provided for @tgHireGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hire {guide}'**
+  String tgHireGuide(String guide);
+
+  /// No description provided for @tgServiceType.
+  ///
+  /// In en, this message translates to:
+  /// **'Service / Tour Type'**
+  String get tgServiceType;
+
+  /// No description provided for @tgTourDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour date'**
+  String get tgTourDate;
+
+  /// No description provided for @tgParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'Participants'**
+  String get tgParticipants;
+
+  /// No description provided for @tgMeetingNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting point / notes (optional)'**
+  String get tgMeetingNotes;
+
+  /// No description provided for @tgEstimatedTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated Total: {amount} ETB'**
+  String tgEstimatedTotal(String amount);
+
+  /// No description provided for @tgPriceAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: Agree directly with guide'**
+  String get tgPriceAgree;
+
+  /// No description provided for @tgSendRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Request'**
+  String get tgSendRequest;
+
+  /// No description provided for @tgRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour Request Sent!'**
+  String get tgRequestSent;
+
+  /// No description provided for @tgRequestSentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request for \"{tour}\" was sent to {guide}.\n\nNext step: Wait for {guide} to accept and ask for payment. Once paid, your single-use QR Tour Pass will be generated.'**
+  String tgRequestSentBody(String tour, String guide);
+
+  /// No description provided for @tgStayHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay Here'**
+  String get tgStayHere;
+
+  /// No description provided for @tgCouldNotSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send booking: {error}'**
+  String tgCouldNotSend(String error);
+
+  /// No description provided for @tgNewGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'New Guide'**
+  String get tgNewGuide;
+
+  /// No description provided for @tgYearsExp.
+  ///
+  /// In en, this message translates to:
+  /// **'{years} Years'**
+  String tgYearsExp(int years);
+
+  /// No description provided for @tgYearsExpInline.
+  ///
+  /// In en, this message translates to:
+  /// **'{years} years experience'**
+  String tgYearsExpInline(int years);
+
+  /// No description provided for @tgPerTour.
+  ///
+  /// In en, this message translates to:
+  /// **'Per Tour'**
+  String get tgPerTour;
+
+  /// No description provided for @tgPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Per Day'**
+  String get tgPerDay;
+
+  /// No description provided for @tgPerPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Per Person'**
+  String get tgPerPerson;
+
+  /// No description provided for @tgPriceFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'ETB {amount} / {type}'**
+  String tgPriceFormat(String amount, String type);
+
+  /// No description provided for @tgContactAvailability.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact for availability'**
+  String get tgContactAvailability;
+
+  /// No description provided for @tgNoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'No days marked available'**
+  String get tgNoDays;
+
+  /// No description provided for @tgEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Available every day'**
+  String get tgEveryDay;
+
+  /// No description provided for @tgNoneListed.
+  ///
+  /// In en, this message translates to:
+  /// **'None listed'**
+  String get tgNoneListed;
+
+  /// No description provided for @tgPriceDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} ETB / day'**
+  String tgPriceDay(String amount);
+
+  /// No description provided for @tgNotAddedBio.
+  ///
+  /// In en, this message translates to:
+  /// **'This guide has not added a bio yet.'**
+  String get tgNotAddedBio;
+
+  /// No description provided for @tgLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages: {langs}'**
+  String tgLanguages(String langs);
+
+  /// No description provided for @tgSpecialties.
+  ///
+  /// In en, this message translates to:
+  /// **'Specialties: {specs}'**
+  String tgSpecialties(String specs);
+
+  /// No description provided for @tgServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services: {services}'**
+  String tgServices(String services);
+
+  /// No description provided for @tgAvailability.
+  ///
+  /// In en, this message translates to:
+  /// **'Availability: {avail}'**
+  String tgAvailability(String avail);
+
+  /// No description provided for @tgRatingReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating {rating} ({count} reviews)'**
+  String tgRatingReviews(String rating, int count);
+
+  /// No description provided for @tgRequestTour.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Tour'**
+  String get tgRequestTour;
+
+  /// No description provided for @tgTourServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour services'**
+  String get tgTourServices;
+
+  /// No description provided for @tgNoPackages.
+  ///
+  /// In en, this message translates to:
+  /// **'This guide has not published fixed tour packages yet.'**
+  String get tgNoPackages;
+
+  /// No description provided for @tgCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still send a custom tour request or message {guide} directly to plan your trip.'**
+  String tgCustomHint(String guide);
+
+  /// No description provided for @tgRequestBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Request booking'**
+  String get tgRequestBooking;
+
+  /// No description provided for @tgYourBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Bookings with This Guide'**
+  String get tgYourBookings;
+
+  /// No description provided for @tgStatusAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'ACCEPTED — PAYMENT REQUESTED'**
+  String get tgStatusAccepted;
+
+  /// No description provided for @tgStatusPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'PAID — QR PASS READY'**
+  String get tgStatusPaid;
+
+  /// No description provided for @tgStatusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'COMPLETED — QR EXPIRED'**
+  String get tgStatusCompleted;
+
+  /// No description provided for @tgStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'PENDING GUIDE APPROVAL'**
+  String get tgStatusPending;
+
+  /// No description provided for @tgGuidedTourFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided Tour'**
+  String get tgGuidedTourFallback;
+
+  /// No description provided for @tgTourGuideFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour Guide'**
+  String get tgTourGuideFallback;
+
+  /// No description provided for @tgParticipantsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Participants'**
+  String tgParticipantsCount(int count);
+
+  /// No description provided for @tgQrPassHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'GUIDED TOUR QR PASS'**
+  String get tgQrPassHeader;
+
+  /// No description provided for @tgPaymentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed: {error}'**
+  String tgPaymentFailed(String error);
+
+  /// No description provided for @tgChapaIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapa payment was not completed ({status}).'**
+  String tgChapaIncomplete(String status);
+
+  /// No description provided for @tgPayAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay {amount}'**
+  String tgPayAmount(String amount);
+
+  /// No description provided for @tgPaymentSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment successful! Your single-use QR Tour Pass is ready.'**
+  String get tgPaymentSuccess;
+
+  /// No description provided for @tgTourPaymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour Payment: {tour}'**
+  String tgTourPaymentTitle(String tour);
+
+  /// No description provided for @tgAttractions.
+  ///
+  /// In en, this message translates to:
+  /// **'Attractions: {places}'**
+  String tgAttractions(String places);
+
+  /// No description provided for @tgRatingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating {value}'**
+  String tgRatingValue(String value);
+
+  /// No description provided for @tgQualifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualifications: {quals}'**
+  String tgQualifications(String quals);
+
+  /// No description provided for @tgCbeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'CBE Birr Mobile Number'**
+  String get tgCbeNumber;
+
+  /// No description provided for @tgEnterCbeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your CBE Birr mobile number.'**
+  String get tgEnterCbeNumber;
+
+  /// No description provided for @tgCardMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'💳 Card'**
+  String get tgCardMethod;
+
+  /// No description provided for @tgTotalDueAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Due: {amount}'**
+  String tgTotalDueAmount(String amount);
+
+  /// No description provided for @chatTitleSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages & Support'**
+  String get chatTitleSupport;
+
+  /// No description provided for @chatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages & Inquiries'**
+  String get chatTitle;
+
+  /// No description provided for @chatLoginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to view your conversations.'**
+  String get chatLoginRequired;
+
+  /// No description provided for @chatContactAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Admin Support'**
+  String get chatContactAdmin;
+
+  /// No description provided for @chatFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Messages'**
+  String get chatFilterAll;
+
+  /// No description provided for @chatFilterProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'🏢 Providers'**
+  String get chatFilterProviders;
+
+  /// No description provided for @chatFilterGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'🗺️ Tour Guides'**
+  String get chatFilterGuides;
+
+  /// No description provided for @chatFilterAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'👑 Admin Support'**
+  String get chatFilterAdmin;
+
+  /// No description provided for @chatSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or message...'**
+  String get chatSearchHint;
+
+  /// No description provided for @chatEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Conversations Yet'**
+  String get chatEmptyTitle;
+
+  /// No description provided for @chatEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Message service providers, connect with tour guides, or chat with Admin Support Desk.'**
+  String get chatEmptyBody;
+
+  /// No description provided for @chatWithAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with Admin Support'**
+  String get chatWithAdmin;
+
+  /// No description provided for @chatFailedSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to send: {error}'**
+  String chatFailedSend(String error);
+
+  /// No description provided for @chatSharedLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'📍 Shared Location ({coords})'**
+  String chatSharedLocation(String coords);
+
+  /// No description provided for @chatNoGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not determine GPS location.'**
+  String get chatNoGps;
+
+  /// No description provided for @chatLocationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Location error: {error}'**
+  String chatLocationError(String error);
+
+  /// No description provided for @chatStartWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation with {name}'**
+  String chatStartWith(String name);
+
+  /// No description provided for @chatGreetingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a greeting or ask questions about bookings and guidance.'**
+  String get chatGreetingHint;
+
+  /// No description provided for @chatOpenMaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Maps'**
+  String get chatOpenMaps;
+
+  /// No description provided for @chatQuickHello.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello! 👋'**
+  String get chatQuickHello;
+
+  /// No description provided for @chatQuickCheckin.
+  ///
+  /// In en, this message translates to:
+  /// **'When is check-in? 🏨'**
+  String get chatQuickCheckin;
+
+  /// No description provided for @chatQuickArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'I have arrived 📍'**
+  String get chatQuickArrived;
+
+  /// No description provided for @chatQuickConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Please confirm details ✅'**
+  String get chatQuickConfirm;
+
+  /// No description provided for @chatShareLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Share GPS Location'**
+  String get chatShareLocation;
+
+  /// No description provided for @chatTypeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message...'**
+  String get chatTypeMessage;
+
+  /// No description provided for @chatUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get chatUser;
+
+  /// No description provided for @chatUnreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages ({count} unread)'**
+  String chatUnreadCount(int count);
+
+  /// No description provided for @rrLoginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to submit a rating and review.'**
+  String get rrLoginRequired;
+
+  /// No description provided for @rrUpdateRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Your Rating'**
+  String get rrUpdateRating;
+
+  /// No description provided for @rrRateTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate {target}'**
+  String rrRateTarget(String target);
+
+  /// No description provided for @rrStarsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{stars} / 5 — {desc}'**
+  String rrStarsDesc(int stars, String desc);
+
+  /// No description provided for @rrShareExperience.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your experience'**
+  String get rrShareExperience;
+
+  /// No description provided for @rrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What did you enjoy about {name}?'**
+  String rrHint(String name);
+
+  /// No description provided for @rrTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Traveler'**
+  String get rrTraveler;
+
+  /// No description provided for @rrSubmitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not submit review: {error}'**
+  String rrSubmitFailed(String error);
+
+  /// No description provided for @rrUpdateReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Review'**
+  String get rrUpdateReview;
+
+  /// No description provided for @rrSubmitReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Review'**
+  String get rrSubmitReview;
+
+  /// No description provided for @rrThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you! Your rating for {name} has been saved.'**
+  String rrThanks(String name);
+
+  /// No description provided for @rrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratings & Reviews'**
+  String get rrTitle;
+
+  /// No description provided for @rrEditRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Rating'**
+  String get rrEditRating;
+
+  /// No description provided for @rrNoReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet'**
+  String get rrNoReviews;
+
+  /// No description provided for @rrReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 review} other{{count} reviews}}'**
+  String rrReviewCount(int count);
+
+  /// No description provided for @rrFirstReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Be the first traveler to share a rating & review for {name}.'**
+  String rrFirstReview(String name);
+
+  /// No description provided for @rrVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get rrVerified;
+
+  /// No description provided for @rrDeleteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete review'**
+  String get rrDeleteTooltip;
+
+  /// No description provided for @rrDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your review was deleted.'**
+  String get rrDeleted;
+
+  /// No description provided for @rrDescPoor.
+  ///
+  /// In en, this message translates to:
+  /// **'Poor'**
+  String get rrDescPoor;
+
+  /// No description provided for @rrDescFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get rrDescFair;
+
+  /// No description provided for @rrDescGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get rrDescGood;
+
+  /// No description provided for @rrDescVeryGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Very Good'**
+  String get rrDescVeryGood;
+
+  /// No description provided for @rrDescExcellent.
+  ///
+  /// In en, this message translates to:
+  /// **'Excellent'**
+  String get rrDescExcellent;
+
+  /// No description provided for @rrTargetService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get rrTargetService;
+
+  /// No description provided for @rrTargetLandmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Landmark'**
+  String get rrTargetLandmark;
+
+  /// No description provided for @notifUnreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications ({count} unread)'**
+  String notifUnreadCount(int count);
+
+  /// No description provided for @ldInfoGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Landmark Info & Site Gallery'**
+  String get ldInfoGallery;
+
+  /// No description provided for @ldAudioGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Narration & Site Guide'**
+  String get ldAudioGuide;
+
+  /// No description provided for @ldRouteMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Route & Map'**
+  String get ldRouteMap;
+
+  /// No description provided for @ldRouteAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Route & AR Journey'**
+  String get ldRouteAr;
+
+  /// No description provided for @ldNearbyMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Services & Map Guide'**
+  String get ldNearbyMap;
+
+  /// No description provided for @ldNearbyAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Services & AR Guide'**
+  String get ldNearbyAr;
+
+  /// No description provided for @ldEntranceFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Entrance fee:'**
+  String get ldEntranceFee;
+
+  /// No description provided for @ldFreeEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Free entry'**
+  String get ldFreeEntry;
+
+  /// No description provided for @ldFreeEntryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Free Entry'**
+  String get ldFreeEntryLabel;
+
+  /// No description provided for @ldFeeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} ETB'**
+  String ldFeeAmount(String amount);
+
+  /// No description provided for @ldPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String ldPhotos(int count);
+
+  /// No description provided for @ldVideoChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get ldVideoChip;
+
+  /// No description provided for @ld3dChip.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Model'**
+  String get ld3dChip;
+
+  /// No description provided for @ldHistoryChip.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get ldHistoryChip;
+
+  /// No description provided for @ldAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About this place'**
+  String get ldAbout;
+
+  /// No description provided for @ldHistoryStory.
+  ///
+  /// In en, this message translates to:
+  /// **'History & Story'**
+  String get ldHistoryStory;
+
+  /// No description provided for @ldExperience.
+  ///
+  /// In en, this message translates to:
+  /// **'Experience this place'**
+  String get ldExperience;
+
+  /// No description provided for @ldExplore3dReal.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Real 3D View (KIRI Engine)'**
+  String get ldExplore3dReal;
+
+  /// No description provided for @ldExplore3d.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore 3D View (KIRI Engine)'**
+  String get ldExplore3d;
+
+  /// No description provided for @attSelectTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a trip'**
+  String get attSelectTrip;
+
+  /// No description provided for @attNoTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'No trips yet. Create one to start planning.'**
+  String get attNoTrips;
+
+  /// No description provided for @attAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added to trip'**
+  String attAdded(String name);
+
+  /// No description provided for @favLoginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save favorites'**
+  String get favLoginRequired;
+
+  /// No description provided for @favAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to favorites ❤️'**
+  String get favAdded;
+
+  /// No description provided for @favRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from favorites'**
+  String get favRemoved;
+
+  /// No description provided for @favSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get favSaved;
+
+  /// No description provided for @favSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get favSave;
+
+  /// No description provided for @catHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get catHistory;
+
+  /// No description provided for @catNature.
+  ///
+  /// In en, this message translates to:
+  /// **'Nature'**
+  String get catNature;
+
+  /// No description provided for @catCulture.
+  ///
+  /// In en, this message translates to:
+  /// **'Culture'**
+  String get catCulture;
+
+  /// No description provided for @catMuseum.
+  ///
+  /// In en, this message translates to:
+  /// **'Museum'**
+  String get catMuseum;
+
+  /// No description provided for @catReligious.
+  ///
+  /// In en, this message translates to:
+  /// **'Religious'**
+  String get catReligious;
+
+  /// No description provided for @catAdventure.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure'**
+  String get catAdventure;
+
+  /// No description provided for @catFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get catFood;
+
+  /// No description provided for @catTourGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour Guides'**
+  String get catTourGuides;
+
+  /// No description provided for @catGuidedTours.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided Tours'**
+  String get catGuidedTours;
+
+  /// No description provided for @catAr.
+  ///
+  /// In en, this message translates to:
+  /// **'AR Experiences'**
+  String get catAr;
+
+  /// No description provided for @catNearbyAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby AR'**
+  String get catNearbyAr;
 }
 
 class _AppLocalizationsDelegate

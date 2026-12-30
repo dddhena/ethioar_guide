@@ -24,11 +24,8 @@ class LandmarkDetailModeConfig {
   final bool showArFeatures;
   final bool showAudioNarration;
   final JourneyContext routeContextMode;
-  final String primaryGuideButtonLabel;
   final IconData primaryGuideButtonIcon;
   final int primaryGuideInitialTabIndex;
-  final String routeButtonLabel;
-  final String nearbyServicesButtonLabel;
   final bool showExplore3dArButton;
   final bool showBookLocalGuideButton;
 
@@ -36,11 +33,8 @@ class LandmarkDetailModeConfig {
     required this.showArFeatures,
     required this.showAudioNarration,
     required this.routeContextMode,
-    required this.primaryGuideButtonLabel,
     required this.primaryGuideButtonIcon,
     required this.primaryGuideInitialTabIndex,
-    required this.routeButtonLabel,
-    required this.nearbyServicesButtonLabel,
     required this.showExplore3dArButton,
     required this.showBookLocalGuideButton,
   });
@@ -51,11 +45,8 @@ class LandmarkDetailModeConfig {
         showArFeatures: false,
         showAudioNarration: false,
         routeContextMode: JourneyContext.guidedJourney,
-        primaryGuideButtonLabel: 'Landmark Info & Site Gallery',
         primaryGuideButtonIcon: Icons.account_balance_rounded,
         primaryGuideInitialTabIndex: 0,
-        routeButtonLabel: 'Preview Route & Map',
-        nearbyServicesButtonLabel: 'Nearby Services & Map Guide',
         showExplore3dArButton: false,
         showBookLocalGuideButton: true,
       );
@@ -64,11 +55,8 @@ class LandmarkDetailModeConfig {
       showArFeatures: true,
       showAudioNarration: true,
       routeContextMode: JourneyContext.arDiscovery,
-      primaryGuideButtonLabel: 'Audio Narration & Site Guide',
       primaryGuideButtonIcon: Icons.headphones_rounded,
       primaryGuideInitialTabIndex: 1,
-      routeButtonLabel: 'Preview Route & AR Journey',
-      nearbyServicesButtonLabel: 'Nearby Services & AR Guide',
       showExplore3dArButton: true,
       showBookLocalGuideButton: false,
     );
@@ -92,6 +80,10 @@ class LandmarkDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final isGuided = isGuidedModeOverride ?? JourneyPreferenceService.instance.isGuidedMode;
     final config = configFor(isGuidedMode: isGuided);
+    final l10n = context.l10n;
+    final primaryGuideLabel = isGuided ? l10n.ldInfoGallery : l10n.ldAudioGuide;
+    final routeLabel = isGuided ? l10n.ldRouteMap : l10n.ldRouteAr;
+    final nearbyLabel = isGuided ? l10n.ldNearbyMap : l10n.ldNearbyAr;
     final showAr = config.showArFeatures;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? EthioColors.darkCard : Colors.white;
@@ -170,7 +162,7 @@ class LandmarkDetailPage extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              landmark.category.capitalize(),
+                              ExploreCategories.localizedLabelFor(landmark.category, l10n),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -229,11 +221,11 @@ class LandmarkDetailPage extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        'Entrance fee: ',
+                        '${l10n.ldEntranceFee} ',
                         style: TextStyle(fontSize: 13, color: mutedColor),
                       ),
                       Text(
-                        landmark.formattedEntranceFee,
+                        landmark.formattedEntranceFeeL10n(l10n),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -242,7 +234,7 @@ class LandmarkDetailPage extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        landmark.entranceFee > 0 ? 'Verified' : 'Free entry',
+                        landmark.entranceFee > 0 ? l10n.rrVerified : l10n.ldFreeEntry,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -262,13 +254,13 @@ class LandmarkDetailPage extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         if (landmark.galleryUrls.isNotEmpty)
-                          _miniChip(Icons.photo_library_outlined, '${landmark.galleryUrls.length} photos', mutedColor),
+                          _miniChip(Icons.photo_library_outlined, l10n.ldPhotos(landmark.galleryUrls.length), mutedColor),
                         if (landmark.videoUrl.isNotEmpty)
-                          _miniChip(Icons.videocam_outlined, 'Video', mutedColor),
+                          _miniChip(Icons.videocam_outlined, l10n.ldVideoChip, mutedColor),
                         if (landmark.site3dModelUrl.trim().isNotEmpty)
-                          _miniChip(Icons.view_in_ar_rounded, '3D Model', mutedColor),
+                          _miniChip(Icons.view_in_ar_rounded, l10n.ld3dChip, mutedColor),
                         if (landmark.history.trim().isNotEmpty)
-                          _miniChip(Icons.history_edu_outlined, 'History', mutedColor),
+                          _miniChip(Icons.history_edu_outlined, l10n.ldHistoryChip, mutedColor),
                       ],
                     ),
                   ],
@@ -278,7 +270,7 @@ class LandmarkDetailPage extends StatelessWidget {
             const SizedBox(height: 18),
 
             // ── About / description ─────────────────────────────────────
-            sectionLabel('About this place'),
+            sectionLabel(l10n.ldAbout),
             sectionCard(
               child: Text(
                 landmark.description,
@@ -293,7 +285,7 @@ class LandmarkDetailPage extends StatelessWidget {
             // ── Admin-verified history ──────────────────────────────────
             if (landmark.history.trim().isNotEmpty) ...[
               const SizedBox(height: 18),
-              sectionLabel('History & Story'),
+              sectionLabel(l10n.ldHistoryStory),
               sectionCard(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,7 +309,7 @@ class LandmarkDetailPage extends StatelessWidget {
             const SizedBox(height: 22),
 
             // ── Experience actions ──────────────────────────────────────
-            sectionLabel('Experience this place'),
+            sectionLabel(l10n.ldExperience),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: EthioColors.forest,
@@ -339,7 +331,7 @@ class LandmarkDetailPage extends StatelessWidget {
               },
               icon: Icon(config.primaryGuideButtonIcon),
               label: Text(
-                config.primaryGuideButtonLabel,
+                primaryGuideLabel,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -367,7 +359,7 @@ class LandmarkDetailPage extends StatelessWidget {
                     },
                     icon: Icon(showAr ? Icons.route_rounded : Icons.map_rounded, size: 18),
                     label: Text(
-                      config.routeButtonLabel,
+                      routeLabel,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
                     ),
                   ),
@@ -397,7 +389,7 @@ class LandmarkDetailPage extends StatelessWidget {
                     },
                     icon: const Icon(Icons.storefront_outlined, size: 18),
                     label: Text(
-                      config.nearbyServicesButtonLabel,
+                      nearbyLabel,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),
@@ -423,8 +415,8 @@ class LandmarkDetailPage extends StatelessWidget {
                 icon: const Icon(Icons.view_in_ar_rounded),
                 label: Text(
                   Kiri3DModelUtils.resolveRealModelUrl(landmark.site3dModelUrl).isNotEmpty
-                      ? 'Explore Real 3D View (KIRI Engine)'
-                      : 'Explore 3D View (KIRI Engine)',
+                      ? l10n.ldExplore3dReal
+                      : l10n.ldExplore3d,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               )
@@ -461,7 +453,7 @@ class LandmarkDetailPage extends StatelessWidget {
             const SizedBox(height: 24),
 
             // ── Reviews ────────────────────────────────────────────────
-            sectionLabel('Reviews & Ratings'),
+            sectionLabel(l10n.rrTitle),
             RatingReviewSection(
               targetType: ReviewTargetType.landmark,
               targetId: landmark.id,
@@ -496,13 +488,6 @@ class LandmarkDetailPage extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-extension _Capitalize on String {
-  String capitalize() {
-    if (isEmpty) return this;
-    return this[0].toUpperCase() + substring(1);
   }
 }
 

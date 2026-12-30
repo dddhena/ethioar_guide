@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../services/auth_service.dart';
 import '../services/interaction_service.dart';
 import '../theme/ethio_theme.dart';
@@ -43,7 +44,7 @@ class _FavoriteButtonState extends State<FavoriteButton> {
     final uid = _auth.currentUser?.uid;
     if (uid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to save favorites')),
+        SnackBar(content: Text(context.l10n.favLoginRequired)),
       );
       return;
     }
@@ -52,7 +53,7 @@ class _FavoriteButtonState extends State<FavoriteButton> {
     if (mounted) {
       setState(() { _favorited = nowFav; _loading = false; });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(nowFav ? 'Added to favorites ❤️' : 'Removed from favorites')),
+        SnackBar(content: Text(nowFav ? context.l10n.favAdded : context.l10n.favRemoved)),
       );
     }
   }
@@ -70,7 +71,7 @@ class _FavoriteButtonState extends State<FavoriteButton> {
     return OutlinedButton.icon(
       onPressed: _loading ? null : _toggle,
       icon: Icon(_favorited ? Icons.favorite : Icons.favorite_border, color: _favorited ? Colors.red : EthioColors.forest),
-      label: Text(_favorited ? 'Saved' : 'Save'),
+      label: Text(_favorited ? context.l10n.favSaved : context.l10n.favSave),
       style: OutlinedButton.styleFrom(
         foregroundColor: EthioColors.forest,
         side: BorderSide(color: _favorited ? Colors.red.shade300 : EthioColors.divider),

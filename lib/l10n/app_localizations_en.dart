@@ -758,7 +758,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catAllServices => 'All Services';
 
   @override
-  String get catHotels => 'Hotels & Resorts';
+  String get catHotels => 'Hotels';
 
   @override
   String get catRestaurants => 'Restaurants';
@@ -1693,4 +1693,573 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashSeeAll => 'See All';
+
+  @override
+  String get tgSearchHint => 'Search by name, language, or specialty';
+
+  @override
+  String get tgEmpty => 'No tour guides found yet.';
+
+  @override
+  String get tgViewProfile => 'View Profile';
+
+  @override
+  String get tgEthiopia => 'Ethiopia';
+
+  @override
+  String get tgGuide => 'Guide';
+
+  @override
+  String get tgLoginToMessage => 'Please sign in to message this guide.';
+
+  @override
+  String get tgLoginToBook => 'Please sign in to book a guide.';
+
+  @override
+  String tgBookTour(String tour) {
+    return 'Book $tour';
+  }
+
+  @override
+  String tgCustomTour(String guide) {
+    return 'Custom Guided Tour with $guide';
+  }
+
+  @override
+  String tgHireGuide(String guide) {
+    return 'Hire $guide';
+  }
+
+  @override
+  String get tgServiceType => 'Service / Tour Type';
+
+  @override
+  String get tgTourDate => 'Tour date';
+
+  @override
+  String get tgParticipants => 'Participants';
+
+  @override
+  String get tgMeetingNotes => 'Meeting point / notes (optional)';
+
+  @override
+  String tgEstimatedTotal(String amount) {
+    return 'Estimated Total: $amount ETB';
+  }
+
+  @override
+  String get tgPriceAgree => 'Price: Agree directly with guide';
+
+  @override
+  String get tgSendRequest => 'Send Request';
+
+  @override
+  String get tgRequestSent => 'Tour Request Sent!';
+
+  @override
+  String tgRequestSentBody(String tour, String guide) {
+    return 'Your request for \"$tour\" was sent to $guide.\n\nNext step: Wait for $guide to accept and ask for payment. Once paid, your single-use QR Tour Pass will be generated.';
+  }
+
+  @override
+  String get tgStayHere => 'Stay Here';
+
+  @override
+  String tgCouldNotSend(String error) {
+    return 'Could not send booking: $error';
+  }
+
+  @override
+  String get tgNewGuide => 'New Guide';
+
+  @override
+  String tgYearsExp(int years) {
+    return '$years Years';
+  }
+
+  @override
+  String tgYearsExpInline(int years) {
+    return '$years years experience';
+  }
+
+  @override
+  String get tgPerTour => 'Per Tour';
+
+  @override
+  String get tgPerDay => 'Per Day';
+
+  @override
+  String get tgPerPerson => 'Per Person';
+
+  @override
+  String tgPriceFormat(String amount, String type) {
+    return 'ETB $amount / $type';
+  }
+
+  @override
+  String get tgContactAvailability => 'Contact for availability';
+
+  @override
+  String get tgNoDays => 'No days marked available';
+
+  @override
+  String get tgEveryDay => 'Available every day';
+
+  @override
+  String get tgNoneListed => 'None listed';
+
+  @override
+  String tgPriceDay(String amount) {
+    return '$amount ETB / day';
+  }
+
+  @override
+  String get tgNotAddedBio => 'This guide has not added a bio yet.';
+
+  @override
+  String tgLanguages(String langs) {
+    return 'Languages: $langs';
+  }
+
+  @override
+  String tgSpecialties(String specs) {
+    return 'Specialties: $specs';
+  }
+
+  @override
+  String tgServices(String services) {
+    return 'Services: $services';
+  }
+
+  @override
+  String tgAvailability(String avail) {
+    return 'Availability: $avail';
+  }
+
+  @override
+  String tgRatingReviews(String rating, int count) {
+    return 'Rating $rating ($count reviews)';
+  }
+
+  @override
+  String get tgRequestTour => 'Request Tour';
+
+  @override
+  String get tgTourServices => 'Tour services';
+
+  @override
+  String get tgNoPackages =>
+      'This guide has not published fixed tour packages yet.';
+
+  @override
+  String tgCustomHint(String guide) {
+    return 'You can still send a custom tour request or message $guide directly to plan your trip.';
+  }
+
+  @override
+  String get tgRequestBooking => 'Request booking';
+
+  @override
+  String get tgYourBookings => 'Your Bookings with This Guide';
+
+  @override
+  String get tgStatusAccepted => 'ACCEPTED — PAYMENT REQUESTED';
+
+  @override
+  String get tgStatusPaid => 'PAID — QR PASS READY';
+
+  @override
+  String get tgStatusCompleted => 'COMPLETED — QR EXPIRED';
+
+  @override
+  String get tgStatusPending => 'PENDING GUIDE APPROVAL';
+
+  @override
+  String get tgGuidedTourFallback => 'Guided Tour';
+
+  @override
+  String get tgTourGuideFallback => 'Tour Guide';
+
+  @override
+  String tgParticipantsCount(int count) {
+    return '$count Participants';
+  }
+
+  @override
+  String get tgQrPassHeader => 'GUIDED TOUR QR PASS';
+
+  @override
+  String tgPaymentFailed(String error) {
+    return 'Payment failed: $error';
+  }
+
+  @override
+  String tgChapaIncomplete(String status) {
+    return 'Chapa payment was not completed ($status).';
+  }
+
+  @override
+  String tgPayAmount(String amount) {
+    return 'Pay $amount';
+  }
+
+  @override
+  String get tgPaymentSuccess =>
+      'Payment successful! Your single-use QR Tour Pass is ready.';
+
+  @override
+  String tgTourPaymentTitle(String tour) {
+    return 'Tour Payment: $tour';
+  }
+
+  @override
+  String tgAttractions(String places) {
+    return 'Attractions: $places';
+  }
+
+  @override
+  String tgRatingValue(String value) {
+    return 'Rating $value';
+  }
+
+  @override
+  String tgQualifications(String quals) {
+    return 'Qualifications: $quals';
+  }
+
+  @override
+  String get tgCbeNumber => 'CBE Birr Mobile Number';
+
+  @override
+  String get tgEnterCbeNumber => 'Enter your CBE Birr mobile number.';
+
+  @override
+  String get tgCardMethod => '💳 Card';
+
+  @override
+  String tgTotalDueAmount(String amount) {
+    return 'Total Due: $amount';
+  }
+
+  @override
+  String get chatTitleSupport => 'Messages & Support';
+
+  @override
+  String get chatTitle => 'Messages & Inquiries';
+
+  @override
+  String get chatLoginRequired => 'Please sign in to view your conversations.';
+
+  @override
+  String get chatContactAdmin => 'Contact Admin Support';
+
+  @override
+  String get chatFilterAll => 'All Messages';
+
+  @override
+  String get chatFilterProviders => '🏢 Providers';
+
+  @override
+  String get chatFilterGuides => '🗺️ Tour Guides';
+
+  @override
+  String get chatFilterAdmin => '👑 Admin Support';
+
+  @override
+  String get chatSearchHint => 'Search by name or message...';
+
+  @override
+  String get chatEmptyTitle => 'No Conversations Yet';
+
+  @override
+  String get chatEmptyBody =>
+      'Message service providers, connect with tour guides, or chat with Admin Support Desk.';
+
+  @override
+  String get chatWithAdmin => 'Chat with Admin Support';
+
+  @override
+  String chatFailedSend(String error) {
+    return 'Failed to send: $error';
+  }
+
+  @override
+  String chatSharedLocation(String coords) {
+    return '📍 Shared Location ($coords)';
+  }
+
+  @override
+  String get chatNoGps => 'Could not determine GPS location.';
+
+  @override
+  String chatLocationError(String error) {
+    return 'Location error: $error';
+  }
+
+  @override
+  String chatStartWith(String name) {
+    return 'Start a conversation with $name';
+  }
+
+  @override
+  String get chatGreetingHint =>
+      'Send a greeting or ask questions about bookings and guidance.';
+
+  @override
+  String get chatOpenMaps => 'Open in Maps';
+
+  @override
+  String get chatQuickHello => 'Hello! 👋';
+
+  @override
+  String get chatQuickCheckin => 'When is check-in? 🏨';
+
+  @override
+  String get chatQuickArrived => 'I have arrived 📍';
+
+  @override
+  String get chatQuickConfirm => 'Please confirm details ✅';
+
+  @override
+  String get chatShareLocation => 'Share GPS Location';
+
+  @override
+  String get chatTypeMessage => 'Type a message...';
+
+  @override
+  String get chatUser => 'User';
+
+  @override
+  String chatUnreadCount(int count) {
+    return 'Messages ($count unread)';
+  }
+
+  @override
+  String get rrLoginRequired => 'Please sign in to submit a rating and review.';
+
+  @override
+  String get rrUpdateRating => 'Update Your Rating';
+
+  @override
+  String rrRateTarget(String target) {
+    return 'Rate $target';
+  }
+
+  @override
+  String rrStarsDesc(int stars, String desc) {
+    return '$stars / 5 — $desc';
+  }
+
+  @override
+  String get rrShareExperience => 'Share your experience';
+
+  @override
+  String rrHint(String name) {
+    return 'What did you enjoy about $name?';
+  }
+
+  @override
+  String get rrTraveler => 'Traveler';
+
+  @override
+  String rrSubmitFailed(String error) {
+    return 'Could not submit review: $error';
+  }
+
+  @override
+  String get rrUpdateReview => 'Update Review';
+
+  @override
+  String get rrSubmitReview => 'Submit Review';
+
+  @override
+  String rrThanks(String name) {
+    return 'Thank you! Your rating for $name has been saved.';
+  }
+
+  @override
+  String get rrTitle => 'Ratings & Reviews';
+
+  @override
+  String get rrEditRating => 'Edit Rating';
+
+  @override
+  String get rrNoReviews => 'No reviews yet';
+
+  @override
+  String rrReviewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rrFirstReview(String name) {
+    return 'Be the first traveler to share a rating & review for $name.';
+  }
+
+  @override
+  String get rrVerified => 'Verified';
+
+  @override
+  String get rrDeleteTooltip => 'Delete review';
+
+  @override
+  String get rrDeleted => 'Your review was deleted.';
+
+  @override
+  String get rrDescPoor => 'Poor';
+
+  @override
+  String get rrDescFair => 'Fair';
+
+  @override
+  String get rrDescGood => 'Good';
+
+  @override
+  String get rrDescVeryGood => 'Very Good';
+
+  @override
+  String get rrDescExcellent => 'Excellent';
+
+  @override
+  String get rrTargetService => 'Service';
+
+  @override
+  String get rrTargetLandmark => 'Landmark';
+
+  @override
+  String notifUnreadCount(int count) {
+    return 'Notifications ($count unread)';
+  }
+
+  @override
+  String get ldInfoGallery => 'Landmark Info & Site Gallery';
+
+  @override
+  String get ldAudioGuide => 'Audio Narration & Site Guide';
+
+  @override
+  String get ldRouteMap => 'Preview Route & Map';
+
+  @override
+  String get ldRouteAr => 'Preview Route & AR Journey';
+
+  @override
+  String get ldNearbyMap => 'Nearby Services & Map Guide';
+
+  @override
+  String get ldNearbyAr => 'Nearby Services & AR Guide';
+
+  @override
+  String get ldEntranceFee => 'Entrance fee:';
+
+  @override
+  String get ldFreeEntry => 'Free entry';
+
+  @override
+  String get ldFreeEntryLabel => 'Free Entry';
+
+  @override
+  String ldFeeAmount(String amount) {
+    return '$amount ETB';
+  }
+
+  @override
+  String ldPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ldVideoChip => 'Video';
+
+  @override
+  String get ld3dChip => '3D Model';
+
+  @override
+  String get ldHistoryChip => 'History';
+
+  @override
+  String get ldAbout => 'About this place';
+
+  @override
+  String get ldHistoryStory => 'History & Story';
+
+  @override
+  String get ldExperience => 'Experience this place';
+
+  @override
+  String get ldExplore3dReal => 'Explore Real 3D View (KIRI Engine)';
+
+  @override
+  String get ldExplore3d => 'Explore 3D View (KIRI Engine)';
+
+  @override
+  String get attSelectTrip => 'Select a trip';
+
+  @override
+  String get attNoTrips => 'No trips yet. Create one to start planning.';
+
+  @override
+  String attAdded(String name) {
+    return '$name added to trip';
+  }
+
+  @override
+  String get favLoginRequired => 'Sign in to save favorites';
+
+  @override
+  String get favAdded => 'Added to favorites ❤️';
+
+  @override
+  String get favRemoved => 'Removed from favorites';
+
+  @override
+  String get favSaved => 'Saved';
+
+  @override
+  String get favSave => 'Save';
+
+  @override
+  String get catHistory => 'History';
+
+  @override
+  String get catNature => 'Nature';
+
+  @override
+  String get catCulture => 'Culture';
+
+  @override
+  String get catMuseum => 'Museum';
+
+  @override
+  String get catReligious => 'Religious';
+
+  @override
+  String get catAdventure => 'Adventure';
+
+  @override
+  String get catFood => 'Food';
+
+  @override
+  String get catTourGuides => 'Tour Guides';
+
+  @override
+  String get catGuidedTours => 'Guided Tours';
+
+  @override
+  String get catAr => 'AR Experiences';
+
+  @override
+  String get catNearbyAr => 'Nearby AR';
 }

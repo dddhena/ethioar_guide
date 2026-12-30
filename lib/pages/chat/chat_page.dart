@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../utils/web_helpers.dart';
 import '../../models/chat.dart';
 import '../../services/auth_service.dart';
@@ -75,7 +76,7 @@ class _ChatPageState extends State<ChatPage> {
       await _chatService.sendMessage(
         chatId: widget.chatId,
         senderId: user.uid,
-        senderName: user.displayName ?? 'User',
+        senderName: user.displayName ?? context.l10n.chatUser,
         senderRole: myRole,
         recipientId: widget.otherUserId,
         text: content,
@@ -85,28 +86,29 @@ class _ChatPageState extends State<ChatPage> {
       );
       _scrollToBottom();
     } catch (e) {
-      if (mounted) SnackbarHelper.show(context, 'Failed to send: $e');
+      if (mounted) SnackbarHelper.show(context, context.l10n.chatFailedSend('$e'));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
   Future<void> _shareLocation() async {
+    final l10n = context.l10n;
     try {
       final loc = await LocationService.getCurrentPositionWeb();
       if (loc != null) {
         final lat = loc['latitude']!;
         final lng = loc['longitude']!;
         await _sendMessage(
-          textOverride: '📍 Shared Location (${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)})',
+          textOverride: l10n.chatSharedLocation('${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}'),
           lat: lat,
           lng: lng,
         );
       } else {
-        if (mounted) SnackbarHelper.show(context, 'Could not determine GPS location.');
+        if (mounted) SnackbarHelper.show(context, context.l10n.chatNoGps);
       }
     } catch (e) {
-      if (mounted) SnackbarHelper.show(context, 'Location error: $e');
+      if (mounted) SnackbarHelper.show(context, context.l10n.chatLocationError('$e'));
     }
   }
 
@@ -123,15 +125,16 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   String get _roleBadge {
+    final l10n = context.l10n;
     switch (widget.otherUserRole.toLowerCase()) {
       case 'provider':
-        return '🏢 Service Provider';
+        return '🏢 ${l10n.roleProvider}';
       case 'tour_guide':
-        return '🗺️ Tour Guide';
+        return '🗺️ ${l10n.roleTourGuide}';
       case 'admin':
-        return '👑 Admin Support';
+        return l10n.chatFilterAdmin;
       default:
-        return '🧭 Tourist';
+        return '🧭 ${l10n.roleTourist}';
     }
   }
 
@@ -194,13 +197,13 @@ class _ChatPageState extends State<ChatPage> {
                           Icon(Icons.chat_bubble_outline, size: 54, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
                           Text(
-                            'Start a conversation with ${widget.otherUserName}',
+                            context.l10n.chatStartWith(widget.otherUserName),
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Send a greeting or ask questions about bookings and guidance.',
+                            context.l10n.chatGreetingHint,
                             style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                             textAlign: TextAlign.center,
                           ),
@@ -273,7 +276,7 @@ class _ChatPageState extends State<ChatPage> {
                                   minimumSize: Size.zero,
                                 ),
                                 icon: const Icon(Icons.map, size: 14),
-                                label: const Text('Open in Maps', style: TextStyle(fontSize: 11)),
+                                label: Text(context.l10n.chatOpenMaps, style: const TextStyle(fontSize: 11)),
                                 onPressed: () {
                                   final url = 'https://www.google.com/maps/search/?api=1&query=${m.latitude},${m.longitude}';
                                   if (kIsWeb) {
@@ -306,10 +309,10 @@ class _ChatPageState extends State<ChatPage> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               children: [
-                _quickReplyChip('Hello! 👋'),
-                _quickReplyChip('When is check-in? 🏨'),
-                _quickReplyChip('I have arrived 📍'),
-                _quickReplyChip('Please confirm details ✅'),
+                _quickReplyChip(context.l10n.chatQuickHello),
+                _quickReplyChip(context.l10n.chatQuickCheckin),
+                _quickReplyChip(context.l10n.chatQuickArrived),
+                _quickReplyChip(context.l10n.chatQuickConfirm),
               ],
             ),
           ),
@@ -327,14 +330,14 @@ class _ChatPageState extends State<ChatPage> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.my_location, color: Colors.teal),
-                  tooltip: 'Share GPS Location',
+                  tooltip: context.l10n.chatShareLocation,
                   onPressed: _shareLocation,
                 ),
                 Expanded(
                   child: TextField(
                     controller: _textCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Type a message...',
+                    decoration: InputDecoration(
+                      hintText: context.l10n.chatTypeMessage,
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.symmetric(horizontal: 12),
                     ),

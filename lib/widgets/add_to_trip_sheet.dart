@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/landmark.dart';
 import '../models/trip.dart';
 import '../services/auth_service.dart';
@@ -70,7 +71,7 @@ class _AddToTripSheetState extends State<AddToTripSheet> {
     if (mounted) {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${widget.landmark.name} added to trip')),
+        SnackBar(content: Text(context.l10n.attAdded(widget.landmark.name))),
       );
     }
   }
@@ -107,11 +108,11 @@ class _AddToTripSheetState extends State<AddToTripSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Add to Trip', style: Theme.of(context).textTheme.titleLarge),
+            Text(context.l10n.landmarkAddToTrip, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(widget.landmark.name, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 20),
-            const Text('Select a trip', style: TextStyle(color: EthioColors.muted)),
+            Text(context.l10n.attSelectTrip, style: const TextStyle(color: EthioColors.muted)),
             const SizedBox(height: 12),
             if (_loading)
               const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
@@ -119,7 +120,7 @@ class _AddToTripSheetState extends State<AddToTripSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  'No trips yet. Create one to start planning.',
+                  context.l10n.attNoTrips,
                   style: TextStyle(color: Colors.grey.shade600),
                 ),
               )
@@ -137,7 +138,7 @@ class _AddToTripSheetState extends State<AddToTripSheet> {
               child: TextButton.icon(
                 onPressed: _createNewTrip,
                 icon: const Icon(Icons.add),
-                label: const Text('Create New Trip'),
+                label: Text(context.l10n.tripsCreateNew),
               ),
             ),
             const SizedBox(height: 12),
@@ -145,7 +146,7 @@ class _AddToTripSheetState extends State<AddToTripSheet> {
               onPressed: (_adding || _selectedTripId == null) ? null : _add,
               child: _adding
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('Add to Trip'),
+                  : Text(context.l10n.landmarkAddToTrip),
             ),
           ],
         ),

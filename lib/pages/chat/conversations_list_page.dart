@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../theme/ethio_theme.dart';
 import '../../models/chat.dart';
 import '../../services/auth_service.dart';
@@ -27,7 +28,7 @@ class _ConversationsListPageState extends State<ConversationsListPage> {
 
     final conv = await _chatService.getOrCreateConversation(
       currentUserId: user.uid,
-      currentUserName: user.displayName ?? 'Tourist',
+      currentUserName: user.displayName ?? context.l10n.roleTourist,
       currentUserRole: 'tourist',
       otherUserId: 'admin-support-desk',
       otherUserName: 'EthioAR Admin Support Desk',
@@ -56,14 +57,14 @@ class _ConversationsListPageState extends State<ConversationsListPage> {
 
     if (user == null) {
       return _buildScaffold(
-        title: 'Messages & Support',
+        title: context.l10n.chatTitleSupport,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.chat_outlined, size: 64, color: Colors.grey.shade400),
               const SizedBox(height: 16),
-              const Text('Please sign in to view your conversations.', style: TextStyle(fontSize: 16)),
+              Text(context.l10n.chatLoginRequired, style: const TextStyle(fontSize: 16)),
             ],
           ),
         ),
@@ -71,11 +72,11 @@ class _ConversationsListPageState extends State<ConversationsListPage> {
     }
 
     return _buildScaffold(
-      title: 'Messages & Inquiries',
+      title: context.l10n.chatTitle,
       actions: [
         IconButton(
           icon: const Icon(Icons.support_agent),
-          tooltip: 'Contact Admin Support',
+          tooltip: context.l10n.chatContactAdmin,
           onPressed: _startAdminSupportChat,
         ),
       ],
@@ -87,10 +88,10 @@ class _ConversationsListPageState extends State<ConversationsListPage> {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Row(
               children: [
-                _filterChip('all', 'All Messages'),
-                _filterChip('provider', '🏢 Providers'),
-                _filterChip('tour_guide', '🗺️ Tour Guides'),
-                _filterChip('admin', '👑 Admin Support'),
+                _filterChip('all', context.l10n.chatFilterAll),
+                _filterChip('provider', context.l10n.chatFilterProviders),
+                _filterChip('tour_guide', context.l10n.chatFilterGuides),
+                _filterChip('admin', context.l10n.chatFilterAdmin),
               ],
             ),
           ),
@@ -100,7 +101,7 @@ class _ConversationsListPageState extends State<ConversationsListPage> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: TextField(
               decoration: InputDecoration(
-                hintText: 'Search by name or message...',
+                hintText: context.l10n.chatSearchHint,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -148,17 +149,17 @@ class _ConversationsListPageState extends State<ConversationsListPage> {
                             child: const Icon(Icons.forum_outlined, size: 64, color: EthioColors.forest),
                           ),
                           const SizedBox(height: 18),
-                          const Text('No Conversations Yet', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text(context.l10n.chatEmptyTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
                           Text(
-                            'Message service providers, connect with tour guides, or chat with Admin Support Desk.',
+                            context.l10n.chatEmptyBody,
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                           ),
                           const SizedBox(height: 20),
                           ElevatedButton.icon(
                             icon: const Icon(Icons.support_agent),
-                            label: const Text('Chat with Admin Support'),
+                            label: Text(context.l10n.chatWithAdmin),
                             onPressed: _startAdminSupportChat,
                           ),
                         ],

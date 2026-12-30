@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../l10n/app_localizations.dart';
+
 class Guide {
   final String id;
   final String userId;
@@ -65,6 +67,20 @@ class Guide {
     final days = availableDays;
     if (days.isEmpty) return 'No days marked available';
     if (days.length == 7) return 'Available every day';
+    return days.join(', ');
+  }
+
+  // Localized display helpers (AppLocalizations-aware)
+  String formattedPriceL10n(AppLocalizations l10n) =>
+      l10n.tgPriceDay(price.toStringAsFixed(0));
+
+  String qualificationsLabelL10n(AppLocalizations l10n) =>
+      qualifications.isEmpty ? l10n.tgNoneListed : qualifications.join(' • ');
+
+  String availabilitySummaryL10n(AppLocalizations l10n) {
+    final days = availableDays;
+    if (days.isEmpty) return l10n.tgNoDays;
+    if (days.length == 7) return l10n.tgEveryDay;
     return days.join(', ');
   }
 

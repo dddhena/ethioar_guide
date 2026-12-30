@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../config/api_config.dart';
 import '../../models/booking.dart';
 import '../../services/chapa_service.dart';
@@ -17,14 +18,14 @@ class TourBookingPaymentDialog {
     QrTicketModal.show(
       context: context,
       ticketId: b.effectiveQrToken,
-      title: b.tourName.isEmpty ? 'Guided Tour' : b.tourName,
-      providerName: b.guideName.isEmpty ? 'Tour Guide' : b.guideName,
-      touristName: b.touristName.isEmpty ? 'Tourist' : b.touristName,
+      title: b.tourName.isEmpty ? context.l10n.tgGuidedTourFallback : b.tourName,
+      providerName: b.guideName.isEmpty ? context.l10n.tgTourGuideFallback : b.guideName,
+      touristName: b.touristName.isEmpty ? context.l10n.roleTourist : b.touristName,
       dateLabel: b.formattedTourDate,
-      guestsLabel: '${b.numberOfParticipants} Participants',
+      guestsLabel: context.l10n.tgParticipantsCount(b.numberOfParticipants),
       isUsed: b.qrUsed || b.isCompleted,
-      headerLabel: 'GUIDED TOUR QR PASS',
-      providerLabel: 'Tour Guide',
+      headerLabel: context.l10n.tgQrPassHeader,
+      providerLabel: context.l10n.tgTourGuideFallback,
       amountLabel: b.formattedTotal,
     );
   }
@@ -33,6 +34,7 @@ class TourBookingPaymentDialog {
     final guideService = GuideService();
     final paymentService = PaymentService();
     String selectedMethod = 'chapa';
+    final l10n = context.l10n;
     final phoneCtrl = TextEditingController(
       text: b.touristPhone.isNotEmpty ? b.touristPhone : '0770000000',
     );
@@ -47,9 +49,9 @@ class TourBookingPaymentDialog {
           builder: (ctx, setDialog) {
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              title: const Text(
-                'Pay for Accepted Tour',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              title: Text(
+                l10n.bookingPayTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -66,17 +68,17 @@ class TourBookingPaymentDialog {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            b.tourName.isEmpty ? 'Guided Tour' : b.tourName,
+                            b.tourName.isEmpty ? l10n.tgGuidedTourFallback : b.tourName,
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Guide: ${b.guideName} • ${b.formattedTourDate}',
+                            l10n.bookingGuideLine(b.guideName, b.formattedTourDate),
                             style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Total Due: ${b.formattedTotal}',
+                            l10n.tgTotalDueAmount(b.formattedTotal),
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 16,
@@ -87,9 +89,9 @@ class TourBookingPaymentDialog {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
-                      'Select Payment Method',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    Text(
+                      l10n.bookingSelectMethod,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -107,7 +109,7 @@ class TourBookingPaymentDialog {
                           onSelected: processing ? null : (_) => setDialog(() => selectedMethod = 'cbe_birr'),
                         ),
                         ChoiceChip(
-                          label: const Text('💳 Card'),
+                          label: Text(l10n.tgCardMethod),
                           selected: selectedMethod == 'card',
                           onSelected: processing ? null : (_) => setDialog(() => selectedMethod = 'card'),
                         ),
@@ -120,7 +122,7 @@ class TourBookingPaymentDialog {
                         enabled: !processing,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
-                          labelText: 'CBE Birr Mobile Number',
+                          labelText: l10n.tgCbeNumber,
                           prefixIcon: const Icon(Icons.phone),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           isDense: true,
@@ -136,14 +138,14 @@ class TourBookingPaymentDialog {
                     ],
                     if (processing) ...[
                       const SizedBox(height: 14),
-                      const Row(
+                      Row(
                         children: [
-                          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                          SizedBox(width: 10),
+                          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Processing payment & generating QR Pass...',
-                              style: TextStyle(fontSize: 12),
+                              l10n.bookingProcessing,
+                              style: const TextStyle(fontSize: 12),
                             ),
                           ),
                         ],
@@ -155,7 +157,7 @@ class TourBookingPaymentDialog {
               actions: [
                 TextButton(
                   onPressed: processing ? null : () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
+                  child: Text(l10n.commonCancel),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -167,7 +169,7 @@ class TourBookingPaymentDialog {
                       : () async {
                           final phone = phoneCtrl.text.trim();
                           if (selectedMethod == 'cbe_birr' && phone.isEmpty) {
-                            setDialog(() => errorMsg = 'Enter your CBE Birr mobile number.');
+                            setDialog(() => errorMsg = l10n.tgEnterCbeNumber);
                             return;
                           }
 
@@ -189,10 +191,10 @@ class TourBookingPaymentDialog {
                                     : 'guest@ethioar.guide',
                                 firstName: b.touristName.trim().split(' ').first.isNotEmpty
                                     ? b.touristName.trim().split(' ').first
-                                    : 'Guest',
+                                    : l10n.bkGuest,
                                 phone: phone.isNotEmpty ? phone : null,
                                 txRef: txRef,
-                                title: 'Tour Payment: ${b.tourName}',
+                                title: l10n.tgTourPaymentTitle(b.tourName),
                               );
                               if (!init.success || init.checkoutUrl == null) {
                                 setDialog(() {
@@ -210,7 +212,7 @@ class TourBookingPaymentDialog {
                                 if (paid != true) {
                                   setDialog(() {
                                     processing = false;
-                                    errorMsg = 'Payment was cancelled before completion.';
+                                    errorMsg = l10n.bookingPaymentCancelled;
                                   });
                                   return;
                                 }
@@ -219,7 +221,7 @@ class TourBookingPaymentDialog {
                                   setDialog(() {
                                     processing = false;
                                     errorMsg =
-                                        'Chapa payment was not completed (${verify.status}).';
+                                        l10n.tgChapaIncomplete(verify.status);
                                   });
                                   return;
                                 }
@@ -239,11 +241,11 @@ class TourBookingPaymentDialog {
                           } catch (e) {
                             setDialog(() {
                               processing = false;
-                              errorMsg = 'Payment failed: $e';
+                              errorMsg = l10n.tgPaymentFailed('$e');
                             });
                           }
                         },
-                  child: Text('Pay ${b.formattedTotal}'),
+                  child: Text(l10n.tgPayAmount(b.formattedTotal)),
                 ),
               ],
             );
@@ -253,7 +255,7 @@ class TourBookingPaymentDialog {
     );
 
     if (paidSuccess == true && context.mounted) {
-      SnackbarHelper.show(context, 'Payment successful! Your single-use QR Tour Pass is ready.');
+      SnackbarHelper.show(context, context.l10n.tgPaymentSuccess);
       final updated = b.copyWith(
         status: 'confirmed',
         paymentStatus: 'paid',

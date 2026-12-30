@@ -1,3 +1,5 @@
+import '../l10n/app_localizations.dart';
+
 class CulturalAttire {
   final String id;
   final String name;
@@ -232,6 +234,13 @@ class Landmark {
   String get formattedEntranceFee {
     if (entranceFee <= 0) return 'Free Entry';
     return '${entranceFee.toStringAsFixed(entranceFee.truncateToDouble() == entranceFee ? 0 : 2)} ETB';
+  }
+
+  String formattedEntranceFeeL10n(AppLocalizations l10n) {
+    if (entranceFee <= 0) return l10n.ldFreeEntryLabel;
+    return l10n.ldFeeAmount(
+      entranceFee.toStringAsFixed(entranceFee.truncateToDouble() == entranceFee ? 0 : 2),
+    );
   }
 
   factory Landmark.fromMap(String id, Map<String, dynamic> data) {

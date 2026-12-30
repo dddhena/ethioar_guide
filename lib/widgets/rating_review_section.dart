@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_context.dart';
 import '../models/review.dart';
 import '../services/auth_service.dart';
 import '../services/review_service.dart';
@@ -27,12 +29,19 @@ class RatingReviewSection extends StatelessWidget {
     this.currentUserIdOverride,
   });
 
-  static String ratingDescriptor(int stars) => switch (stars) {
-        1 => 'Poor',
-        2 => 'Fair',
-        3 => 'Good',
-        4 => 'Very Good',
-        _ => 'Excellent',
+  static String ratingDescriptor(AppLocalizations l10n, int stars) => switch (stars) {
+        1 => l10n.rrDescPoor,
+        2 => l10n.rrDescFair,
+        3 => l10n.rrDescGood,
+        4 => l10n.rrDescVeryGood,
+        _ => l10n.rrDescExcellent,
+      };
+
+  static String _targetLabel(AppLocalizations l10n, ReviewTargetType type) =>
+      switch (type) {
+        ReviewTargetType.service => l10n.rrTargetService,
+        ReviewTargetType.guide => l10n.roleTourGuide,
+        ReviewTargetType.landmark => l10n.rrTargetLandmark,
       };
 
   static Future<bool> showRateDialog(
@@ -50,11 +59,12 @@ class RatingReviewSection extends StatelessWidget {
     if (user == null) {
       SnackbarHelper.show(
         context,
-        'Please sign in to submit a rating and review.',
+        context.l10n.rrLoginRequired,
       );
       return false;
     }
 
+    final l10n = context.l10n;
     int selectedStars = (existingReview?.rating ?? 5.0).round().clamp(1, 5);
     final commentCtrl = TextEditingController(text: existingReview?.comment ?? '');
     bool submitting = false;
@@ -73,8 +83,8 @@ class RatingReviewSection extends StatelessWidget {
                   Expanded(
                     child: Text(
                       existingReview != null
-                          ? 'Update Your Rating'
-                          : 'Rate ${targetType.displayLabel}',
+                          ? l10n.rrUpdateRating
+                          : l10n.rrRateTarget(_targetLabel(l10n, targetType)),
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -115,7 +125,7 @@ class RatingReviewSection extends StatelessWidget {
                     ),
                     Center(
                       child: Text(
-                        '$selectedStars / 5 — ${ratingDescriptor(selectedStars)}',
+                        l10n.rrStarsDesc(selectedStars, ratingDescriptor(l10n, selectedStars)),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -129,8 +139,8 @@ class RatingReviewSection extends StatelessWidget {
                       maxLines: 3,
                       enabled: !submitting,
                       decoration: InputDecoration(
-                        labelText: 'Share your experience',
-                        hintText: 'What did you enjoy about $targetName?',
+                        labelText: l10n.rrShareExperience,
+                        hintText: l10n.rrHint(targetName),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
@@ -140,7 +150,7 @@ class RatingReviewSection extends StatelessWidget {
               actions: [
                 TextButton(
                   onPressed: submitting ? null : () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
+                  child: Text(l10n.commonCancel),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -160,7 +170,7 @@ class RatingReviewSection extends StatelessWidget {
                               userId: user.uid,
                               userName: (user.displayName?.trim().isNotEmpty ?? false)
                                   ? user.displayName!.trim()
-                                  : (user.email?.split('@').first ?? 'Traveler'),
+                                  : (user.email?.split('@').first ?? l10n.rrTraveler),
                               rating: selectedStars.toDouble(),
                               comment: commentCtrl.text,
                               verifiedBookingId: verifiedBookingId ?? existingReview?.verifiedBookingId,
@@ -170,7 +180,7 @@ class RatingReviewSection extends StatelessWidget {
                           } catch (e) {
                             setDialog(() => submitting = false);
                             if (ctx.mounted) {
-                              SnackbarHelper.show(ctx, 'Could not submit review: $e');
+                              SnackbarHelper.show(ctx, l10n.rrSubmitFailed('$e'));
                             }
                           }
                         },
@@ -180,7 +190,7 @@ class RatingReviewSection extends StatelessWidget {
                           height: 16,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
-                      : Text(existingReview != null ? 'Update Review' : 'Submit Review'),
+                      : Text(existingReview != null ? l10n.rrUpdateReview : l10n.rrSubmitReview),
                 ),
               ],
             );
@@ -193,7 +203,7 @@ class RatingReviewSection extends StatelessWidget {
     if (saved == true && context.mounted) {
       SnackbarHelper.show(
         context,
-        'Thank you! Your rating for $targetName has been saved.',
+        l10n.rrThanks(targetName),
       );
       return true;
     }
@@ -209,6 +219,7 @@ class RatingReviewSection extends StatelessWidget {
           secondaryTargetId: secondaryTargetId,
         );
     final currentUid = currentUserIdOverride ?? AuthService().currentUser?.uid;
+    final l10n = context.l10n;
 
     return StreamBuilder<List<Review>>(
       stream: stream,
@@ -236,8 +247,8 @@ class RatingReviewSection extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Ratings & Reviews',
+                Text(
+                  l10n.rrTitle,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -266,7 +277,7 @@ class RatingReviewSection extends StatelessWidget {
                     size: 18,
                   ),
                   label: Text(
-                    myReview != null ? 'Edit Rating' : 'Rate & Review',
+                    myReview != null ? l10n.rrEditRating : l10n.reservationRateReview,
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -301,8 +312,8 @@ class RatingReviewSection extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           summary.reviewCount == 0
-                              ? 'No reviews yet'
-                              : '${summary.reviewCount} review${summary.reviewCount == 1 ? '' : 's'}',
+                              ? l10n.rrNoReviews
+                              : l10n.rrReviewCount(summary.reviewCount),
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 11.5, color: EthioColors.muted),
                         ),
@@ -369,7 +380,7 @@ class RatingReviewSection extends StatelessWidget {
                   border: Border.all(color: EthioColors.divider),
                 ),
                 child: Text(
-                  'Be the first traveler to share a rating & review for $targetName.',
+                  l10n.rrFirstReview(targetName),
                   style: const TextStyle(fontSize: 12.5, color: EthioColors.muted),
                 ),
               )
@@ -427,7 +438,7 @@ class RatingReviewSection extends StatelessWidget {
                                             borderRadius: BorderRadius.circular(6),
                                           ),
                                           child: Text(
-                                            'Verified',
+                                            l10n.rrVerified,
                                             style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.bold,
@@ -454,14 +465,14 @@ class RatingReviewSection extends StatelessWidget {
                             if (isOwn)
                               IconButton(
                                 icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                                tooltip: 'Delete review',
+                                tooltip: l10n.rrDeleteTooltip,
                                 onPressed: () async {
                                   await ReviewService().deleteReview(
                                     review: r,
                                     secondaryTargetId: secondaryTargetId,
                                   );
                                   if (context.mounted) {
-                                    SnackbarHelper.show(context, 'Your review was deleted.');
+                                    SnackbarHelper.show(context, l10n.rrDeleted);
                                   }
                                 },
                               ),

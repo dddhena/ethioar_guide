@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/guide.dart';
 import '../../models/guide_profile.dart';
 import '../../models/review.dart';
@@ -78,7 +79,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
   String get guideName {
     if (widget.profile != null) return widget.profile!.publicName;
     if (widget.guide != null) return widget.guide!.name;
-    return 'Guide';
+    return context.l10n.tgGuide;
   }
 
   String get guideId {
@@ -107,13 +108,13 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
   Future<void> _messageGuide() async {
     final user = _auth.currentUser;
     if (user == null) {
-      SnackbarHelper.show(context, 'Please sign in to message this guide.');
+      SnackbarHelper.show(context, context.l10n.tgLoginToMessage);
       return;
     }
     final target = guideUserId.isNotEmpty ? guideUserId : guideId;
     final conv = await ChatService().getOrCreateConversation(
       currentUserId: user.uid,
-      currentUserName: user.displayName ?? 'Tourist',
+      currentUserName: user.displayName ?? context.l10n.roleTourist,
       currentUserRole: 'tourist',
       otherUserId: target,
       otherUserName: guideName,
@@ -136,7 +137,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
 
   Future<void> _bookTour(TourPackage tour) {
     return _showBookingDialog(
-      dialogTitle: 'Book ${tour.name}',
+      dialogTitle: context.l10n.tgBookTour(tour.name),
       tourId: tour.id,
       defaultTourName: tour.name,
       unitPrice: tour.price,
@@ -148,9 +149,9 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
     final services = widget.profile?.services ?? const [];
     final defaultTitle = services.isNotEmpty
         ? services.first
-        : 'Custom Guided Tour with $guideName';
+        : context.l10n.tgCustomTour(guideName);
     return _showBookingDialog(
-      dialogTitle: 'Hire $guideName',
+      dialogTitle: context.l10n.tgHireGuide(guideName),
       tourId: 'custom-${DateTime.now().millisecondsSinceEpoch}',
       defaultTourName: defaultTitle,
       unitPrice: baseRate,
@@ -169,7 +170,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      SnackbarHelper.show(context, 'Please sign in to book a guide.');
+      SnackbarHelper.show(context, context.l10n.tgLoginToBook);
       return;
     }
 
@@ -192,7 +193,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                     if (serviceOptions.length > 1) ...[
                       DropdownButtonFormField<String>(
                         initialValue: selectedTourName,
-                        decoration: const InputDecoration(labelText: 'Service / Tour Type'),
+                        decoration: InputDecoration(labelText: context.l10n.tgServiceType),
                         items: serviceOptions
                             .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                             .toList(),
@@ -204,7 +205,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                     ],
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Tour date'),
+                      title: Text(context.l10n.tgTourDate),
                       subtitle: Text('${tourDate.day}/${tourDate.month}/${tourDate.year}'),
                       trailing: const Icon(Icons.calendar_today),
                       onTap: () async {
@@ -219,7 +220,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                     ),
                     Row(
                       children: [
-                        const Text('Participants'),
+                        Text(context.l10n.tgParticipants),
                         const Spacer(),
                         IconButton(
                           onPressed: participants > 1 ? () => setDialog(() => participants--) : null,
@@ -234,21 +235,21 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                     ),
                     TextField(
                       controller: notesCtrl,
-                      decoration: const InputDecoration(labelText: 'Meeting point / notes (optional)'),
+                      decoration: InputDecoration(labelText: context.l10n.tgMeetingNotes),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       unitPrice > 0
-                          ? 'Estimated Total: ${(unitPrice * participants).toStringAsFixed(0)} ETB'
-                          : 'Price: Agree directly with guide',
+                          ? context.l10n.tgEstimatedTotal((unitPrice * participants).toStringAsFixed(0))
+                          : context.l10n.tgPriceAgree,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send Request')),
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.commonCancel)),
+                ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l10n.tgSendRequest)),
               ],
             );
           },
@@ -258,6 +259,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
 
     if (confirmed != true || !mounted) return;
 
+    final l10n = context.l10n;
     try {
       if (widget.profile != null && _resolvedGuide == null && widget.profile!.userId.isNotEmpty) {
         _resolvedGuide = await _guides.getGuideByUserId(widget.profile!.userId);
@@ -274,7 +276,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
           numberOfParticipants: participants,
           totalAmount: unitPrice * participants,
           status: 'pending',
-          touristName: profile.name.isNotEmpty ? profile.name : (user.displayName ?? 'Tourist'),
+          touristName: profile.name.isNotEmpty ? profile.name : (user.displayName ?? l10n.roleTourist),
           touristEmail: profile.email.isNotEmpty ? profile.email : (user.email ?? ''),
           touristPhone: profile.phone,
           guideName: guideName,
@@ -287,15 +289,14 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Tour Request Sent!'),
+          title: Text(context.l10n.tgRequestSent),
           content: Text(
-            'Your request for "$selectedTourName" was sent to $guideName.\n\n'
-            'Next step: Wait for $guideName to accept and ask for payment. Once paid, your single-use QR Tour Pass will be generated.',
+            context.l10n.tgRequestSentBody(selectedTourName, guideName),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Stay Here'),
+              child: Text(context.l10n.tgStayHere),
             ),
             ElevatedButton(
               onPressed: () {
@@ -304,13 +305,13 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                   MaterialPageRoute(builder: (_) => const MyGuideBookingsPage()),
                 );
               },
-              child: const Text('My Guide Bookings'),
+              child: Text(context.l10n.bookingGuideTitle),
             ),
           ],
         ),
       );
     } catch (e) {
-      if (mounted) SnackbarHelper.show(context, 'Could not send booking: $e');
+      if (mounted) SnackbarHelper.show(context, context.l10n.tgCouldNotSend('$e'));
     }
   }
 
@@ -322,7 +323,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
       actions: [
         IconButton(
           icon: const Icon(Icons.chat_bubble_outline),
-          tooltip: 'Message guide',
+          tooltip: context.l10n.bookingGuideMessage,
           onPressed: _messageGuide,
         ),
       ],
@@ -346,28 +347,28 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                   Text(guideName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   if (usingProfile) ...[
-                    Text('${widget.profile!.experienceLabel} • ${widget.profile!.pricingLabel}'),
+                    Text('${widget.profile!.experienceLabelL10n(context.l10n)} • ${widget.profile!.pricingLabelL10n(context.l10n)}'),
                     if (widget.profile!.rating > 0)
-                      Text('Rating ${widget.profile!.ratingLabel}'),
+                      Text(context.l10n.tgRatingValue(widget.profile!.ratingLabelL10n(context.l10n))),
                     const SizedBox(height: 10),
-                    Text(widget.profile!.bio.isEmpty ? 'This guide has not added a bio yet.' : widget.profile!.bio),
+                    Text(widget.profile!.bio.isEmpty ? context.l10n.tgNotAddedBio : widget.profile!.bio),
                     const SizedBox(height: 12),
-                    Text('Languages: ${widget.profile!.languagesLabel}'),
-                    Text('Specialties: ${widget.profile!.specialtiesLabel}'),
+                    Text(context.l10n.tgLanguages(widget.profile!.languagesLabelL10n(context.l10n))),
+                    Text(context.l10n.tgSpecialties(widget.profile!.specialtiesLabelL10n(context.l10n))),
                     const SizedBox(height: 8),
-                    Text('Services: ${widget.profile!.services.join(", ")}'),
+                    Text(context.l10n.tgServices(widget.profile!.services.join(", "))),
                     const SizedBox(height: 8),
-                    Text('Availability: ${widget.profile!.availabilityLabel}', style: TextStyle(color: Colors.green.shade800)),
+                    Text(context.l10n.tgAvailability(widget.profile!.availabilityLabelL10n(context.l10n)), style: TextStyle(color: Colors.green.shade800)),
                   ] else if (widget.guide != null) ...[
-                    Text('${widget.guide!.experienceYears} years experience • ${widget.guide!.formattedPrice}'),
-                    if (widget.guide!.rating > 0) Text('Rating ${widget.guide!.rating.toStringAsFixed(1)} (${widget.guide!.reviewCount} reviews)'),
+                    Text('${context.l10n.tgYearsExpInline(widget.guide!.experienceYears)} • ${widget.guide!.formattedPriceL10n(context.l10n)}'),
+                    if (widget.guide!.rating > 0) Text(context.l10n.tgRatingReviews(widget.guide!.rating.toStringAsFixed(1), widget.guide!.reviewCount)),
                     const SizedBox(height: 10),
-                    Text(widget.guide!.bio.isEmpty ? 'This guide has not added a bio yet.' : widget.guide!.bio),
+                    Text(widget.guide!.bio.isEmpty ? context.l10n.tgNotAddedBio : widget.guide!.bio),
                     const SizedBox(height: 12),
-                    Text('Languages: ${widget.guide!.languagesLabel}'),
-                    Text('Qualifications: ${widget.guide!.qualificationsLabel}'),
+                    Text(context.l10n.tgLanguages(widget.guide!.languagesLabel)),
+                    Text(context.l10n.tgQualifications(widget.guide!.qualificationsLabelL10n(context.l10n))),
                     const SizedBox(height: 8),
-                    Text('Availability: ${widget.guide!.availabilitySummary}', style: TextStyle(color: Colors.green.shade800)),
+                    Text(context.l10n.tgAvailability(widget.guide!.availabilitySummaryL10n(context.l10n)), style: TextStyle(color: Colors.green.shade800)),
                   ],
                   const SizedBox(height: 16),
                   Row(
@@ -376,7 +377,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                         child: OutlinedButton.icon(
                           onPressed: _messageGuide,
                           icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                          label: const Text('Message Guide'),
+                          label: Text(context.l10n.bookingGuideMessage),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -384,7 +385,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                         child: ElevatedButton.icon(
                           onPressed: _bookCustomTour,
                           icon: const Icon(Icons.event_available, size: 18),
-                          label: const Text('Request Tour'),
+                          label: Text(context.l10n.tgRequestTour),
                         ),
                       ),
                     ],
@@ -396,7 +397,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
           if (_auth.currentUser != null) _buildLiveMyBookingsSection(_auth.currentUser!.uid),
           if (widget.guide != null || widget.profile != null) ...[
             const SizedBox(height: 12),
-            const Text('Tour services', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(context.l10n.tgTourServices, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 8),
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
@@ -407,13 +408,13 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'This guide has not published fixed tour packages yet.',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        context.l10n.tgNoPackages,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'You can still send a custom tour request or message $guideName directly to plan your trip.',
+                        context.l10n.tgCustomHint(guideName),
                         style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
                       ),
                     ],
@@ -437,13 +438,13 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                           Text(t.description),
                         ],
                         const SizedBox(height: 6),
-                        Text('Attractions: ${t.attractionsLabel}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                        Text(context.l10n.tgAttractions(t.attractionsLabel), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
                         const SizedBox(height: 10),
                         Align(
                           alignment: Alignment.centerRight,
                           child: ElevatedButton(
                             onPressed: () => _bookTour(t),
-                            child: const Text('Request booking'),
+                            child: Text(context.l10n.tgRequestBooking),
                           ),
                         ),
                       ],
@@ -484,16 +485,16 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 14),
-            const Text('Your Bookings with This Guide', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(context.l10n.tgYourBookings, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 8),
             ...mine.map((b) {
               final statusText = b.isAwaitingPayment
-                  ? 'ACCEPTED — PAYMENT REQUESTED'
+                  ? context.l10n.tgStatusAccepted
                   : b.isConfirmed && b.isPaid && !b.qrUsed
-                      ? 'PAID — QR PASS READY'
+                      ? context.l10n.tgStatusPaid
                       : (b.isCompleted || b.qrUsed)
-                          ? 'COMPLETED — QR EXPIRED'
-                          : 'PENDING GUIDE APPROVAL';
+                          ? context.l10n.tgStatusCompleted
+                          : context.l10n.tgStatusPending;
               return Card(
                 color: b.isAwaitingPayment ? Colors.deepOrange.shade50 : Colors.green.shade50,
                 margin: const EdgeInsets.only(bottom: 10),
@@ -517,7 +518,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                           ),
                           onPressed: () => TourBookingPaymentDialog.payAndShowQr(context, b),
                           icon: const Icon(Icons.payment_rounded, size: 18),
-                          label: Text('Pay Now (${b.formattedTotal})'),
+                          label: Text(context.l10n.bookingPayNowAmount(b.formattedTotal)),
                         )
                       else if (b.isPaid && (b.isConfirmed || b.isCompleted || b.qrUsed))
                         Wrap(
@@ -531,7 +532,7 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                               ),
                               onPressed: () => TourBookingPaymentDialog.showQrTicket(context, b),
                               icon: const Icon(Icons.qr_code_rounded, size: 18),
-                              label: Text(b.qrUsed || b.isCompleted ? 'Pass Used / Expired' : 'View QR Pass'),
+                              label: Text(b.qrUsed || b.isCompleted ? context.l10n.reservationPassUsed : context.l10n.reservationViewQr),
                             ),
                             if (b.qrUsed || b.isCompleted)
                               OutlinedButton.icon(
@@ -542,8 +543,8 @@ class _GuideDetailsPageState extends State<GuideDetailsPage> {
                                 ),
                                 label: Text(
                                   b.hasReview
-                                      ? 'Rated ${b.ratingGiven!.toStringAsFixed(1)} ★'
-                                      : 'Rate Guide',
+                                      ? context.l10n.bookingRated('${b.ratingGiven!.toStringAsFixed(1)} ★')
+                                      : context.l10n.bookingRateGuide,
                                 ),
                                 onPressed: () => RatingReviewSection.showRateDialog(
                                   context,

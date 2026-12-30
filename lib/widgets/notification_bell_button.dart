@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../theme/ethio_theme.dart';
@@ -25,7 +26,7 @@ class NotificationBellButton extends StatelessWidget {
         constraints: constraints,
         padding: padding,
         icon: Icon(Icons.notifications_outlined, color: color, size: compact ? 21 : 23),
-        tooltip: 'Notifications',
+        tooltip: context.l10n.notificationsTitle,
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const NotificationsPage()),
         ),
@@ -49,7 +50,7 @@ class NotificationBellButton extends StatelessWidget {
                 color: count > 0 ? EthioColors.goldBright : color,
                 size: compact ? 21 : 23,
               ),
-              tooltip: 'Notifications ($count unread)',
+              tooltip: context.l10n.notifUnreadCount(count),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const NotificationsPage()),
               ),

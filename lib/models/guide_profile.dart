@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../l10n/app_localizations.dart';
+
 class GuideProfile {
   final String userId;
   final String fullName;
@@ -146,6 +148,48 @@ class GuideProfile {
         .where((s) => s.isNotEmpty)
         .toList();
     if (days.isEmpty) return 'Contact for availability';
+    return days.join(', ');
+  }
+
+  // Localized display helpers (AppLocalizations-aware)
+  String experienceLabelL10n(AppLocalizations l10n) =>
+      l10n.tgYearsExp(yearsOfExperience);
+
+  String languagesLabelL10n(AppLocalizations l10n) => languagesLabel;
+
+  String specialtiesLabelL10n(AppLocalizations l10n) => specialtiesLabel;
+
+  String ratingLabelL10n(AppLocalizations l10n) {
+    if (rating == 0) return l10n.tgNewGuide;
+    if (reviewCount > 0) return '${rating.toStringAsFixed(1)} ($reviewCount)';
+    return rating.toStringAsFixed(1);
+  }
+
+  String _pricingTypeL10n(AppLocalizations l10n) {
+    final t = pricing['type']?.toString() ?? 'Per Tour';
+    switch (t.toLowerCase()) {
+      case 'per day':
+        return l10n.tgPerDay;
+      case 'per person':
+        return l10n.tgPerPerson;
+      default:
+        return l10n.tgPerTour;
+    }
+  }
+
+  String pricingLabelL10n(AppLocalizations l10n) =>
+      l10n.tgPriceFormat('${pricing['amount'] ?? 0}', _pricingTypeL10n(l10n));
+
+  String availabilityLabelL10n(AppLocalizations l10n) {
+    final rawDays = availability['days'];
+    if (rawDays is! List || rawDays.isEmpty) {
+      return l10n.tgContactAvailability;
+    }
+    final days = rawDays
+        .map((e) => e.toString())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (days.isEmpty) return l10n.tgContactAvailability;
     return days.join(', ');
   }
 

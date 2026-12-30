@@ -425,7 +425,7 @@ class _CategoryChip extends StatelessWidget {
           children: [
             Text(cat.emoji, style: const TextStyle(fontSize: 22)),
             const SizedBox(height: 4),
-            Text(cat.label, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.normal), textAlign: TextAlign.center, maxLines: 2),
+            Text(ExploreCategories.labelForId(cat.id, context.l10n), style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.normal), textAlign: TextAlign.center, maxLines: 2),
           ],
         ),
       ),
@@ -462,7 +462,7 @@ class _FeaturedCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Text('${ExploreCategories.emojiForCategory(lm.category)} ${lm.category}'),
+                      Text('${ExploreCategories.emojiForCategory(lm.category)} ${ExploreCategories.localizedLabelFor(lm.category, context.l10n)}'),
                       const SizedBox(width: 12),
                       const Icon(Icons.star, size: 14, color: Colors.amber),
                       Text(' ${lm.rating.toStringAsFixed(1)}'),

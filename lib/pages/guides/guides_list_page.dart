@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/guide.dart';
 import '../../models/guide_profile.dart';
 import '../../services/guide_service.dart';
@@ -71,11 +72,11 @@ class _GuidesListPageState extends State<GuidesListPage> {
     final usingProfiles = _profiles.isNotEmpty;
 
     return AppScaffold(
-      title: 'Tour Guides',
+      title: context.l10n.dashTourGuides,
       actions: [
         IconButton(
           icon: const Icon(Icons.book_online),
-          tooltip: 'My guide bookings',
+          tooltip: context.l10n.bookingGuideTitle,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const MyGuideBookingsPage()),
           ),
@@ -85,7 +86,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
         children: [
           TextField(
             decoration: InputDecoration(
-              hintText: 'Search by name, language, or specialty',
+              hintText: context.l10n.tgSearchHint,
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: Colors.white,
@@ -120,9 +121,9 @@ class _GuidesListPageState extends State<GuidesListPage> {
     final items = _filteredProfiles;
     if (items.isEmpty) {
       return ListView(
-        children: const [
-          SizedBox(height: 80),
-          Center(child: Text('No tour guides found yet.')),
+        children: [
+          const SizedBox(height: 80),
+          Center(child: Text(context.l10n.tgEmpty)),
         ],
       );
     }
@@ -179,7 +180,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
                                   size: 16, color: EthioColors.adminGold),
                               const SizedBox(width: 2),
                               Text(
-                                p.ratingLabel,
+                                p.ratingLabelL10n(context.l10n),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   color: EthioColors.adminGold,
@@ -191,7 +192,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
                                   size: 14, color: Colors.grey.shade600),
                               Flexible(
                                 child: Text(
-                                  p.city.isEmpty ? 'Ethiopia' : p.city,
+                                  p.city.isEmpty ? context.l10n.tgEthiopia : p.city,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: Colors.grey.shade700,
@@ -208,7 +209,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${p.experienceLabel} · ${p.languagesLabel}',
+                  '${p.experienceLabelL10n(context.l10n)} · ${p.languagesLabel}',
                   style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
                 ),
                 if (p.specialties.isNotEmpty) ...[
@@ -224,7 +225,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
                 ],
                 const SizedBox(height: 6),
                 Text(
-                  p.pricingFormatted,
+                  p.pricingLabelL10n(context.l10n),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
@@ -243,7 +244,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('View Profile'),
+                    child: Text(context.l10n.tgViewProfile),
                   ),
                 ),
               ],
@@ -258,9 +259,9 @@ class _GuidesListPageState extends State<GuidesListPage> {
     final items = _filteredLegacy;
     if (items.isEmpty) {
       return ListView(
-        children: const [
-          SizedBox(height: 80),
-          Center(child: Text('No tour guides found yet.')),
+        children: [
+          const SizedBox(height: 80),
+          Center(child: Text(context.l10n.tgEmpty)),
         ],
       );
     }
@@ -286,7 +287,7 @@ class _GuidesListPageState extends State<GuidesListPage> {
             ),
             title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(
-              '${g.experienceYears} yrs • ${g.languagesLabel}\n${g.formattedPrice}',
+              '${context.l10n.tgYearsExp(g.experienceYears)} • ${g.languagesLabel}\n${g.formattedPriceL10n(context.l10n)}',
             ),
             isThreeLine: true,
             trailing: const Icon(Icons.chevron_right),

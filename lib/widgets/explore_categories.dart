@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+
 class ExploreCategory {
   final String id;
   final String label;
@@ -35,6 +37,52 @@ abstract final class ExploreCategories {
     ExploreCategory(id: 'ar', label: 'AR Experiences', icon: Icons.view_in_ar, emoji: '📷'),
     ExploreCategory(id: 'nearby_ar', label: 'Nearby AR', icon: Icons.location_on, emoji: '📍'),
   ];
+
+  static String labelForId(String id, AppLocalizations l10n) {
+    switch (id) {
+      case 'historical':
+        return l10n.catHistory;
+      case 'nature':
+        return l10n.catNature;
+      case 'cultural':
+        return l10n.catCulture;
+      case 'museum':
+        return l10n.catMuseum;
+      case 'religious':
+        return l10n.catReligious;
+      case 'adventure':
+        return l10n.catAdventure;
+      case 'food':
+        return l10n.catFood;
+      case 'hotels':
+        return l10n.catHotels;
+      case 'guides':
+        return l10n.catTourGuides;
+      case 'guided_tours':
+        return l10n.catGuidedTours;
+      case 'ar':
+        return l10n.catAr;
+      case 'nearby_ar':
+        return l10n.catNearbyAr;
+      default:
+        return id;
+    }
+  }
+
+  /// Localized label for a raw Firestore category string (e.g. "historical",
+  /// "heritage site"). Falls back to a capitalized raw value.
+  static String localizedLabelFor(String category, AppLocalizations l10n) {
+    final lc = category.toLowerCase();
+    for (final list in [base, guidedExtras, arExtras]) {
+      for (final c in list) {
+        if (lc.contains(c.id) || c.id.contains(lc)) return labelForId(c.id, l10n);
+      }
+    }
+    if (lc.contains('herit') || lc.contains('histor')) return l10n.catHistory;
+    if (lc.contains('culture')) return l10n.catCulture;
+    if (lc.contains('museum') || lc.contains('palace')) return l10n.catMuseum;
+    return category.isEmpty ? category : category[0].toUpperCase() + category.substring(1);
+  }
 
   static IconData iconForCategory(String category) {
     final id = category.toLowerCase();

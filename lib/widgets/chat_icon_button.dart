@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../services/auth_service.dart';
 import '../services/chat_service.dart';
 import '../theme/ethio_theme.dart';
@@ -25,7 +26,7 @@ class ChatIconButton extends StatelessWidget {
         constraints: constraints,
         padding: padding,
         icon: Icon(Icons.chat_bubble_outline_rounded, color: color, size: compact ? 20 : 22),
-        tooltip: 'Messages & Support',
+        tooltip: context.l10n.chatTitleSupport,
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const ConversationsListPage()),
         ),
@@ -49,7 +50,7 @@ class ChatIconButton extends StatelessWidget {
                 color: count > 0 ? EthioColors.forestLight : color,
                 size: compact ? 20 : 22,
               ),
-              tooltip: 'Messages ($count unread)',
+              tooltip: context.l10n.chatUnreadCount(count),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ConversationsListPage()),
               ),
