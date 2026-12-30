@@ -38,7 +38,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
   final _auth = AuthService();
   final _fs = FirestoreService();
   final ThemeService _themeService = ThemeService();
-  UserProfile _profile = UserProfile(uid: '', name: 'Guest', email: '', role: 'tourist');
+  UserProfile _profile = UserProfile(uid: '', name: '', email: '', role: 'tourist');
   bool _loading = true;
   int _navIndex = 0;
 
@@ -69,7 +69,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
       setState(() {
         _profile = UserProfile(
           uid: uid,
-          name: _auth.currentUser?.displayName ?? 'Guest',
+          name: _auth.currentUser?.displayName ?? '',
           email: _auth.currentUser?.email ?? '',
           role: 'tourist',
         );
@@ -97,7 +97,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
 
   Future<void> _signOut() async {
     JourneyPreferenceService.instance.clear();
-    await SessionService().logout(context, reason: 'Signed out successfully.');
+    await SessionService().logout(context, reason: context.l10n.dashSignedOut);
   }
 
   void _onNavTap(int index) {
@@ -178,7 +178,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                   child: Column(
                     children: [
                       Text(
-                        'START AR EXPERIENCE',
+                        context.l10n.dashStartAr,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                               color: EthioColors.slate,
                               letterSpacing: 1.2,
@@ -186,7 +186,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Discover stories around you',
+                        context.l10n.dashArStories,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 18),
@@ -199,7 +199,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                             foregroundColor: Colors.white,
                           ),
                           icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Open Camera'),
+                          label: Text(context.l10n.dashOpenCamera),
                         ),
                       ),
                     ],
@@ -218,12 +218,12 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
         Text(
-          'Discover Ethiopia differently',
+          context.l10n.dashArHeadline,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 4),
         Text(
-          'Point. Explore. Discover.',
+          context.l10n.dashArSub,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: EthioColors.slate,
                 fontWeight: FontWeight.w500,
@@ -232,7 +232,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
         const SizedBox(height: 22),
         _buildHeroCard(),
         const SizedBox(height: 28),
-        const DashboardSectionHeader(title: 'DISCOVER'),
+        DashboardSectionHeader(title: context.l10n.dashDiscoverSection),
         LayoutBuilder(
           builder: (context, constraints) {
             final cardWidth = (constraints.maxWidth - 12) / 2;
@@ -244,8 +244,8 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.location_on_outlined,
-                    title: 'Nearby AR',
-                    subtitle: 'Discover nearby',
+                    title: context.l10n.dashNearbyAr,
+                    subtitle: context.l10n.dashDiscoverNearby,
                     accent: EthioColors.slate,
                     onTap: () => _push(const NearbyLandmarksPage()),
                   ),
@@ -254,8 +254,8 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.document_scanner_outlined,
-                    title: 'Scan Marker',
-                    subtitle: 'Scan & reveal',
+                    title: context.l10n.dashScanMarker,
+                    subtitle: context.l10n.dashScanReveal,
                     accent: EthioColors.terracotta,
                     onTap: () => ArMarkerScannerSheet.show(context),
                   ),
@@ -265,16 +265,16 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
           },
         ),
         const SizedBox(height: 28),
-        const RecommendedPlacesSection(title: 'RECOMMENDED PLACES'),
+        const RecommendedPlacesSection(),
         const SizedBox(height: 18),
         const EmergencyQuickCard(),
         const SizedBox(height: 16),
-        SwitchJourneyButton(label: 'Switch to Guided Journey', onTap: _switchToGuided),
+        SwitchJourneyButton(label: context.l10n.dashSwitchGuided, onTap: _switchToGuided),
         const SizedBox(height: 8),
         Center(
           child: TextButton(
             onPressed: _openChooseJourney,
-            child: const Text('Change journey preference'),
+            child: Text(context.l10n.dashChangePref),
           ),
         ),
       ],
@@ -300,10 +300,10 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
           drawer: _buildDrawer(),
           appBar: AppBar(
             titleSpacing: 0,
-            title: const EthioBrandLockup(
+            title: EthioBrandLockup(
               logoSize: 30,
               compact: true,
-              subtitle: 'AR Discovery',
+              subtitle: context.l10n.journeyArTitle,
             ),
             actions: [
               IconButton(
@@ -315,7 +315,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                   color: isDark ? EthioColors.goldBright : EthioColors.charcoal,
                   size: 20,
                 ),
-                tooltip: isDark ? 'Light Mode' : 'Dark Mode',
+                tooltip: isDark ? context.l10n.dashLightMode : context.l10n.dashDarkMode,
                 onPressed: () => _themeService.toggleTheme(),
               ),
               const EmergencySosButton(compact: true),
@@ -388,14 +388,14 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    _profile.name.isNotEmpty ? _profile.name : 'Guest',
+                    _profile.name.isNotEmpty ? _profile.name : context.l10n.bkGuest,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _profile.email.isNotEmpty ? _profile.email : 'AR Discovery',
+                    _profile.email.isNotEmpty ? _profile.email : context.l10n.journeyArTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12),
@@ -405,9 +405,9 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
             ),
             ListTile(
               leading: const Icon(Icons.emergency_rounded, color: Colors.red),
-              title: const Text(
-                '🚨 Emergency SOS Help',
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              title: Text(
+                context.l10n.dashEmergencySos,
+                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -416,7 +416,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
             ),
             ListTile(
               leading: const Icon(Icons.hotel_outlined),
-              title: const Text('Hotels, Dining & Transport'),
+              title: Text(context.l10n.dashHotelsDiningTransport),
               onTap: () {
                 Navigator.pop(context);
                 _push(const ServiceProvidersListPage());
@@ -424,7 +424,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
             ),
             ListTile(
               leading: const Icon(Icons.bookmark_border),
-              title: const Text('My Service Reservations'),
+              title: Text(context.l10n.dashMyServiceReservations),
               onTap: () {
                 Navigator.pop(context);
                 _push(const MyReservationsPage());
@@ -432,7 +432,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
             ),
             ListTile(
               leading: const Icon(Icons.tour_outlined),
-              title: const Text('My Guide Bookings'),
+              title: Text(context.l10n.bookingGuideTitle),
               onTap: () {
                 Navigator.pop(context);
                 _push(const MyGuideBookingsPage());
@@ -441,7 +441,7 @@ class _ArDiscoveryDashboardPageState extends State<ArDiscoveryDashboardPage> {
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
-              title: const Text('Sign Out'),
+              title: Text(context.l10n.profileSignOut),
               onTap: _signOut,
             ),
           ],

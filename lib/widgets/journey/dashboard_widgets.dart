@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../theme/ethio_theme.dart';
 
 class DashboardFeatureCard extends StatelessWidget {
@@ -115,7 +116,7 @@ class ExploreMoreSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const DashboardSectionHeader(title: 'EXPLORE MORE'),
+        DashboardSectionHeader(title: context.l10n.dashExploreMore),
         LayoutBuilder(
           builder: (context, constraints) {
             const crossCount = 4;

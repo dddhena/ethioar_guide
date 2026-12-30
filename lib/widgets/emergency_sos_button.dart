@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../pages/emergency/emergency_sos_dialog.dart';
 
 /// Modern, high-visibility Emergency SOS button designed for the AppBar or headers.
@@ -30,7 +31,7 @@ class EmergencySosButton extends StatelessWidget {
             color: isDark ? Colors.red.shade300 : Colors.red.shade600,
             size: 18,
           ),
-          tooltip: 'Emergency SOS Help',
+          tooltip: context.l10n.sosHelp,
           onPressed: () => EmergencySosDialog.show(context),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -139,7 +140,7 @@ class EmergencyQuickCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              'Emergency SOS Help',
+                              context.l10n.sosHelp,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -171,7 +172,7 @@ class EmergencyQuickCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '1-tap alert to local emergency responders & admins',
+                        context.l10n.sosSubtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

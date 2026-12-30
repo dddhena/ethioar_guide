@@ -1494,4 +1494,175 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get roleTourGuideDesc => 'ተጓዦችን በባህል እና ቅርስ ቦታዎች ያዝኑ';
+
+  @override
+  String get journeyStep => 'ደረጃ 1/3';
+
+  @override
+  String get journeyPersonalize => 'ጉዞዎን ያብጁ';
+
+  @override
+  String get journeyHowExplore => 'እንዴት ማስራት ይፈልጋሉ?';
+
+  @override
+  String get journeyPickMode =>
+      'የኢትዮጵያን ለማወቅ ዋናውን ዘዴዎን ይምረጡ። በማንኛውም ጊዜ መቀየር ይችላሉ።';
+
+  @override
+  String get journeyGuidedTitle => 'የመመሪያ ጉዞ';
+
+  @override
+  String get journeyGuidedSubtitle => 'ከአካባቢ መመሪያ ጋር ያስሱ';
+
+  @override
+  String get journeyGuidedDesc =>
+      'የኢትዮጵያን ታሪክ፣ ምልክቶች እና የተደበቁ ታሪኮችን የሚያሳዩዎትን የተረጋገጠ የሰው መመሪያ ያግኙ።';
+
+  @override
+  String get journeyGuidedBtn => 'ከመመሪያ ጋር ያስሱ';
+
+  @override
+  String get journeyArTitle => 'AR ግኝት';
+
+  @override
+  String get journeyArSubtitle => 'በተሳበረ እውነት ያስሱ';
+
+  @override
+  String get journeyArDesc =>
+      'በተግባራዊ AR ሽፋኖች፣ 3D ምስሎች እና በእውነተኛ ጊዜ ቦታዊ መመሪያ በራስዎ ፍጥነት ቦታዎችን ያግኙ።';
+
+  @override
+  String get journeyArBtn => 'AR ግኝት ይጀምሩ';
+
+  @override
+  String get journeyExploreLater => 'በኋላ ያስሱ';
+
+  @override
+  String get dashGoodMorning => 'እንደምን አደርክ';
+
+  @override
+  String get dashGoodAfternoon => 'እንደምን አደርክ';
+
+  @override
+  String get dashGoodEvening => 'እንደምን አመሸህ';
+
+  @override
+  String get dashTagline => 'የቅርስ ጉዞዎ ዛሬ ወዴት ይወስድዎታለሁ?';
+
+  @override
+  String get dashSearchHint => 'መልከቶችን፣ መመሪያዎችን፣ ጉዞዎችን ይፈልጉ...';
+
+  @override
+  String get dashGuidedSection => 'የእርስዎ የመመሪያ ልምድ';
+
+  @override
+  String get dashTourGuides => 'የጉዞ መመሪያዎች';
+
+  @override
+  String get dashFindGuide => 'መመሪያዎን ያግኙ';
+
+  @override
+  String get dashGuidedTours => 'የመመሪያ ጉዞዎች';
+
+  @override
+  String get dashExploreTours => 'ጉዞዎችን ያስሱ';
+
+  @override
+  String get dashGuideBookings => 'የመመሪያ ቅደሞች';
+
+  @override
+  String get dashYourTourPlans => 'የጉዞ ዕቅዶችዎ';
+
+  @override
+  String get dashHotelsStays => 'ሆቴሎች እና መኖሪያዎች';
+
+  @override
+  String get dashDiningTransport => 'ምግብ እና ትራንስፖርት';
+
+  @override
+  String get dashServiceBookings => 'የአገልግሎት ማያዣዎች';
+
+  @override
+  String get dashHotelsPasses => 'ሆቴሎች እና ፓሶች';
+
+  @override
+  String get dashMessages => 'መልዕክቶች';
+
+  @override
+  String get dashTalkGuide => 'ከመመሪያ ጋር ይነጋገሩ';
+
+  @override
+  String get dashRecommendedPlaces => 'የሚመከሩ ቦታዎች';
+
+  @override
+  String get dashSwitchAr => 'ወደ AR ግኝት ቀይር';
+
+  @override
+  String get dashSwitchGuided => 'ወደ የመመሪያ ጉዞ ቀይር';
+
+  @override
+  String get dashChangePref => 'የጉዞ ምርጫን ይቀይሩ';
+
+  @override
+  String get dashLightMode => 'ቀላል ሁነታ';
+
+  @override
+  String get dashDarkMode => 'ጨለማ ሁነታ';
+
+  @override
+  String get dashEmergencySos => '🚨 የአደጋ ጊዜ SOS እርዳታ';
+
+  @override
+  String get dashMyServiceReservations => 'የእኔ የአገልግሎት ማያዣዎች';
+
+  @override
+  String get dashHotelsDiningTransport => 'ሆቴሎች፣ ምግብ እና ትራንስፖርት';
+
+  @override
+  String get dashSignedOut => 'በተሳካ ሁኔታ ውጣችኋል።';
+
+  @override
+  String get dashOpenCamera => 'ካሜራ ክፈት';
+
+  @override
+  String get dashStartAr => 'AR ልምድ ይጀምሩ';
+
+  @override
+  String get dashArStories => 'በእርስዎ ዙሪያ ያሉ ታሪኮችን ያግኙ';
+
+  @override
+  String get dashArHeadline => 'ኢትዮጵያን በተለያዩ መንገዶች ያግኙ';
+
+  @override
+  String get dashArSub => 'አቁም። አስሱ። አግኝ።';
+
+  @override
+  String get dashDiscoverSection => 'ያግኙ';
+
+  @override
+  String get dashNearbyAr => 'አቅራቢያዊ AR';
+
+  @override
+  String get dashDiscoverNearby => 'አቅራቢያን ያግኙ';
+
+  @override
+  String get dashScanMarker => 'ምልክት ይቃኙ';
+
+  @override
+  String get dashScanReveal => 'ይቃኙ እና ያግለጥ';
+
+  @override
+  String get dashGuidedBadge => 'የተመራ';
+
+  @override
+  String get sosHelp => 'የአደጋ ጊዜ SOS እርዳታ';
+
+  @override
+  String get sosSubtitle => 'በአንድ ጠቅታ ለአካባቢ የአደጋ ጊዜ ሰራተኞች እና አስተዳዳሪዎች ማንቂያ';
+
+  @override
+  String get dashExploreMore => 'ተጨማሪ ያስሱ';
+
+  @override
+  String get dashSeeAll => 'ሁሉንም ይመልከቱ';
 }

@@ -1521,4 +1521,176 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get roleTourGuideDesc =>
       'Guide tourists through cultural & heritage sites';
+
+  @override
+  String get journeyStep => 'Step 1/3';
+
+  @override
+  String get journeyPersonalize => 'PERSONALIZE YOUR TRIP';
+
+  @override
+  String get journeyHowExplore => 'How would you like to explore?';
+
+  @override
+  String get journeyPickMode =>
+      'Pick your primary mode to discover Ethiopia. You can switch anytime.';
+
+  @override
+  String get journeyGuidedTitle => 'Guided Journey';
+
+  @override
+  String get journeyGuidedSubtitle => 'Explore with a local guide';
+
+  @override
+  String get journeyGuidedDesc =>
+      'Meet a certified human tour guide who takes you through Ethiopia\'s history, landmarks, and hidden stories.';
+
+  @override
+  String get journeyGuidedBtn => 'Explore with a Guide';
+
+  @override
+  String get journeyArTitle => 'AR Discovery';
+
+  @override
+  String get journeyArSubtitle => 'Explore with augmented reality';
+
+  @override
+  String get journeyArDesc =>
+      'Discover places at your own pace with interactive AR overlays, 3D visuals, and real-time spatial guidance.';
+
+  @override
+  String get journeyArBtn => 'Start AR Discovery';
+
+  @override
+  String get journeyExploreLater => 'Explore later';
+
+  @override
+  String get dashGoodMorning => 'Good morning';
+
+  @override
+  String get dashGoodAfternoon => 'Good afternoon';
+
+  @override
+  String get dashGoodEvening => 'Good evening';
+
+  @override
+  String get dashTagline => 'Where will your heritage journey take you today?';
+
+  @override
+  String get dashSearchHint => 'Search attractions, guides, tours...';
+
+  @override
+  String get dashGuidedSection => 'YOUR GUIDED EXPERIENCE';
+
+  @override
+  String get dashTourGuides => 'Tour Guides';
+
+  @override
+  String get dashFindGuide => 'Find your guide';
+
+  @override
+  String get dashGuidedTours => 'Guided Tours';
+
+  @override
+  String get dashExploreTours => 'Explore tours';
+
+  @override
+  String get dashGuideBookings => 'Guide Bookings';
+
+  @override
+  String get dashYourTourPlans => 'Your tour plans';
+
+  @override
+  String get dashHotelsStays => 'Hotels & Stays';
+
+  @override
+  String get dashDiningTransport => 'Dining & transport';
+
+  @override
+  String get dashServiceBookings => 'Service Bookings';
+
+  @override
+  String get dashHotelsPasses => 'Hotels & passes';
+
+  @override
+  String get dashMessages => 'Messages';
+
+  @override
+  String get dashTalkGuide => 'Talk to guide';
+
+  @override
+  String get dashRecommendedPlaces => 'RECOMMENDED PLACES';
+
+  @override
+  String get dashSwitchAr => 'Switch to AR Discovery';
+
+  @override
+  String get dashSwitchGuided => 'Switch to Guided Journey';
+
+  @override
+  String get dashChangePref => 'Change journey preference';
+
+  @override
+  String get dashLightMode => 'Light Mode';
+
+  @override
+  String get dashDarkMode => 'Dark Mode';
+
+  @override
+  String get dashEmergencySos => '🚨 Emergency SOS Help';
+
+  @override
+  String get dashMyServiceReservations => 'My Service Reservations';
+
+  @override
+  String get dashHotelsDiningTransport => 'Hotels, Dining & Transport';
+
+  @override
+  String get dashSignedOut => 'Signed out successfully.';
+
+  @override
+  String get dashOpenCamera => 'Open Camera';
+
+  @override
+  String get dashStartAr => 'START AR EXPERIENCE';
+
+  @override
+  String get dashArStories => 'Discover stories around you';
+
+  @override
+  String get dashArHeadline => 'Discover Ethiopia differently';
+
+  @override
+  String get dashArSub => 'Point. Explore. Discover.';
+
+  @override
+  String get dashDiscoverSection => 'DISCOVER';
+
+  @override
+  String get dashNearbyAr => 'Nearby AR';
+
+  @override
+  String get dashDiscoverNearby => 'Discover nearby';
+
+  @override
+  String get dashScanMarker => 'Scan Marker';
+
+  @override
+  String get dashScanReveal => 'Scan & reveal';
+
+  @override
+  String get dashGuidedBadge => 'Guided';
+
+  @override
+  String get sosHelp => 'Emergency SOS Help';
+
+  @override
+  String get sosSubtitle =>
+      '1-tap alert to local emergency responders & admins';
+
+  @override
+  String get dashExploreMore => 'EXPLORE MORE';
+
+  @override
+  String get dashSeeAll => 'See All';
 }

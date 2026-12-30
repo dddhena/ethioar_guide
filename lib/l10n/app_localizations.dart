@@ -2737,6 +2737,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Guide tourists through cultural & heritage sites'**
   String get roleTourGuideDesc;
+
+  /// No description provided for @journeyStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 1/3'**
+  String get journeyStep;
+
+  /// No description provided for @journeyPersonalize.
+  ///
+  /// In en, this message translates to:
+  /// **'PERSONALIZE YOUR TRIP'**
+  String get journeyPersonalize;
+
+  /// No description provided for @journeyHowExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'How would you like to explore?'**
+  String get journeyHowExplore;
+
+  /// No description provided for @journeyPickMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your primary mode to discover Ethiopia. You can switch anytime.'**
+  String get journeyPickMode;
+
+  /// No description provided for @journeyGuidedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided Journey'**
+  String get journeyGuidedTitle;
+
+  /// No description provided for @journeyGuidedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore with a local guide'**
+  String get journeyGuidedSubtitle;
+
+  /// No description provided for @journeyGuidedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Meet a certified human tour guide who takes you through Ethiopia\'s history, landmarks, and hidden stories.'**
+  String get journeyGuidedDesc;
+
+  /// No description provided for @journeyGuidedBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore with a Guide'**
+  String get journeyGuidedBtn;
+
+  /// No description provided for @journeyArTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AR Discovery'**
+  String get journeyArTitle;
+
+  /// No description provided for @journeyArSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore with augmented reality'**
+  String get journeyArSubtitle;
+
+  /// No description provided for @journeyArDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover places at your own pace with interactive AR overlays, 3D visuals, and real-time spatial guidance.'**
+  String get journeyArDesc;
+
+  /// No description provided for @journeyArBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Start AR Discovery'**
+  String get journeyArBtn;
+
+  /// No description provided for @journeyExploreLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore later'**
+  String get journeyExploreLater;
+
+  /// No description provided for @dashGoodMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning'**
+  String get dashGoodMorning;
+
+  /// No description provided for @dashGoodAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon'**
+  String get dashGoodAfternoon;
+
+  /// No description provided for @dashGoodEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening'**
+  String get dashGoodEvening;
+
+  /// No description provided for @dashTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Where will your heritage journey take you today?'**
+  String get dashTagline;
+
+  /// No description provided for @dashSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search attractions, guides, tours...'**
+  String get dashSearchHint;
+
+  /// No description provided for @dashGuidedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'YOUR GUIDED EXPERIENCE'**
+  String get dashGuidedSection;
+
+  /// No description provided for @dashTourGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour Guides'**
+  String get dashTourGuides;
+
+  /// No description provided for @dashFindGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Find your guide'**
+  String get dashFindGuide;
+
+  /// No description provided for @dashGuidedTours.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided Tours'**
+  String get dashGuidedTours;
+
+  /// No description provided for @dashExploreTours.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore tours'**
+  String get dashExploreTours;
+
+  /// No description provided for @dashGuideBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide Bookings'**
+  String get dashGuideBookings;
+
+  /// No description provided for @dashYourTourPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Your tour plans'**
+  String get dashYourTourPlans;
+
+  /// No description provided for @dashHotelsStays.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotels & Stays'**
+  String get dashHotelsStays;
+
+  /// No description provided for @dashDiningTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Dining & transport'**
+  String get dashDiningTransport;
+
+  /// No description provided for @dashServiceBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Bookings'**
+  String get dashServiceBookings;
+
+  /// No description provided for @dashHotelsPasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotels & passes'**
+  String get dashHotelsPasses;
+
+  /// No description provided for @dashMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get dashMessages;
+
+  /// No description provided for @dashTalkGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to guide'**
+  String get dashTalkGuide;
+
+  /// No description provided for @dashRecommendedPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'RECOMMENDED PLACES'**
+  String get dashRecommendedPlaces;
+
+  /// No description provided for @dashSwitchAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to AR Discovery'**
+  String get dashSwitchAr;
+
+  /// No description provided for @dashSwitchGuided.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Guided Journey'**
+  String get dashSwitchGuided;
+
+  /// No description provided for @dashChangePref.
+  ///
+  /// In en, this message translates to:
+  /// **'Change journey preference'**
+  String get dashChangePref;
+
+  /// No description provided for @dashLightMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Mode'**
+  String get dashLightMode;
+
+  /// No description provided for @dashDarkMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark Mode'**
+  String get dashDarkMode;
+
+  /// No description provided for @dashEmergencySos.
+  ///
+  /// In en, this message translates to:
+  /// **'🚨 Emergency SOS Help'**
+  String get dashEmergencySos;
+
+  /// No description provided for @dashMyServiceReservations.
+  ///
+  /// In en, this message translates to:
+  /// **'My Service Reservations'**
+  String get dashMyServiceReservations;
+
+  /// No description provided for @dashHotelsDiningTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotels, Dining & Transport'**
+  String get dashHotelsDiningTransport;
+
+  /// No description provided for @dashSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out successfully.'**
+  String get dashSignedOut;
+
+  /// No description provided for @dashOpenCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Camera'**
+  String get dashOpenCamera;
+
+  /// No description provided for @dashStartAr.
+  ///
+  /// In en, this message translates to:
+  /// **'START AR EXPERIENCE'**
+  String get dashStartAr;
+
+  /// No description provided for @dashArStories.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover stories around you'**
+  String get dashArStories;
+
+  /// No description provided for @dashArHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover Ethiopia differently'**
+  String get dashArHeadline;
+
+  /// No description provided for @dashArSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Point. Explore. Discover.'**
+  String get dashArSub;
+
+  /// No description provided for @dashDiscoverSection.
+  ///
+  /// In en, this message translates to:
+  /// **'DISCOVER'**
+  String get dashDiscoverSection;
+
+  /// No description provided for @dashNearbyAr.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby AR'**
+  String get dashNearbyAr;
+
+  /// No description provided for @dashDiscoverNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover nearby'**
+  String get dashDiscoverNearby;
+
+  /// No description provided for @dashScanMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Marker'**
+  String get dashScanMarker;
+
+  /// No description provided for @dashScanReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan & reveal'**
+  String get dashScanReveal;
+
+  /// No description provided for @dashGuidedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided'**
+  String get dashGuidedBadge;
+
+  /// No description provided for @sosHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency SOS Help'**
+  String get sosHelp;
+
+  /// No description provided for @sosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1-tap alert to local emergency responders & admins'**
+  String get sosSubtitle;
+
+  /// No description provided for @dashExploreMore.
+  ///
+  /// In en, this message translates to:
+  /// **'EXPLORE MORE'**
+  String get dashExploreMore;
+
+  /// No description provided for @dashSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See All'**
+  String get dashSeeAll;
 }
 
 class _AppLocalizationsDelegate

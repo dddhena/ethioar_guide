@@ -39,7 +39,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
   final _auth = AuthService();
   final _fs = FirestoreService();
   final ThemeService _themeService = ThemeService();
-  UserProfile _profile = UserProfile(uid: '', name: 'Guest', email: '', role: 'tourist');
+  UserProfile _profile = UserProfile(uid: '', name: '', email: '', role: 'tourist');
   bool _loading = true;
   int _navIndex = 0;
 
@@ -69,7 +69,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
       setState(() {
         _profile = UserProfile(
           uid: uid,
-          name: _auth.currentUser?.displayName ?? 'Guest',
+          name: _auth.currentUser?.displayName ?? '',
           email: _auth.currentUser?.email ?? '',
           role: 'tourist',
         );
@@ -80,14 +80,14 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 12) return context.l10n.dashGoodMorning;
+    if (hour < 17) return context.l10n.dashGoodAfternoon;
+    return context.l10n.dashGoodEvening;
   }
 
   String get _firstName {
     final parts = _profile.name.trim().split(RegExp(r'\s+'));
-    return parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'Traveler';
+    return parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : context.l10n.welcomeTraveler;
   }
 
   void _push(Widget page) {
@@ -109,7 +109,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
 
   Future<void> _signOut() async {
     JourneyPreferenceService.instance.clear();
-    await SessionService().logout(context, reason: 'Signed out successfully.');
+    await SessionService().logout(context, reason: context.l10n.dashSignedOut);
   }
 
   void _onNavTap(int index) {
@@ -167,7 +167,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Where will your heritage journey take you today?',
+                      context.l10n.dashTagline,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.85),
                         fontSize: 13,
@@ -184,11 +184,11 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
         ),
         const SizedBox(height: 16),
         PremiumSearchBar(
-          hint: 'Search attractions, guides, tours...',
+          hint: context.l10n.dashSearchHint,
           onTap: () => _push(const GuidesListPage()),
         ),
         const SizedBox(height: 28),
-        const DashboardSectionHeader(title: 'YOUR GUIDED EXPERIENCE'),
+        DashboardSectionHeader(title: context.l10n.dashGuidedSection),
         LayoutBuilder(
           builder: (context, constraints) {
             final cardWidth = (constraints.maxWidth - 12) / 2;
@@ -200,8 +200,8 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.people_outline,
-                    title: 'Tour Guides',
-                    subtitle: 'Find your guide',
+                    title: context.l10n.dashTourGuides,
+                    subtitle: context.l10n.dashFindGuide,
                     accent: EthioColors.forest,
                     onTap: () => _push(const GuidesListPage()),
                   ),
@@ -210,8 +210,8 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.tour,
-                    title: 'Guided Tours',
-                    subtitle: 'Explore tours',
+                    title: context.l10n.dashGuidedTours,
+                    subtitle: context.l10n.dashExploreTours,
                     accent: EthioColors.terracotta,
                     onTap: () => _push(const GuidedToursBrowsePage()),
                   ),
@@ -220,8 +220,8 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.calendar_month,
-                    title: 'Guide Bookings',
-                    subtitle: 'Your tour plans',
+                    title: context.l10n.dashGuideBookings,
+                    subtitle: context.l10n.dashYourTourPlans,
                     accent: EthioColors.stone,
                     onTap: () => _push(const MyGuideBookingsPage()),
                   ),
@@ -230,8 +230,8 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.hotel_outlined,
-                    title: 'Hotels & Stays',
-                    subtitle: 'Dining & transport',
+                    title: context.l10n.dashHotelsStays,
+                    subtitle: context.l10n.dashDiningTransport,
                     accent: EthioColors.providerBlue,
                     onTap: () => _push(const ServiceProvidersListPage()),
                   ),
@@ -240,8 +240,8 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.bookmark_added_outlined,
-                    title: 'Service Bookings',
-                    subtitle: 'Hotels & passes',
+                    title: context.l10n.dashServiceBookings,
+                    subtitle: context.l10n.dashHotelsPasses,
                     accent: EthioColors.forestLight,
                     onTap: () => _push(const MyReservationsPage()),
                   ),
@@ -250,8 +250,8 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   width: cardWidth,
                   child: DashboardFeatureCard(
                     icon: Icons.chat_bubble_outline,
-                    title: 'Messages',
-                    subtitle: 'Talk to guide',
+                    title: context.l10n.dashMessages,
+                    subtitle: context.l10n.dashTalkGuide,
                     accent: EthioColors.slate,
                     onTap: () => _push(const ConversationsListPage()),
                   ),
@@ -261,16 +261,16 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
           },
         ),
         const SizedBox(height: 28),
-        const RecommendedPlacesSection(title: 'RECOMMENDED PLACES'),
+        const RecommendedPlacesSection(),
         const SizedBox(height: 18),
         const EmergencyQuickCard(),
         const SizedBox(height: 16),
-        SwitchJourneyButton(label: 'Switch to AR Discovery', onTap: _switchToAr),
+        SwitchJourneyButton(label: context.l10n.dashSwitchAr, onTap: _switchToAr),
         const SizedBox(height: 8),
         Center(
           child: TextButton(
             onPressed: _openChooseJourney,
-            child: const Text('Change journey preference'),
+            child: Text(context.l10n.dashChangePref),
           ),
         ),
       ],
@@ -296,10 +296,10 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
           drawer: _buildDrawer(),
           appBar: AppBar(
             titleSpacing: 0,
-            title: const EthioBrandLockup(
+            title: EthioBrandLockup(
               logoSize: 30,
               compact: true,
-              subtitle: 'Guided',
+              subtitle: context.l10n.dashGuidedBadge,
             ),
             actions: [
               IconButton(
@@ -311,7 +311,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   color: isDark ? EthioColors.goldBright : EthioColors.charcoal,
                   size: 20,
                 ),
-                tooltip: isDark ? 'Light Mode' : 'Dark Mode',
+                tooltip: isDark ? context.l10n.dashLightMode : context.l10n.dashDarkMode,
                 onPressed: () => _themeService.toggleTheme(),
               ),
               const EmergencySosButton(compact: true),
@@ -384,14 +384,14 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    _profile.name.isNotEmpty ? _profile.name : 'Guest',
+                    _profile.name.isNotEmpty ? _profile.name : context.l10n.bkGuest,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _profile.email.isNotEmpty ? _profile.email : 'Guided Journey',
+                    _profile.email.isNotEmpty ? _profile.email : context.l10n.journeyGuidedTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12),
@@ -401,9 +401,9 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
             ),
             ListTile(
               leading: const Icon(Icons.emergency_rounded, color: Colors.red),
-              title: const Text(
-                '🚨 Emergency SOS Help',
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              title: Text(
+                context.l10n.dashEmergencySos,
+                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -412,7 +412,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
             ),
             ListTile(
               leading: const Icon(Icons.bookmark_border),
-              title: const Text('My Reservations'),
+              title: Text(context.l10n.reservationTitle),
               onTap: () {
                 Navigator.pop(context);
                 _push(const MyReservationsPage());
@@ -421,7 +421,7 @@ class _GuidedJourneyDashboardPageState extends State<GuidedJourneyDashboardPage>
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
-              title: const Text('Sign Out'),
+              title: Text(context.l10n.profileSignOut),
               onTap: _signOut,
             ),
           ],

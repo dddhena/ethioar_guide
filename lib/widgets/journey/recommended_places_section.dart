@@ -7,6 +7,7 @@ import '../../services/firestore_service.dart';
 import '../../services/location_service.dart';
 import '../../services/recommendation_service.dart';
 import '../../services/weather_service.dart';
+import '../../l10n/l10n_context.dart';
 import '../../theme/ethio_theme.dart';
 import '../place_image.dart';
 
@@ -16,7 +17,7 @@ class RecommendedPlacesSection extends StatefulWidget {
 
   const RecommendedPlacesSection({
     super.key,
-    this.title = 'RECOMMENDED PLACES',
+    this.title = '',
     this.showHeader = true,
   });
 
@@ -192,7 +193,9 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  widget.title,
+                  widget.title.isNotEmpty
+                      ? widget.title
+                      : context.l10n.dashRecommendedPlaces,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -217,10 +220,10 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             foregroundColor: accent,
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('See All', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              Text(context.l10n.dashSeeAll, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               SizedBox(width: 2),
               Icon(Icons.arrow_forward_ios_rounded, size: 11),
             ],

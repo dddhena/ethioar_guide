@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../services/journey_preference_service.dart';
 import '../../theme/ethio_theme.dart';
 import '../../widgets/ethio_brand_logo.dart';
@@ -91,7 +92,7 @@ class ChooseJourneyPage extends StatelessWidget {
                               ),
                               const SizedBox(width: 10),
                               Text(
-                                'Step 1/3',
+                                context.l10n.journeyStep,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -101,19 +102,19 @@ class ChooseJourneyPage extends StatelessWidget {
                           ),
                           const SizedBox(height: 28),
                           Text(
-                            'PERSONALIZE YOUR TRIP',
+                            context.l10n.journeyPersonalize,
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: EthioColors.terracotta,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'How would you like to explore?',
+                            context.l10n.journeyHowExplore,
                             style: theme.textTheme.headlineMedium,
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Pick your primary mode to discover Ethiopia. You can switch anytime.',
+                            context.l10n.journeyPickMode,
                             style: theme.textTheme.bodyMedium,
                           ),
                         ],
@@ -124,22 +125,20 @@ class ChooseJourneyPage extends StatelessWidget {
                     builder: (context, constraints) {
                       final wide = constraints.crossAxisExtent >= 640;
                       final guidedCard = JourneyExperienceCard(
-                        title: 'Guided Journey',
-                        subtitle: 'Explore with a local guide',
-                        description:
-                            "Meet a certified human tour guide who takes you through Ethiopia's history, landmarks, and hidden stories.",
-                        buttonLabel: 'Explore with a Guide',
+                        title: context.l10n.journeyGuidedTitle,
+                        subtitle: context.l10n.journeyGuidedSubtitle,
+                        description: context.l10n.journeyGuidedDesc,
+                        buttonLabel: context.l10n.journeyGuidedBtn,
                         icon: Icons.person_outline_rounded,
                         imageUrl: _guideImage,
                         accentColor: isDark ? EthioColors.forestLight : EthioColors.forest,
                         onTap: () => _selectGuided(context),
                       );
                       final arCard = JourneyExperienceCard(
-                        title: 'AR Discovery',
-                        subtitle: 'Explore with augmented reality',
-                        description:
-                            'Discover places at your own pace with interactive AR overlays, 3D visuals, and real-time spatial guidance.',
-                        buttonLabel: 'Start AR Discovery',
+                        title: context.l10n.journeyArTitle,
+                        subtitle: context.l10n.journeyArSubtitle,
+                        description: context.l10n.journeyArDesc,
+                        buttonLabel: context.l10n.journeyArBtn,
                         icon: Icons.view_in_ar_rounded,
                         imageUrl: _arImage,
                         accentColor: isDark ? const Color(0xFF4A8FB8) : EthioColors.slate,
@@ -180,7 +179,7 @@ class ChooseJourneyPage extends StatelessWidget {
                       child: Center(
                         child: TextButton(
                           onPressed: () => _skipForNow(context),
-                          child: const Text('Explore later'),
+                          child: Text(context.l10n.journeyExploreLater),
                         ),
                       ),
                     ),
