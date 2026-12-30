@@ -7,8 +7,6 @@ import '../services/firestore_service.dart';
 import '../theme/ethio_theme.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/snackbar_helper.dart';
-import '../widgets/language_toggle.dart';
-import '../l10n/l10n_context.dart';
 import 'login_page.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -37,25 +35,21 @@ class _ProfilePageState extends State<ProfilePage> {
     final currentUser = _auth.currentUser;
     if (currentUser == null) {
       return AppScaffold(
-        title: context.l10n.profileTitle,
+        title: 'User Profile',
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.account_circle, size: 64, color: Colors.grey),
               const SizedBox(height: 16),
-              Text(context.l10n.profileNotLoggedIn),
+              const Text('You are not currently logged in.'),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(builder: (_) => const LoginPage()),
                 ),
-                child: Text(context.l10n.profileGoToLogin),
+                child: const Text('Go to Login'),
               ),
-              const SizedBox(height: 24),
-              Text(context.l10n.languageChoose),
-              const SizedBox(height: 8),
-              const LanguageToggle(),
             ],
           ),
         ),
@@ -66,8 +60,8 @@ class _ProfilePageState extends State<ProfilePage> {
       stream: _fs.getUserProfileStream(currentUser.uid),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-          return AppScaffold(
-            title: context.l10n.profileTitle,
+          return const AppScaffold(
+            title: 'User Profile',
             body: Center(child: CircularProgressIndicator()),
           );
         }
@@ -81,11 +75,11 @@ class _ProfilePageState extends State<ProfilePage> {
             );
 
         return AppScaffold(
-          title: context.l10n.profileMyProfile,
+          title: 'My Profile',
           actions: [
             IconButton(
               icon: const Icon(Icons.edit),
-              tooltip: context.l10n.profileEdit,
+              tooltip: 'Edit Profile',
               onPressed: () => _showEditProfileDialog(context, profile),
             ),
           ],
@@ -94,15 +88,11 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               _buildHeaderCard(context, profile),
               const SizedBox(height: 16),
-              _buildSectionTitle(context, context.l10n.profilePersonalInfo),
+              _buildSectionTitle(context, 'Personal Information'),
               const SizedBox(height: 8),
               _buildInfoCard(context, profile),
               const SizedBox(height: 20),
-              _buildSectionTitle(context, context.l10n.languageTitle),
-              const SizedBox(height: 8),
-              _buildLanguageCard(context),
-              const SizedBox(height: 20),
-              _buildSectionTitle(context, context.l10n.profileAccountSecurity),
+              _buildSectionTitle(context, 'Account & Security'),
               const SizedBox(height: 8),
               _buildSecurityCard(context, profile),
               const SizedBox(height: 24),
@@ -208,7 +198,7 @@ class _ProfilePageState extends State<ProfilePage> {
             OutlinedButton.icon(
               onPressed: () => _showEditProfileDialog(context, profile),
               icon: const Icon(Icons.edit, size: 18),
-              label: Text(context.l10n.profileEdit),
+              label: const Text('Edit Profile'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.teal.shade700,
                 side: BorderSide(color: Colors.teal.shade400),
@@ -297,42 +287,6 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildLanguageCard(BuildContext context) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: Colors.teal.shade50,
-              child: Icon(Icons.language, size: 20, color: Colors.teal.shade700),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.languageTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    context.l10n.profileLanguageSubtitle,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
-            ),
-            const LanguageToggle(),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildSecurityCard(BuildContext context, UserProfile profile) {
     return Card(
       elevation: 2,
@@ -376,7 +330,7 @@ class _ProfilePageState extends State<ProfilePage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       icon: const Icon(Icons.logout),
-      label: Text(context.l10n.profileSignOut, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      label: const Text('Sign Out', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       onPressed: () => _confirmSignOut(context),
     );
   }
@@ -385,12 +339,12 @@ class _ProfilePageState extends State<ProfilePage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.profileSignOut),
-        content: Text(context.l10n.profileSignOutConfirm),
+        title: const Text('Sign Out'),
+        content: const Text('Are you sure you want to log out of EthioAR Guide?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(context.l10n.commonCancel),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600, foregroundColor: Colors.white),
@@ -398,7 +352,7 @@ class _ProfilePageState extends State<ProfilePage> {
               Navigator.of(ctx).pop();
               await SessionService().logout(context, reason: 'Signed out successfully.');
             },
-            child: Text(context.l10n.profileSignOut),
+            child: const Text('Sign Out'),
           ),
         ],
       ),
