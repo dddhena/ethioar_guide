@@ -69,6 +69,8 @@ ThemeData buildEthioTheme() {
     brightness: Brightness.light,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: EthioColors.cream,
+    // Ethiopic script fallback so Amharic text renders on every device.
+    fontFamilyFallback: const ['Noto Sans Ethiopic', 'Abyssinica SIL'],
   );
 
   final textTheme = _buildTextTheme(
@@ -301,6 +303,7 @@ ThemeData buildEthioDarkTheme() {
     brightness: Brightness.dark,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: EthioColors.darkBg,
+    fontFamilyFallback: const ['Noto Sans Ethiopic', 'Abyssinica SIL'],
   );
 
   final textTheme = _buildTextTheme(
