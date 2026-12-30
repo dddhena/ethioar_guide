@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/booking.dart';
 import '../../models/review.dart';
 import '../../services/auth_service.dart';
@@ -36,10 +37,10 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
     return Colors.amber.shade50;
   }
 
-  String _statusLabel(Booking b) {
-    if (b.isAwaitingPayment) return 'PAYMENT REQUESTED';
-    if (b.isConfirmed && b.isPaid && !b.qrUsed) return 'PAID • QR READY';
-    if (b.isCompleted || b.qrUsed) return 'COMPLETED • QR EXPIRED';
+  String _statusLabel(BuildContext context, Booking b) {
+    if (b.isAwaitingPayment) return context.l10n.statusAwaitingPayment;
+    if (b.isConfirmed && b.isPaid && !b.qrUsed) return context.l10n.statusPaidQrReady;
+    if (b.isCompleted || b.qrUsed) return context.l10n.statusCompletedQrExpired;
     return b.status.toUpperCase();
   }
 
@@ -70,18 +71,63 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
     );
   }
 
+  Future<void> _cancelBooking(Booking b, String touristUid) async {
+    final wasPaid = b.isPaid;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.l10n.bookingGuideCancelTitle),
+        content: Text(
+          wasPaid
+              ? context.l10n.bookingGuideCancelPaid(b.formattedTotal)
+              : context.l10n.bookingGuideCancelUnpaid,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(context.l10n.commonNo)),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(context.l10n.reservationConfirmCancel),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final refundOutcome = await _guideService.cancelBookingByTourist(
+        bookingId: b.id,
+        touristId: touristUid,
+      );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            refundOutcome == 'refunded'
+                ? context.l10n.bookingCancelledRefunded(b.formattedTotal)
+                : refundOutcome == 'refund_pending'
+                    ? context.l10n.bookingCancelledRefundPending(b.formattedTotal)
+                    : context.l10n.bookingGuideCancelled,
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('${context.l10n.reservationCancelFailed}: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = AuthService().currentUser;
     if (user == null) {
-      return const AppScaffold(
-        title: 'My Guide Bookings',
-        body: Center(child: Text('Please sign in to view your bookings.')),
+      return AppScaffold(
+        title: context.l10n.bookingGuideTitle,
+        body: Center(child: Text(context.l10n.bookingGuideLoginRequired)),
       );
     }
 
     return AppScaffold(
-      title: 'My Guide Bookings',
+      title: context.l10n.bookingGuideTitle,
       body: StreamBuilder<List<Booking>>(
         stream: _guideService.getTouristBookingsStream(user.uid),
         builder: (context, snapshot) {
@@ -90,7 +136,7 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
           }
           final list = snapshot.data ?? [];
           if (list.isEmpty) {
-            return const Center(child: Text('You have not booked a tour guide yet.'));
+            return Center(child: Text(context.l10n.bookingGuideEmpty));
           }
           return ListView.builder(
             itemCount: list.length,
@@ -108,7 +154,7 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              b.tourName.isEmpty ? 'Guide booking' : b.tourName,
+                              b.tourName.isEmpty ? context.l10n.bookingGuideFallback : b.tourName,
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                           ),
@@ -119,7 +165,7 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              _statusLabel(b),
+                              _statusLabel(context, b),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
@@ -130,9 +176,9 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('Guide: ${b.guideName} • ${b.formattedTourDate}'),
+                      Text(context.l10n.bookingGuideLine(b.guideName, b.formattedTourDate)),
                       Text(
-                        '${b.numberOfParticipants} participants • ${b.formattedTotal}',
+                        context.l10n.bookingParticipantsLine(b.numberOfParticipants, b.formattedTotal),
                         style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
                       ),
                       if (b.isAwaitingPayment) ...[
@@ -150,7 +196,7 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Guide accepted your request and asked for payment. Pay to generate your QR Pass.',
+                                  context.l10n.bookingGuideAwaitingPayment,
                                   style: TextStyle(fontSize: 12, color: Colors.deepOrange.shade900),
                                 ),
                               ),
@@ -165,13 +211,20 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                         children: [
                           OutlinedButton.icon(
                             icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                            label: const Text('Message Guide'),
+                            label: Text(context.l10n.bookingGuideMessage),
                             onPressed: () => _messageGuide(
                               b,
                               user.uid,
                               user.displayName ?? 'Tourist',
                             ),
                           ),
+                          if (!b.isCompleted && !b.qrUsed && !b.isCancelled)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                              icon: const Icon(Icons.cancel_outlined, size: 16),
+                              label: Text(context.l10n.commonCancel),
+                              onPressed: () => _cancelBooking(b, user.uid),
+                            ),
                           if (b.isAwaitingPayment)
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
@@ -179,7 +232,7 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.payment_rounded, size: 18),
-                              label: Text('Pay Now (${b.formattedTotal})'),
+                              label: Text(context.l10n.bookingPayNowAmount(b.formattedTotal)),
                               onPressed: () => TourBookingPaymentDialog.payAndShowQr(context, b),
                             ),
                           if (b.isPaid && (b.isConfirmed || b.isCompleted || b.qrUsed))
@@ -192,7 +245,9 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                               ),
                               icon: const Icon(Icons.qr_code_rounded, size: 18),
                               label: Text(
-                                b.qrUsed || b.isCompleted ? 'Pass Used / Expired' : 'View QR Pass',
+                                b.qrUsed || b.isCompleted
+                                    ? context.l10n.reservationPassUsed
+                                    : context.l10n.reservationViewQr,
                               ),
                               onPressed: () => TourBookingPaymentDialog.showQrTicket(context, b),
                             ),
@@ -205,8 +260,8 @@ class _MyGuideBookingsPageState extends State<MyGuideBookingsPage> {
                               ),
                               label: Text(
                                 b.hasReview
-                                    ? 'Rated ${b.ratingGiven!.toStringAsFixed(1)} ★'
-                                    : 'Rate Guide',
+                                    ? context.l10n.bookingRated(b.ratingGiven!.toStringAsFixed(1))
+                                    : context.l10n.bookingRateGuide,
                               ),
                               onPressed: () => RatingReviewSection.showRateDialog(
                                 context,

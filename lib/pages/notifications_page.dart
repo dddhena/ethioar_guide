@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/app_notification.dart';
 import '../services/auth_service.dart';
 import '../services/guide_service.dart';
@@ -21,14 +22,14 @@ class NotificationsPage extends StatelessWidget {
 
     if (user == null) {
       return AppScaffold(
-        title: 'Notifications',
+        title: context.l10n.notificationsTitle,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey.shade400),
               const SizedBox(height: 16),
-              const Text('Please sign in to view your notifications.', style: TextStyle(fontSize: 16)),
+              Text(context.l10n.notificationsLoginRequired, style: const TextStyle(fontSize: 16)),
             ],
           ),
         ),
@@ -36,16 +37,16 @@ class NotificationsPage extends StatelessWidget {
     }
 
     return AppScaffold(
-      title: 'Notifications',
+      title: context.l10n.notificationsTitle,
       actions: [
         IconButton(
           icon: const Icon(Icons.done_all),
-          tooltip: 'Mark all as read',
+          tooltip: context.l10n.notificationsMarkAllRead,
           onPressed: () async {
             await service.markAllAsRead(user.uid);
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('All notifications marked as read')),
+                SnackBar(content: Text(context.l10n.notificationsAllRead)),
               );
             }
           },
@@ -76,13 +77,13 @@ class NotificationsPage extends StatelessWidget {
                       child: Icon(Icons.notifications_none, size: 64, color: Colors.teal.shade600),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
-                      'No Notifications Yet',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    Text(
+                      context.l10n.notificationsEmptyTitle,
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'When you book services, receive payments, or get status updates, they will appear here.',
+                      context.l10n.notificationsEmptyHint,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                     ),

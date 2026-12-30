@@ -57,6 +57,113 @@ class PaymentService {
     return await _chapa.verifyTransaction(txRef);
   }
 
+  /// Refunds a single payment document.
+  ///
+  /// Chapa payments go through the Chapa v2 refunds API (full refund).
+  /// Non-Chapa payments (CBE Birr, card, legacy records) are flagged
+  /// `refund_pending` for manual/admin processing.
+  ///
+  /// Returns 'refunded', 'refund_pending', or 'skipped' (already refunded /
+  /// not found / not yet paid).
+  Future<String> refundPaymentDoc(String paymentId, {String reason = ''}) async {
+    if (paymentId.isEmpty) return 'skipped';
+    try {
+      final ref = _db.collection('payments').doc(paymentId);
+      final snap = await ref.get();
+      if (!snap.exists || snap.data() == null) return 'skipped';
+
+      final data = snap.data()!;
+      final status = data['status'] as String? ?? '';
+      if (status == 'refunded' || status == 'refund_pending') return 'skipped';
+      if (status == 'pending' || status == 'rejected' || status == 'failed') {
+        return 'skipped'; // nothing was actually collected
+      }
+
+      final method = (data['paymentMethod'] as String? ?? '').toLowerCase();
+      final txId = (data['transactionId'] as String? ?? '').trim();
+      final amount = ((data['amount'] ?? 0) as num).toDouble();
+      final cleanReason = reason.trim().isNotEmpty
+          ? reason.trim()
+          : 'Booking cancelled after payment';
+
+      String newStatus = 'refund_pending';
+      final updates = <String, dynamic>{
+        'refundReason': cleanReason,
+        'refundRequestedAt': FieldValue.serverTimestamp(),
+      };
+
+      if (method == 'chapa' && ApiConfig.hasChapaKeys && txId.isNotEmpty) {
+        // Resolve Chapa's own reference — verify accepts our merchant
+        // reference (transactionId) and returns chapa_reference.
+        var paymentRef = (data['chapaReference'] as String? ?? '').trim();
+        if (paymentRef.isEmpty) {
+          final verify = await _chapa.verifyTransaction(txId);
+          paymentRef = verify.chapaReference?.trim() ?? '';
+        }
+        if (paymentRef.isEmpty) paymentRef = txId;
+
+        // Deterministic idempotency key per payment doc (max 20 chars).
+        final suffix = paymentId.length > 15
+            ? paymentId.substring(0, 15)
+            : paymentId;
+        final merchantRef = 'RFND-$suffix';
+
+        final refund = await _chapa.refundPayment(
+          paymentReference: paymentRef,
+          amount: amount > 0 ? amount : null,
+          reason: cleanReason,
+          merchantReference: merchantRef,
+        );
+
+        updates['refundReference'] = refund.refundReference ?? merchantRef;
+        updates['refundGatewayStatus'] = refund.status;
+        if (refund.success) {
+          newStatus = 'refunded';
+          updates['refundedAt'] = FieldValue.serverTimestamp();
+        } else {
+          updates['adminNotes'] =
+              'Auto-refund failed: ${refund.message}';
+        }
+      } else {
+        updates['adminNotes'] =
+            'Manual refund required (${method.isEmpty ? 'unknown method' : method}). $cleanReason';
+      }
+
+      updates['status'] = newStatus;
+      await ref.update(updates);
+      return newStatus;
+    } catch (_) {
+      return 'refund_pending';
+    }
+  }
+
+  /// Refunds every payment linked to a booking/reservation id.
+  /// Returns the worst-case outcome: 'refunded' only if all succeeded.
+  Future<String> refundPaymentsForBooking(
+    String bookingId, {
+    String reason = '',
+  }) async {
+    if (bookingId.isEmpty) return 'skipped';
+    try {
+      final snap = await _db
+          .collection('payments')
+          .where('bookingId', isEqualTo: bookingId)
+          .get();
+      var anyPending = false;
+      var anyRefunded = false;
+      for (final doc in snap.docs) {
+        final outcome = await refundPaymentDoc(doc.id, reason: reason);
+        if (outcome == 'refund_pending') anyPending = true;
+        if (outcome == 'refunded') anyRefunded = true;
+      }
+      if (anyPending) return 'refund_pending';
+      if (anyRefunded) return 'refunded';
+      return 'skipped';
+    } catch (_) {
+      return 'refund_pending';
+    }
+  }
+
   /// Creates a payment for tourism place entrance fees submitted by a tourist.
   /// Sets status to 'pending' for admin verification.
   Future<String> createEntrancePayment({

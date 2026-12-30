@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/l10n_context.dart';
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
 import '../theme/ethio_theme.dart';
@@ -43,10 +44,10 @@ class _LoginPageState extends State<LoginPage> {
         await TouristHomeRouter.navigateAfterLogin(context);
       } else {
         if (!mounted) return;
-        SnackbarHelper.show(context, 'Firebase not available or login failed');
+        SnackbarHelper.show(context, context.l10n.authErrLoginFailed);
       }
     } on FirebaseAuthException catch (e) {
-      final message = _friendlyAuthError(e);
+      final message = _friendlyAuthError(context, e);
       // ignore: avoid_print
       print('Login FirebaseAuthException: ${e.code} - ${e.message}');
       if (mounted) SnackbarHelper.show(context, message);
@@ -58,8 +59,8 @@ class _LoginPageState extends State<LoginPage> {
         SnackbarHelper.show(
           context,
           text.contains('SocketException') || text.contains('Failed host lookup') || text.contains('network')
-              ? 'No internet connection. Check your network and try again.'
-              : 'Login failed: $text',
+              ? context.l10n.authErrNoInternet
+              : '${context.l10n.authErrLoginFailed}: $text',
         );
       }
     } finally {
@@ -67,21 +68,21 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  String _friendlyAuthError(FirebaseAuthException e) {
+  String _friendlyAuthError(BuildContext context, FirebaseAuthException e) {
     switch (e.code) {
       case 'wrong-password':
       case 'invalid-credential':
-        return 'Incorrect email or password. Please try again.';
+        return context.l10n.authErrWrongCredentials;
       case 'user-not-found':
-        return 'No account found with this email.';
+        return context.l10n.authErrNoAccount;
       case 'user-disabled':
-        return 'This account has been disabled. Contact support.';
+        return context.l10n.authErrDisabled;
       case 'invalid-email':
-        return 'Please enter a valid email address.';
+        return context.l10n.authErrInvalidEmail;
       case 'network-request-failed':
-        return 'No internet connection. Check your network and try again.';
+        return context.l10n.authErrNoInternet;
       case 'too-many-requests':
-        return 'Too many attempts. Please wait a few minutes and try again.';
+        return context.l10n.authErrTooMany;
       case 'operation-not-allowed':
         return 'Email/password sign-in is disabled in Firebase Console.';
       case 'unknown':
@@ -95,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
           return 'Connection to the sign-in server was blocked (403/network). '
               'If you have a VPN or proxy active (such as Psiphon), turn it off or switch networks and try again.';
         }
-        return 'Login failed (${e.code}).';
+        return '${context.l10n.authErrLoginFailed} (${e.code}).';
     }
   }
 
@@ -126,13 +127,13 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Welcome back',
+                    context.l10n.authWelcomeBack,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Sign in to continue your Ethiopian heritage & AR journey.',
+                    context.l10n.authLoginSubtitle,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium,
                   ),
@@ -149,14 +150,14 @@ class _LoginPageState extends State<LoginPage> {
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Email Address',
+                            decoration: InputDecoration(
+                              labelText: context.l10n.authEmailAddress,
                               hintText: 'you@example.com',
-                              prefixIcon: Icon(Icons.mail_outline_rounded),
+                              prefixIcon: const Icon(Icons.mail_outline_rounded),
                             ),
                             validator: (v) =>
                                 (v == null || v.isEmpty || !v.contains('@'))
-                                    ? 'Enter a valid email'
+                                    ? context.l10n.authEnterValidEmail
                                     : null,
                           ),
                           const SizedBox(height: 14),
@@ -166,10 +167,12 @@ class _LoginPageState extends State<LoginPage> {
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _submit(),
                             decoration: InputDecoration(
-                              labelText: 'Password',
+                              labelText: context.l10n.authPassword,
                               prefixIcon: const Icon(Icons.lock_outline_rounded),
                               suffixIcon: IconButton(
-                                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                                tooltip: _obscurePassword
+                                    ? context.l10n.authShowPassword
+                                    : context.l10n.authHidePassword,
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_off_outlined
@@ -180,7 +183,7 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
                             validator: (v) => (v == null || v.length < 6)
-                                ? 'Password must be at least 6 characters'
+                                ? context.l10n.authPasswordTooShort
                                 : null,
                           ),
                           const SizedBox(height: 22),
@@ -217,7 +220,7 @@ class _LoginPageState extends State<LoginPage> {
                                         strokeWidth: 2.2,
                                       ),
                                     )
-                                  : const Text('Sign In'),
+                                  : Text(context.l10n.authSignIn),
                             ),
                           ),
                         ],
@@ -230,14 +233,14 @@ class _LoginPageState extends State<LoginPage> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'New to EthioAR?',
+                        context.l10n.authNewToApp,
                         style: theme.textTheme.bodyMedium,
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const RegisterPage()),
                         ),
-                        child: const Text('Create Account'),
+                        child: Text(context.l10n.authCreateAccount),
                       ),
                     ],
                   ),

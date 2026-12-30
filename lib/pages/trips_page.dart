@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/booking.dart';
 import '../models/landmark.dart';
 import '../models/reservation.dart';
@@ -111,7 +112,7 @@ class _TripsPageState extends State<TripsPage> {
     return Scaffold(
       backgroundColor: EthioColors.cream,
       appBar: AppBar(
-        title: const Text('My Trips'),
+        title: Text(context.l10n.tripsTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline, color: EthioColors.forest, size: 28),
@@ -128,9 +129,9 @@ class _TripsPageState extends State<TripsPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  Text('Plan your journey', style: Theme.of(context).textTheme.titleLarge),
+                  Text(context.l10n.tripsPlanJourney, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 4),
-                  Text('Organize your places, bookings and activities', style: Theme.of(context).textTheme.bodyMedium),
+                  Text(context.l10n.tripsOrganizeSubtitle, style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: 20),
 
                   // ── Active Trips Section ─────────────────────────────
@@ -146,15 +147,15 @@ class _TripsPageState extends State<TripsPage> {
                         children: [
                           const Icon(Icons.luggage_outlined, size: 48, color: EthioColors.stone),
                           const SizedBox(height: 12),
-                          const Text('No active trips right now', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          Text(context.l10n.tripsNoActive, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                           const SizedBox(height: 6),
-                          const Text('Create a trip to organize destinations, activities and bookings.',
+                          Text(context.l10n.tripsNoActiveHint,
                               textAlign: TextAlign.center, style: TextStyle(color: EthioColors.muted, fontSize: 13)),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
                             onPressed: _createNewTrip,
                             icon: const Icon(Icons.add),
-                            label: const Text('Create New Trip'),
+                            label: Text(context.l10n.tripsCreateNew),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: EthioColors.forest,
                               foregroundColor: Colors.white,
@@ -186,16 +187,16 @@ class _TripsPageState extends State<TripsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
-                        child: Text('Upcoming Activities', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
+                      Expanded(
+                        child: Text(context.l10n.tripsUpcomingActivities, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGuideBookingsPage())),
-                        child: const Text('Guides'),
+                        child: Text(context.l10n.tripsGuidesTab),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyReservationsPage())),
-                        child: const Text('Reservations'),
+                        child: Text(context.l10n.tripsReservationsTab),
                       ),
                     ],
                   ),
@@ -212,13 +213,13 @@ class _TripsPageState extends State<TripsPage> {
                         children: [
                           const Icon(Icons.tour_outlined, color: EthioColors.forest, size: 32),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('No upcoming bookings', style: TextStyle(fontWeight: FontWeight.w600)),
+                                Text(context.l10n.tripsNoUpcomingBookings, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 SizedBox(height: 2),
-                                Text('Book a tour guide or hotel to see your schedule here.', style: TextStyle(fontSize: 12, color: EthioColors.muted)),
+                                Text(context.l10n.tripsNoUpcomingHint, style: const TextStyle(fontSize: 12, color: EthioColors.muted)),
                               ],
                             ),
                           ),
@@ -229,14 +230,14 @@ class _TripsPageState extends State<TripsPage> {
                     ..._guideBookings.take(2).map((b) => _UpcomingActivityCard(
                           dateText: b.formattedTourDate,
                           title: b.tourName.isNotEmpty ? b.tourName : 'Guided Tour Experience',
-                          subtitle: '👤 Guide: ${b.guideName.isNotEmpty ? b.guideName : "Local Guide"}',
+                          subtitle: context.l10n.tripsGuideLine(b.guideName.isNotEmpty ? b.guideName : context.l10n.tripsLocalGuide),
                           status: b.status,
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGuideBookingsPage())),
                         )),
                     ..._reservations.take(2).map((r) => _UpcomingActivityCard(
                           dateText: r.formattedDates,
                           title: r.serviceName,
-                          subtitle: '🏢 Provider: ${r.providerName}',
+                          subtitle: context.l10n.tripsProviderLine(r.providerName),
                           status: r.status,
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyReservationsPage())),
                         )),
@@ -247,13 +248,13 @@ class _TripsPageState extends State<TripsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Saved for Later ❤️', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
+                      Text(context.l10n.tripsSavedForLater, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
                       TextButton(
                         onPressed: () async {
                           await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesPage()));
                           _loadAll();
                         },
-                        child: const Text('View all'),
+                        child: Text(context.l10n.tripsViewAll),
                       ),
                     ],
                   ),
@@ -266,12 +267,12 @@ class _TripsPageState extends State<TripsPage> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: EthioColors.divider),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.favorite_border, color: EthioColors.terracotta, size: 28),
-                          SizedBox(width: 14),
+                          const Icon(Icons.favorite_border, color: EthioColors.terracotta, size: 28),
+                          const SizedBox(width: 14),
                           Expanded(
-                            child: Text('No saved places yet. Heart places on Explore to save them here!',
+                            child: Text(context.l10n.tripsNoSaved,
                                 style: TextStyle(color: EthioColors.muted, fontSize: 13)),
                           ),
                         ],
@@ -326,7 +327,7 @@ class _TripsPageState extends State<TripsPage> {
                   // ── Completed Trips ─────────────────────────────────
                   if (_completedTrips.isNotEmpty) ...[
                     const SizedBox(height: 28),
-                    const Text('Completed Trips', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
+                    Text(context.l10n.tripsCompletedTrips, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: EthioColors.charcoal)),
                     const SizedBox(height: 10),
                     ..._completedTrips.map((ct) => Card(
                           margin: const EdgeInsets.only(bottom: 8),
@@ -395,7 +396,7 @@ class _TripCard extends StatelessWidget {
                       color: EthioColors.forest.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text('Active', style: TextStyle(color: EthioColors.forest, fontSize: 11, fontWeight: FontWeight.bold)),
+                    child: Text(context.l10n.tripsActiveBadge, style: const TextStyle(color: EthioColors.forest, fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -432,11 +433,11 @@ class _TripCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Text('$placeCount places', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(context.l10n.tripsPlacesCount(placeCount), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     const Text('•', style: TextStyle(color: EthioColors.muted)),
-                    Text('$bookingCount bookings', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(context.l10n.tripsBookingsCount(bookingCount), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     const Text('•', style: TextStyle(color: EthioColors.muted)),
-                    Text('$activityCount activities', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(context.l10n.tripsActivitiesCount(activityCount), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -450,7 +451,7 @@ class _TripCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('View Trip →'),
+                  child: Text(context.l10n.tripsViewTrip),
                 ),
               ),
             ],
@@ -519,7 +520,7 @@ class _UpcomingActivityCard extends StatelessWidget {
                 minimumSize: Size.zero,
                 side: const BorderSide(color: EthioColors.forest),
               ),
-              child: const Text('View Details', style: TextStyle(fontSize: 12, color: EthioColors.forest)),
+              child: Text(context.l10n.tripsViewDetails, style: const TextStyle(fontSize: 12, color: EthioColors.forest)),
             ),
           ),
         ],

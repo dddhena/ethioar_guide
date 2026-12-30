@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/l10n_context.dart';
 import '../../models/service_provider.dart';
 import '../../models/provider_service.dart';
 import '../../models/review.dart';
@@ -68,7 +69,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
   Future<void> _messageProvider() async {
     final user = _auth.currentUser;
     if (user == null) {
-      SnackbarHelper.show(context, 'Please sign in to message this provider.');
+      SnackbarHelper.show(context, context.l10n.providerLoginToMessage);
       return;
     }
 
@@ -76,7 +77,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
 
     final conv = await _chatService.getOrCreateConversation(
       currentUserId: user.uid,
-      currentUserName: user.displayName ?? 'Tourist',
+      currentUserName: user.displayName ?? context.l10n.touristUser,
       currentUserRole: 'tourist',
       otherUserId: targetUserId,
       otherUserName: widget.provider.businessName,
@@ -144,12 +145,12 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
       actions: [
         IconButton(
           icon: const Icon(Icons.chat_bubble_outline),
-          tooltip: 'Message Provider',
+          tooltip: context.l10n.reservationMessageProvider,
           onPressed: _messageProvider,
         ),
         IconButton(
           icon: const Icon(Icons.directions),
-          tooltip: 'Get Directions',
+          tooltip: context.l10n.landmarkGetDirections,
           onPressed: _openDirections,
         ),
       ],
@@ -262,9 +263,9 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                   // Location & Contact Info
                   _buildInfoRow(Icons.location_on, '${p.address}, ${p.city}'),
                   const SizedBox(height: 8),
-                  _buildInfoRow(Icons.phone, p.phone.isNotEmpty ? p.phone : 'Contact Available in app'),
+                  _buildInfoRow(Icons.phone, p.phone.isNotEmpty ? p.phone : context.l10n.providerContactInApp),
                   const SizedBox(height: 8),
-                  _buildInfoRow(Icons.access_time, 'Opening hours: ${p.openingHours}'),
+                  _buildInfoRow(Icons.access_time, context.l10n.providerOpeningHours(p.openingHours)),
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -274,7 +275,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                           side: BorderSide(color: Colors.teal.shade400),
                         ),
                         icon: const Icon(Icons.map, size: 16),
-                        label: const Text('View on Map'),
+                        label: Text(context.l10n.viewOnMap),
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
@@ -293,7 +294,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                           foregroundColor: Colors.white,
                         ),
                         icon: const Icon(Icons.directions, size: 16),
-                        label: const Text('Directions'),
+                        label: Text(context.l10n.providerDirectionsBtn),
                         onPressed: _openDirections,
                       ),
                     ],
@@ -306,7 +307,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
           // Facilities Section
           if (p.facilities.isNotEmpty) ...[
             Text(
-              'Facilities & Amenities',
+              context.l10n.providerFacilities,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
@@ -329,12 +330,18 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Available ${p.businessType == "hotel" ? "Rooms & Suites" : p.businessType == "restaurant" ? "Dining & Tables" : "Vehicles & Tours"}',
+                context.l10n.providerAvailableServices(
+                  p.businessType == "hotel"
+                      ? context.l10n.kindRooms
+                      : p.businessType == "restaurant"
+                          ? context.l10n.kindDining
+                          : context.l10n.kindVehicles,
+                ),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               if (_services.isNotEmpty)
                 Text(
-                  '${_services.length} Options',
+                  context.l10n.providerOptionsCount(_services.length),
                   style: TextStyle(fontSize: 12, color: Colors.teal.shade700, fontWeight: FontWeight.bold),
                 ),
             ],
@@ -351,14 +358,14 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                     children: [
                       const Icon(Icons.design_services_outlined, color: Colors.grey, size: 36),
                       const SizedBox(height: 8),
-                      const Text(
-                        'This provider has not listed any services yet.',
+                      Text(
+                        context.l10n.providerNoServices,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Verified providers must register their services (rooms, menus, vehicles) before tourists can book them.',
+                        context.l10n.providerNoServicesHint,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                       ),
@@ -416,11 +423,11 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${selected.length} service${selected.length == 1 ? '' : 's'} selected',
+                    context.l10n.providerSelectedCount(selected.length),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   Text(
-                    'Base total: ${total.toStringAsFixed(0)} ETB',
+                    context.l10n.providerBaseTotal(total.toStringAsFixed(0)),
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                   ),
                 ],
@@ -434,7 +441,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               icon: const Icon(Icons.shopping_cart_checkout, size: 18),
-              label: const Text('Book Selected', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(context.l10n.providerBookSelected, style: const TextStyle(fontWeight: FontWeight.bold)),
               onPressed: _bookSelectedServices,
             ),
           ],
@@ -528,7 +535,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     ),
                     icon: const Icon(Icons.bookmark_add, size: 16),
-                    label: const Text('Reserve Only This', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: Text(context.l10n.providerReserveOnly, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     onPressed: () => _showBookingSheet(serviceItem),
                   ),
                 ],

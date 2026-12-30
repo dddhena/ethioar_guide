@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/l10n_context.dart';
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
 import '../theme/ethio_theme.dart';
@@ -26,29 +27,29 @@ class _RegisterPageState extends State<RegisterPage> {
 
   String _selectedRole = 'tourist';
 
-  static const List<Map<String, dynamic>> _roles = [
-    {
-      'value': 'tourist',
-      'label': 'Tourist',
-      'icon': Icons.explore_rounded,
-      'accent': EthioColors.forestLight,
-      'desc': 'Explore landmarks, AR views, hotels & transport',
-    },
-    {
-      'value': 'provider',
-      'label': 'Service Provider',
-      'icon': Icons.storefront_rounded,
-      'accent': EthioColors.terracotta,
-      'desc': 'Manage your hotel, restaurant or transport business',
-    },
-    {
-      'value': 'tour_guide',
-      'label': 'Tour Guide',
-      'icon': Icons.tour_rounded,
-      'accent': EthioColors.gold,
-      'desc': 'Guide tourists through cultural & heritage sites',
-    },
-  ];
+  List<Map<String, dynamic>> _roles(BuildContext context) => [
+        {
+          'value': 'tourist',
+          'label': context.l10n.roleTourist,
+          'icon': Icons.explore_rounded,
+          'accent': EthioColors.forestLight,
+          'desc': context.l10n.roleTouristDesc,
+        },
+        {
+          'value': 'provider',
+          'label': context.l10n.roleProvider,
+          'icon': Icons.storefront_rounded,
+          'accent': EthioColors.terracotta,
+          'desc': context.l10n.roleProviderDesc,
+        },
+        {
+          'value': 'tour_guide',
+          'label': context.l10n.roleTourGuide,
+          'icon': Icons.tour_rounded,
+          'accent': EthioColors.gold,
+          'desc': context.l10n.roleTourGuideDesc,
+        },
+      ];
 
   @override
   void dispose() {
@@ -72,35 +73,37 @@ class _RegisterPageState extends State<RegisterPage> {
       if (user != null) {
         await SessionService().recordLogin(user.uid, role: _selectedRole);
         if (!mounted) return;
-        SnackbarHelper.show(context, 'Registration successful! Welcome aboard.');
+        SnackbarHelper.show(context, context.l10n.authRegisterSuccess);
         await TouristHomeRouter.navigateAfterLogin(context);
       } else {
-        if (mounted) SnackbarHelper.show(context, 'Firebase not available or registration failed.');
+        if (mounted) SnackbarHelper.show(context, context.l10n.authErrRegisterFailed);
       }
     } on FirebaseAuthException catch (e) {
       // ignore: avoid_print
       print('Register FirebaseAuthException: ${e.code} - ${e.message}');
-      if (mounted) SnackbarHelper.show(context, _friendlyAuthError(e));
+      if (mounted) SnackbarHelper.show(context, _friendlyAuthError(context, e));
     } catch (e) {
-      if (mounted) SnackbarHelper.show(context, 'Unexpected error: ${e.toString()}');
+      if (mounted) {
+        SnackbarHelper.show(context, '${context.l10n.authErrUnexpected}: ${e.toString()}');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  String _friendlyAuthError(FirebaseAuthException e) {
+  String _friendlyAuthError(BuildContext context, FirebaseAuthException e) {
     final detail = e.message ?? '';
     switch (e.code) {
       case 'email-already-in-use':
-        return 'This email is already registered. Please log in or use another email.';
+        return context.l10n.authErrEmailInUse;
       case 'invalid-email':
-        return 'The email address is not valid.';
+        return context.l10n.authErrInvalidEmail;
       case 'weak-password':
-        return 'Password is too weak. Use at least 6 characters.';
+        return context.l10n.authPasswordTooShort;
       case 'network-request-failed':
-        return 'No internet connection. Check your network and try again.';
+        return context.l10n.authErrNoInternet;
       case 'too-many-requests':
-        return 'Too many attempts. Please wait a few minutes and try again.';
+        return context.l10n.authErrTooMany;
       case 'operation-not-allowed':
         return 'Email/password registration is disabled in Firebase Console.';
       case 'unknown':
@@ -113,7 +116,7 @@ class _RegisterPageState extends State<RegisterPage> {
           return 'Connection to the registration server was blocked (403/network). '
               'If you have a VPN or proxy active (such as Psiphon), turn it off or switch networks and try again.';
         }
-        return 'Registration failed (${e.code}). Please try again.';
+        return '${context.l10n.authErrRegisterFailed} (${e.code}).';
     }
   }
 
@@ -124,7 +127,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Account'),
+        title: Text(context.l10n.authRegisterTitle),
         backgroundColor: Colors.transparent,
       ),
       body: SafeArea(
@@ -145,12 +148,12 @@ class _RegisterPageState extends State<RegisterPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Join EthioAR Guide',
+                              context.l10n.authJoinTitle,
                               style: theme.textTheme.titleLarge,
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Choose your role to personalize your experience',
+                              context.l10n.authChooseRole,
                               style: theme.textTheme.bodyMedium,
                             ),
                           ],
@@ -161,9 +164,9 @@ class _RegisterPageState extends State<RegisterPage> {
                   const SizedBox(height: 22),
 
                   // ── Role Selector ──
-                  Text('SELECT YOUR ROLE', style: theme.textTheme.labelLarge),
+                  Text(context.l10n.authSelectRole, style: theme.textTheme.labelLarge),
                   const SizedBox(height: 10),
-                  ..._roles.map((r) => _buildRoleTile(r, isDark)),
+                  ..._roles(context).map((r) => _buildRoleTile(r, isDark)),
 
                   const SizedBox(height: 16),
 
@@ -174,18 +177,18 @@ class _RegisterPageState extends State<RegisterPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('PERSONAL INFORMATION', style: theme.textTheme.labelLarge),
+                        Text(context.l10n.authPersonalInfo, style: theme.textTheme.labelLarge),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Full Name',
-                            prefixIcon: Icon(Icons.person_outline_rounded),
+                          decoration: InputDecoration(
+                            labelText: context.l10n.authFullName,
+                            prefixIcon: const Icon(Icons.person_outline_rounded),
                           ),
                           validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Please enter your full name'
+                              ? context.l10n.authEnterFullName
                               : null,
                         ),
                         const SizedBox(height: 12),
@@ -193,14 +196,14 @@ class _RegisterPageState extends State<RegisterPage> {
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Email Address',
-                            prefixIcon: Icon(Icons.mail_outline_rounded),
+                          decoration: InputDecoration(
+                            labelText: context.l10n.authEmailAddress,
+                            prefixIcon: const Icon(Icons.mail_outline_rounded),
                           ),
                           validator: (v) {
-                            if (v == null || v.trim().isEmpty) return 'Please enter your email';
+                            if (v == null || v.trim().isEmpty) return context.l10n.authEnterEmail;
                             if (!v.contains('@') || !v.contains('.')) {
-                              return 'Enter a valid email address';
+                              return context.l10n.authEnterValidEmailAddress;
                             }
                             return null;
                           },
@@ -211,7 +214,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           obscureText: _obscurePassword,
                           textInputAction: TextInputAction.next,
                           decoration: InputDecoration(
-                            labelText: 'Password',
+                            labelText: context.l10n.authPassword,
                             prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -224,7 +227,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             ),
                           ),
                           validator: (v) => (v == null || v.length < 6)
-                              ? 'Password must be at least 6 characters'
+                              ? context.l10n.authPasswordTooShort
                               : null,
                         ),
                         const SizedBox(height: 12),
@@ -234,7 +237,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           textInputAction: TextInputAction.done,
                           onFieldSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
-                            labelText: 'Confirm Password',
+                            labelText: context.l10n.authConfirmPassword,
                             prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -246,8 +249,9 @@ class _RegisterPageState extends State<RegisterPage> {
                                   setState(() => _obscureConfirm = !_obscureConfirm),
                             ),
                           ),
-                          validator: (v) =>
-                              (v != _passwordController.text) ? 'Passwords do not match' : null,
+                          validator: (v) => (v != _passwordController.text)
+                              ? context.l10n.authPasswordsMismatch
+                              : null,
                         ),
                       ],
                     ),
@@ -288,14 +292,14 @@ class _RegisterPageState extends State<RegisterPage> {
                               ),
                             )
                           : const Icon(Icons.check_circle_outline_rounded),
-                      label: Text(_loading ? 'Creating Account...' : 'Create Account'),
+                      label: Text(_loading ? context.l10n.authCreatingAccount : context.l10n.authRegisterTitle),
                     ),
                   ),
                   const SizedBox(height: 10),
                   Center(
                     child: TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Already have an account? Sign In'),
+                      child: Text(context.l10n.authHaveAccountSignIn),
                     ),
                   ),
                 ],

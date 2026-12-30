@@ -5,6 +5,8 @@ import '../../services/theme_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/session_service.dart';
 import '../../widgets/ethio_brand_logo.dart';
+import '../../widgets/language_toggle.dart';
+import '../../l10n/l10n_context.dart';
 import '../tourist_home_router.dart';
 import '../login_page.dart';
 import '../register_page.dart';
@@ -110,7 +112,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
         _checkingSession = false;
         _hasActiveSession = false;
         if (status == SessionStatus.expired) {
-          _sessionNotice = 'Your previous session expired for security. Please sign in again.';
+          _sessionNotice = context.l10n.welcomeSessionExpired;
         }
       });
     } catch (_) {
@@ -125,7 +127,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
   }
 
   void _signOutNow() async {
-    await _sessionService.logout(context, reason: 'Signed out successfully.');
+    await _sessionService.logout(context, reason: context.l10n.welcomeSignedOut);
     setState(() {
       _hasActiveSession = false;
       _currentUserName = null;
@@ -161,16 +163,16 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                               padding: const EdgeInsets.fromLTRB(20, 14, 14, 6),
                               child: Row(
                                 children: [
-                                  const EthioBrandLockup(
+                                  EthioBrandLockup(
                                     logoSize: 38,
-                                    subtitle: 'Heritage Guide',
+                                    subtitle: context.l10n.welcomeHeritageGuide,
                                   ),
                                   const Spacer(),
                                   _HeaderIconButton(
                                     icon: isDark
                                         ? Icons.light_mode_rounded
                                         : Icons.dark_mode_rounded,
-                                    tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                                    tooltip: isDark ? context.l10n.welcomeSwitchToLight : context.l10n.welcomeSwitchToDark,
                                     color: isDark ? EthioColors.goldBright : EthioColors.charcoal,
                                     bgColor: cardColor,
                                     borderColor: borderColor,
@@ -179,12 +181,36 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   const SizedBox(width: 8),
                                   _HeaderIconButton(
                                     icon: Icons.info_outline_rounded,
-                                    tooltip: 'About EthioAR Guide',
+                                    tooltip: context.l10n.welcomeAbout,
                                     color: textColor,
                                     bgColor: cardColor,
                                     borderColor: borderColor,
                                     onPressed: _showAboutDialog,
                                   ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Language switcher: visible before login so an
+                          // Amharic speaker can switch immediately.
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.language_rounded, size: 18),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    context.l10n.languageChoose,
+                                    style: TextStyle(
+                                      color: subtextColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  const LanguageToggle(),
                                 ],
                               ),
                             ),
@@ -225,7 +251,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'Welcome back, ${_currentUserName ?? 'Traveler'}!',
+                                              context.l10n.welcomeBack(_currentUserName ?? context.l10n.welcomeTraveler),
                                               style: const TextStyle(
                                                 color: Colors.white,
                                                 fontWeight: FontWeight.w700,
@@ -234,7 +260,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              _currentUserEmail ?? 'Active session verified',
+                                              _currentUserEmail ?? context.l10n.welcomeActiveSession,
                                               style: const TextStyle(color: Colors.white70, fontSize: 12),
                                             ),
                                           ],
@@ -248,11 +274,11 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                         ),
                                         onPressed: _resumeSession,
-                                        child: const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
+                                        child: Text(context.l10n.commonContinue, style: const TextStyle(fontWeight: FontWeight.w700)),
                                       ),
                                       const SizedBox(width: 4),
                                       IconButton(
-                                        tooltip: 'Log Out',
+                                        tooltip: context.l10n.welcomeLogOut,
                                         icon: const Icon(Icons.logout_rounded, color: Colors.white70, size: 20),
                                         onPressed: _signOutNow,
                                       ),
@@ -338,7 +364,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   ),
                                   const SizedBox(height: 14),
                                   Text(
-                                    'Discover Ethiopia in\nAugmented Reality',
+                                    context.l10n.welcomeHeroTitle,
                                     style: TextStyle(
                                       fontSize: 33,
                                       fontWeight: FontWeight.w800,
@@ -349,7 +375,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   ),
                                   const SizedBox(height: 10),
                                   Text(
-                                    'Explore ancient castles, rock-hewn wonders, and mountain landscapes with real-time AR navigation and certified local guides.',
+                                    context.l10n.welcomeHeroSubtitle,
                                     style: TextStyle(
                                       fontSize: 14.5,
                                       color: subtextColor,
@@ -449,8 +475,8 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                                 Flexible(
                                                   child: Text(
                                                     _hasActiveSession
-                                                        ? 'Enter My Journey Dashboard'
-                                                        : 'Explore Tourist Journeys',
+                                                        ? context.l10n.welcomeEnterDashboard
+                                                        : context.l10n.welcomeExploreJourneys,
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
@@ -491,7 +517,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                             label: FittedBox(
                                               fit: BoxFit.scaleDown,
                                               child: Text(
-                                                'Sign In',
+                                                context.l10n.authSignIn,
                                                 maxLines: 1,
                                                 style: TextStyle(color: textColor, fontWeight: FontWeight.w700),
                                               ),
@@ -517,10 +543,10 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                               MaterialPageRoute(builder: (_) => const RegisterPage()),
                                             ),
                                             icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                                            label: const FittedBox(
+                                            label: FittedBox(
                                               fit: BoxFit.scaleDown,
                                               child: Text(
-                                                'Create Account',
+                                                context.l10n.authCreateAccount,
                                                 maxLines: 1,
                                                 style: TextStyle(fontWeight: FontWeight.w700),
                                               ),
@@ -537,7 +563,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                     ),
                                     icon: Icon(Icons.lock_open_rounded, size: 15, color: subtextColor),
                                     label: Text(
-                                      'Continue as Guest (no login needed)',
+                                      context.l10n.welcomeContinueGuest,
                                       style: TextStyle(
                                         color: subtextColor,
                                         fontSize: 13,
@@ -569,7 +595,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        'KEY EXPERIENCES',
+                                        context.l10n.welcomeKeyExperiences,
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
@@ -583,8 +609,8 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   _buildFeatureTile(
                                     icon: Icons.view_in_ar_rounded,
                                     iconColor: EthioColors.forestLight,
-                                    title: 'AR Spatial Navigation & Wayfinding',
-                                    desc: 'Directional ground paths and floating indicators guide you straight to historic gates and monuments.',
+                                    title: context.l10n.featArNavTitle,
+                                    desc: context.l10n.featArNavDesc,
                                     cardColor: cardColor,
                                     borderColor: borderColor,
                                     textColor: textColor,
@@ -595,8 +621,8 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   _buildFeatureTile(
                                     icon: Icons.castle_rounded,
                                     iconColor: EthioColors.terracotta,
-                                    title: '3D Heritage Scanner & Markers',
-                                    desc: 'Point your camera at landmarks to unlock 3D reconstructions and authenticated audio narrations.',
+                                    title: context.l10n.featArScanTitle,
+                                    desc: context.l10n.featArScanDesc,
                                     cardColor: cardColor,
                                     borderColor: borderColor,
                                     textColor: textColor,
@@ -607,8 +633,8 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   _buildFeatureTile(
                                     icon: Icons.groups_rounded,
                                     iconColor: isDark ? const Color(0xFF6AB0DC) : EthioColors.slate,
-                                    title: 'Certified Local Guides & Providers',
-                                    desc: 'Book verified Ethiopian tour guides, transport, and stays directly inside the app.',
+                                    title: context.l10n.featGuidesTitle,
+                                    desc: context.l10n.featGuidesDesc,
                                     cardColor: cardColor,
                                     borderColor: borderColor,
                                     textColor: textColor,
@@ -619,8 +645,8 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                                   _buildFeatureTile(
                                     icon: Icons.map_rounded,
                                     iconColor: EthioColors.goldBright,
-                                    title: 'Free OpenStreetMap & Offline Ready',
-                                    desc: 'Fast, license-free maps and cached guides built to work smoothly across Ethiopia.',
+                                    title: context.l10n.featMapsTitle,
+                                    desc: context.l10n.featMapsDesc,
                                     cardColor: cardColor,
                                     borderColor: borderColor,
                                     textColor: textColor,
@@ -638,7 +664,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
                               padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
                               child: Center(
                                 child: Text(
-                                  'EthioAR Guide · Crafted for Ethiopian Heritage',
+                                  context.l10n.welcomeFooterTagline,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: subtextColor.withValues(alpha: 0.75),
@@ -695,8 +721,8 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'LIVING HERITAGE IN AUGMENTED REALITY',
+            Text(
+              context.l10n.welcomeLivingHeritage,
               style: TextStyle(
                 color: Colors.white60,
                 fontSize: 10.5,
@@ -941,20 +967,17 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
             Text('EthioAR Guide'),
           ],
         ),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'EthioAR Guide is an augmented-reality tourism platform showcasing Ethiopian cultural heritage, historic routes, and certified local guides.',
+              context.l10n.welcomeAboutText,
               style: TextStyle(fontSize: 13.5, height: 1.45),
             ),
             SizedBox(height: 12),
             Text(
-              '• 100% Free OpenStreetMap & Offline Ready\n'
-              '• Certified Local Guide Integration\n'
-              '• Real-Time Spatial AR Directions\n'
-              '• Chapa Payments — Cards, Telebirr & CBE Birr',
+              context.l10n.welcomeAboutBullets,
               style: TextStyle(fontSize: 12.5, height: 1.6),
             ),
           ],
@@ -962,7 +985,7 @@ class _WelcomeLandingPageState extends State<WelcomeLandingPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+            child: Text(context.l10n.commonClose),
           ),
         ],
       ),

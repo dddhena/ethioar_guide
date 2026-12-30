@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/landmark.dart';
 import '../models/recommendation_result.dart';
 import '../models/user_interaction.dart';
@@ -184,7 +185,7 @@ class _ExplorePageState extends State<ExplorePage> {
     return Scaffold(
       backgroundColor: EthioColors.cream,
       appBar: AppBar(
-        title: const Text('Explore'),
+        title: Text(context.l10n.exploreTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.bookmark_border, color: EthioColors.charcoal),
@@ -203,9 +204,9 @@ class _ExplorePageState extends State<ExplorePage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
-                  Text('Discover Ethiopia 🇪🇹', style: Theme.of(context).textTheme.titleLarge),
+                  Text(context.l10n.exploreHeroTitle, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 4),
-                  Text('Find places, experiences and services around you', style: Theme.of(context).textTheme.bodyMedium),
+                  Text(context.l10n.exploreHeroSubtitle, style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: 20),
                   PremiumSearchBar(
                     hint: 'Search places, attractions, services...',
@@ -213,7 +214,7 @@ class _ExplorePageState extends State<ExplorePage> {
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 24),
-                  const Text('Quick Access', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  Text(context.l10n.exploreQuickAccess, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 86,
@@ -311,7 +312,7 @@ class _ExplorePageState extends State<ExplorePage> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Text('Categories', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  Text(context.l10n.exploreCategories, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 90,
@@ -328,7 +329,7 @@ class _ExplorePageState extends State<ExplorePage> {
                   ),
                   if (_searchController.text.isNotEmpty || _selectedCategory != null) ...[
                     const SizedBox(height: 28),
-                    Text('Results (${_filteredLandmarks.length})', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    Text(context.l10n.exploreResults(_filteredLandmarks.length), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     const SizedBox(height: 12),
                     ..._filteredLandmarks.take(10).map((lm) => Padding(
                           padding: const EdgeInsets.only(bottom: 10),
@@ -339,10 +340,10 @@ class _ExplorePageState extends State<ExplorePage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Recommended for You ✨', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                        Text(context.l10n.exploreRecommended, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                         TextButton(
                           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecommendationsPage())),
-                          child: const Text('See all'),
+                          child: Text(context.l10n.exploreSeeAll),
                         ),
                       ],
                     ),
@@ -354,7 +355,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         onTap: () => _openLandmark(_recommended.first.landmark),
                       ),
                     const SizedBox(height: 28),
-                    const Text('Near You 📍', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    Text(context.l10n.exploreNearYou, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 180,
@@ -373,7 +374,7 @@ class _ExplorePageState extends State<ExplorePage> {
                       ),
                     ),
                     const SizedBox(height: 28),
-                    const Text('Popular Destinations', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    Text(context.l10n.explorePopular, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 180,
@@ -482,7 +483,7 @@ class _FeaturedCard extends StatelessWidget {
                   const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton(onPressed: onTap, child: const Text('Explore →')),
+                    child: OutlinedButton(onPressed: onTap, child: Text(context.l10n.exploreGo)),
                   ),
                 ],
               ),

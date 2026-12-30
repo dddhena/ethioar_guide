@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_context.dart';
 import '../models/payment.dart';
 import '../services/auth_service.dart';
 import '../services/service_provider_service.dart';
@@ -16,15 +17,15 @@ class TouristPaymentsPage extends StatelessWidget {
     final service = ServiceProviderService();
 
     if (user == null) {
-      return const AppScaffold(
-        title: 'My Payments',
+      return AppScaffold(
+        title: context.l10n.paymentsTitle,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.account_balance_wallet_outlined, size: 64, color: Colors.grey),
-              SizedBox(height: 16),
-              Text('Please sign in to view payment records.', style: TextStyle(fontSize: 16)),
+              const Icon(Icons.account_balance_wallet_outlined, size: 64, color: Colors.grey),
+              const SizedBox(height: 16),
+              Text(context.l10n.paymentsLoginRequired, style: const TextStyle(fontSize: 16)),
             ],
           ),
         ),
@@ -32,7 +33,7 @@ class TouristPaymentsPage extends StatelessWidget {
     }
 
     return AppScaffold(
-      title: 'My Payments',
+      title: context.l10n.paymentsTitle,
       body: StreamBuilder<List<Payment>>(
         stream: service.getTouristPaymentsStream(user.uid),
         builder: (context, snapshot) {
@@ -58,10 +59,10 @@ class TouristPaymentsPage extends StatelessWidget {
                       child: Icon(Icons.receipt_long, size: 64, color: Colors.teal.shade700),
                     ),
                     const SizedBox(height: 18),
-                    const Text('No Payments Found', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    Text(context.l10n.paymentsEmptyTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text(
-                      'When you book and pay for hotel stays, dining, or tours via Chapa, receipts will show up here.',
+                      context.l10n.paymentsEmptyHint,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                     ),
@@ -96,12 +97,12 @@ class TouristPaymentsPage extends StatelessWidget {
                       : Colors.orange.shade50;
 
               final statusLabel = isScanned
-                  ? 'USED / SCANNED'
+                  ? context.l10n.payStatusUsedScanned
                   : isCompleted
-                      ? 'VERIFIED'
+                      ? context.l10n.payStatusVerified
                       : isFailed
-                          ? (p.status == 'rejected' ? 'REJECTED' : 'FAILED')
-                          : 'PENDING VERIFICATION';
+                          ? (p.status == 'rejected' ? context.l10n.payStatusRejected : context.l10n.payStatusFailed)
+                          : context.l10n.payStatusPendingVerification;
 
               return Card(
                 margin: const EdgeInsets.symmetric(vertical: 6),
@@ -173,7 +174,7 @@ class TouristPaymentsPage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Admin note: ${p.adminNotes}',
+                            context.l10n.adminNoteLabel('${p.adminNotes}'),
                             style: const TextStyle(fontSize: 11, color: Colors.red),
                           ),
                         ),
@@ -185,7 +186,7 @@ class TouristPaymentsPage extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Transaction Reference:', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                              Text(context.l10n.transactionRefLabel, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                               Text(
                                 p.transactionId.isNotEmpty ? p.transactionId : 'N/A',
                                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
@@ -195,7 +196,7 @@ class TouristPaymentsPage extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text('Amount:', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                              Text(context.l10n.amountLabel, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                               Text(
                                 p.formattedAmount,
                                 style: TextStyle(
@@ -224,7 +225,7 @@ class TouristPaymentsPage extends StatelessWidget {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 icon: const Icon(Icons.description_outlined, size: 16),
-                                label: const Text('Verification Letter', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                label: Text(context.l10n.verificationLetter, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                 onPressed: () {
                                   EntryVerificationLetterDialog.show(
                                     context,
@@ -241,16 +242,16 @@ class TouristPaymentsPage extends StatelessWidget {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                               icon: const Icon(Icons.qr_code_rounded, size: 16),
-                              label: const Text('View Ticket', style: TextStyle(fontSize: 12)),
+                              label: Text(context.l10n.viewTicket, style: const TextStyle(fontSize: 12)),
                               onPressed: () {
                                 QrTicketModal.show(
                                   context: context,
                                   ticketId: p.bookingId.isNotEmpty ? p.bookingId : p.id,
                                   title: p.title.isNotEmpty ? p.title : p.paymentType.replaceAll('_', ' ').toUpperCase(),
-                                  providerName: p.isEntranceFee ? 'Landmark Entry Gate' : 'Service Provider',
-                                  touristName: p.payerName.isNotEmpty ? p.payerName : 'Tourist User',
+                                  providerName: p.isEntranceFee ? context.l10n.landmarkEntryGate : context.l10n.providerLabel,
+                                  touristName: p.payerName.isNotEmpty ? p.payerName : context.l10n.touristUser,
                                   dateLabel: p.createdAt != null ? '${p.createdAt!.day}/${p.createdAt!.month}/${p.createdAt!.year}' : 'N/A',
-                                  guestsLabel: 'Verified Pass',
+                                  guestsLabel: context.l10n.verifiedPass,
                                   isUsed: isScanned,
                                 );
                               },
